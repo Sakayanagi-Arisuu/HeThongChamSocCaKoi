@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Đăng nhập - Koi Care System</title>
+  <style>
+    body { font-family: Arial; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    form { width: 300px; border: 1px solid #ccc; padding: 20px; border-radius: 8px; }
+    input, button { width: 100%; padding: 8px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <form id="loginForm">
+    <h3>Đăng nhập</h3>
+    <input type="email" id="email" placeholder="Email" required>
+    <input type="password" id="password" placeholder="Mật khẩu" required>
+    <button type="submit">Đăng nhập</button>
+    <p id="msg"></p>
+  </form>
+
+  <script>
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("../../backend/api/auth/login.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.value,
+          password: password.value
+        })
+      });
+      const data = await res.json();
+      msg.textContent = data.message;
+      if (data.status === "success") {
+        localStorage.setItem("user", JSON.stringify(data.user));
+        window.location.href = "../dashboards/index.html";
+      }
+    });
+  </script>
+</body>
+</html>
