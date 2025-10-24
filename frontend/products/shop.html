@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Cửa hàng</title>
+</head>
+<body>
+  <h2>Sản phẩm</h2>
+  <div id="productList"></div>
+
+  <script>
+    async function loadProducts() {
+      const res = await fetch('http://localhost:5000/api/products');
+      const data = await res.json();
+      document.getElementById('productList').innerHTML = data.map(p => `
+        <div>
+          <h4>${p.ProductName}</h4>
+          <p>Giá: ${p.Price}₫</p>
+          <button onclick="addToCart(${p.ProductId})">Thêm giỏ</button>
+        </div>
+      `).join('');
+    }
+
+    async function addToCart(id) {
+      await fetch('http://localhost:5000/api/cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ProductId: id, Quantity: 1, UserId: 1 })
+      });
+      alert('Đã thêm vào giỏ!');
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>

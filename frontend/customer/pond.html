@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Hồ cá của tôi</title>
+</head>
+<body>
+  <h2>Danh sách hồ cá</h2>
+  <table id="pondTable"></table>
+
+  <h3>Thêm hồ mới</h3>
+  <form id="addPondForm">
+    <input type="text" id="PondName" placeholder="Tên hồ" required>
+    <input type="number" id="Volume" placeholder="Dung tích (L)" required>
+    <button type="submit">Thêm hồ</button>
+  </form>
+
+  <script>
+    async function loadPonds() {
+      const res = await fetch('http://localhost:5000/api/pond');
+      const ponds = await res.json();
+      const table = document.getElementById('pondTable');
+      table.innerHTML = ponds.map(p => `<tr><td>${p.PondName}</td><td>${p.Volume}</td></tr>`).join('');
+    }
+    loadPonds();
+
+    document.getElementById('addPondForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const PondName = PondName.value;
+      const Volume = Volume.value;
+      await fetch('http://localhost:5000/api/pond', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ PondName, Volume, UserId: 1 })
+      });
+      loadPonds();
+    });
+  </script>
+</body>
+</html>

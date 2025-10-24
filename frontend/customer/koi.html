@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Danh sách cá Koi</title>
+</head>
+<body>
+  <h2>Cá Koi trong hồ</h2>
+  <div id="koiList"></div>
+
+  <script>
+    async function loadKoi() {
+      const res = await fetch('http://localhost:5000/api/koi');
+      const data = await res.json();
+      document.getElementById('koiList').innerHTML =
+        data.map(k => `<p>${k.KoiName} (${k.Type}) - ${k.Age} tuổi</p>`).join('');
+    }
+    loadKoi();
+  </script>
+</body>
+</html>
