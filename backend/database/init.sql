@@ -1,4 +1,4 @@
-CREATE DATABASE koi_care_system;
+CREATE DATABASE IF NOT EXISTS koi_care_system;
 USE koi_care_system;
 
 -- Bảng người dùng (gộp Account + User + Role)
@@ -13,9 +13,8 @@ CREATE TABLE Users (
     Role ENUM('Admin', 'Shop', 'Customer') DEFAULT 'Customer',
     AuthProvider ENUM('local', 'google', 'facebook', 'github') DEFAULT 'local',
     ProviderID VARCHAR(255),
-    AvatarURL VARCHAR(255)
+    AvatarURL VARCHAR(255)          -- hình đại diện người dùng
 );
-
 
 -- Bảng loại sản phẩm
 CREATE TABLE Category (
@@ -31,7 +30,7 @@ CREATE TABLE Product (
     Description TEXT,
     Price DECIMAL(10,2) NOT NULL,
     Stock INT DEFAULT 0,
-    ImageURL VARCHAR(255),
+    ImageURL VARCHAR(255),         -- hình sản phẩm
     FOREIGN KEY (CategoryID) REFERENCES Category(CategoryID)
 );
 
@@ -76,6 +75,7 @@ CREATE TABLE Pond (
     Name VARCHAR(100),
     Volume DECIMAL(10,2),
     Description TEXT,
+    ImageURL VARCHAR(255),         -- hình hồ
     FOREIGN KEY (UserID) REFERENCES Users(UserID)
 );
 
@@ -89,6 +89,7 @@ CREATE TABLE KoiFish (
     Weight DECIMAL(5,2),
     Color VARCHAR(100),
     HealthStatus VARCHAR(100),
+    ImageURL VARCHAR(255),         -- hình cá
     FOREIGN KEY (PondID) REFERENCES Pond(PondID)
 );
 
@@ -131,7 +132,8 @@ CREATE TABLE News (
     Content TEXT,
     Author VARCHAR(100),
     PublishedDate DATETIME DEFAULT CURRENT_TIMESTAMP,
-    Category VARCHAR(100)
+    Category VARCHAR(100),
+    ImageURL VARCHAR(255)          -- hình tin tức
 );
 
 -- Bảng AI phân tích

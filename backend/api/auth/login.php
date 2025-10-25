@@ -1,6 +1,6 @@
 <?php
 header("Content-Type: application/json; charset=UTF-8");
-require_once "../../database/db_connect.php";
+require_once "../../config/db.php";
 
 $data = json_decode(file_get_contents("php://input"), true);
 
@@ -12,9 +12,12 @@ if (!isset($data['email'], $data['password'])) {
 $email = trim($data['email']);
 $password = $data['password'];
 
+// Chuẩn bị truy vấn
 $stmt = $conn->prepare("SELECT UserID, FullName, Email, PasswordHash, Role FROM Users WHERE Email = ?");
-$stmt->execute([$email]);
-$user = $stmt->fetch(PDO::FETCH_ASSOC);
+$stmt->bind_param("s", $email);
+$stmt->execute();
+$result = $stmt->get_result();
+$user = $result->fetch_assoc();
 
 if ($user && password_verify($password, $user['PasswordHash'])) {
     echo json_encode([
@@ -30,4 +33,7 @@ if ($user && password_verify($password, $user['PasswordHash'])) {
 } else {
     echo json_encode(["status" => "error", "message" => "Sai email hoặc mật khẩu"]);
 }
+
+$stmt->close();
+$conn->close();
 ?>
