@@ -1,42 +1,78 @@
 <?php
-header("Content-Type: application/json; charset=UTF-8");
-require_once "../../config/db.php";
+require_once "../../../includes/db.php";
+header('Content-Type: application/json');
 
-$data = json_decode(file_get_contents("php://input"), true);
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    $username = trim($_POST['username'] ?? '');
+    $rawPassword = $_POST['password'] ?? '';
+    $confirmPassword = $_POST['confirm_password'] ?? '';
+    $fullName = trim($_POST['full_name'] ?? '');
+    $contactInfo = trim($_POST['contact_info'] ?? '');
 
-if (!isset($data['fullname'], $data['email'], $data['username'], $data['password'])) {
-    echo json_encode(["status" => "error", "message" => "Thiếu thông tin đăng ký"]);
+    // ✅ Kiểm tra thông tin đầu vào
+    if ($username === "" || $rawPassword === "" || $confirmPassword === "" || $fullName === "" || $contactInfo === "") {
+        echo json_encode(['success' => false, 'message' => 'Vui lòng nhập đầy đủ thông tin.']);
+        exit;
+    }
+
+    // ✅ Kiểm tra xác nhận mật khẩu
+    if ($rawPassword !== $confirmPassword) {
+        echo json_encode(['success' => false, 'message' => 'Mật khẩu xác nhận không khớp.']);
+        exit;
+    }
+
+    $hashedPassword = password_hash($rawPassword, PASSWORD_DEFAULT);
+
+    // ✅ Kiểm tra username hoặc contact_info đã tồn tại chưa
+    $checkStmt = $conn->prepare("
+        SELECT UserID FROM Users 
+        WHERE Username = ? OR Email = ? OR Phone = ?
+    ");
+    $checkStmt->bind_param("sss", $username, $contactInfo, $contactInfo);
+    $checkStmt->execute();
+    $checkStmt->store_result();
+
+    if ($checkStmt->num_rows > 0) {
+        echo json_encode(['success' => false, 'message' => 'Tên đăng nhập hoặc thông tin liên hệ đã tồn tại.']);
+    } else {
+        $role = 'Customer';
+        $authProvider = 'local';
+        $avatarURL = '/uploads/avatars/default.png'; // ảnh mặc định
+
+        // ✅ Thêm người dùng mới
+        $stmt = $conn->prepare("
+            INSERT INTO Users (FullName, Email, PasswordHash, Username, Phone, Address, Role, AuthProvider, AvatarURL)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+
+        // Dùng contact_info cho cả Email & Phone, để Address trống
+        $emptyAddress = '';
+        $stmt->bind_param(
+            "sssssssss",
+            $fullName,
+            $contactInfo,
+            $hashedPassword,
+            $username,
+            $contactInfo,
+            $emptyAddress,
+            $role,
+            $authProvider,
+            $avatarURL
+        );
+
+        if ($stmt->execute()) {
+            echo json_encode(['success' => true, 'message' => 'Đăng ký thành công!']);
+        } else {
+            echo json_encode(['success' => false, 'message' => 'Lỗi khi đăng ký: ' . $stmt->error]);
+        }
+
+        $stmt->close();
+    }
+
+    $checkStmt->close();
     exit;
 }
 
-$fullname = trim($data['fullname']);
-$email = trim($data['email']);
-$username = trim($data['username']);
-$password = password_hash($data['password'], PASSWORD_DEFAULT);
-$role = "user"; // mặc định user thường
-
-// Kiểm tra trùng email hoặc username
-$check = $conn->prepare("SELECT * FROM Users WHERE Email = ? OR Username = ?");
-$check->bind_param("ss", $email, $username);
-$check->execute();
-$result = $check->get_result();
-
-if ($result->num_rows > 0) {
-    echo json_encode(["status" => "error", "message" => "Email hoặc Username đã tồn tại"]);
-    exit;
-}
-$check->close();
-
-// Thêm người dùng mới
-$stmt = $conn->prepare("INSERT INTO Users (FullName, Email, Username, PasswordHash, Role) VALUES (?, ?, ?, ?, ?)");
-$stmt->bind_param("sssss", $fullname, $email, $username, $password, $role);
-
-if ($stmt->execute()) {
-    echo json_encode(["status" => "success", "message" => "Đăng ký thành công"]);
-} else {
-    echo json_encode(["status" => "error", "message" => "Lỗi khi đăng ký"]);
-}
-
-$stmt->close();
-$conn->close();
+echo json_encode(['success' => false, 'message' => 'Yêu cầu không hợp lệ!']);
+exit;
 ?>

@@ -1,0 +1,215 @@
+/* ====== Layout ====== */
+.main-content {
+  display: flex;
+  gap: 20px;
+  padding: 16px;
+}
+.sidebar-right {
+  flex: 1;
+}
+
+/* ====== Table ====== */
+#kois-table h2 {
+  margin: 8px 0 12px;
+  font-size: 20px;
+}
+
+.add-koi-link {
+  display: inline-block;
+  margin-bottom: 12px;
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #2d7ef7;
+  color: #fff;
+  font-weight: 600;
+  transition: opacity .15s ease;
+}
+.add-koi-link:hover { opacity: .9; }
+
+#kois-table table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0,0,0,.05);
+}
+
+#kois-table th, #kois-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f0f1f3;
+  vertical-align: middle;
+  text-align: left;
+  font-size: 14px;
+}
+
+#kois-table th {
+  background: #f7f9fc;
+  font-weight: 700;
+  color: #223;
+}
+
+#kois-table tr:hover td {
+  background: #fbfdff;
+}
+
+#kois-table img {
+  height: 48px;
+  width: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #eee;
+}
+
+/* ====== Action buttons ====== */
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  margin: 2px 4px 2px 0;
+  font-size: 13px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all .15s ease;
+  background: #f5f7fb;
+  color: #243;
+}
+.action-btn:hover { transform: translateY(-1px); }
+
+.action-edit {
+  border-color: #d8e6ff;
+  background: #eaf3ff;
+  color: #1750d5;
+}
+.action-edit:hover { background: #dfeeff; }
+
+.action-delete {
+  border-color: #ffe0e0;
+  background: #fff2f2;
+  color: #d63b3b;
+}
+.action-delete:hover { background: #ffeaea; }
+
+.material-icons {
+  font-size: 18px;
+  line-height: 1;
+}
+
+/* ====== Modal / Form ====== */
+#koi-form-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  display: none;           /* show via JS: display:flex */
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  padding: 16px;
+}
+
+.koi-form-content {
+  position: relative;
+  width: 100%;
+  max-width: 680px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.12);
+  padding: 20px;
+}
+
+.koi-form-content h3 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+#koi-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+
+#koi-form label {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: #334;
+  gap: 6px;
+}
+
+#koi-form input[type="text"],
+#koi-form input[type="number"],
+#koi-form input[type="file"],
+#koi-form select,
+#koi-form textarea {
+  border: 1px solid #e6e8ef;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 14px;
+  outline: none;
+  background: #fff;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+#koi-form textarea {
+  min-height: 90px;
+  resize: vertical;
+  grid-column: span 2;
+}
+
+#koi-form input:focus,
+#koi-form select:focus,
+#koi-form textarea:focus {
+  border-color: #2d7ef7;
+  box-shadow: 0 0 0 3px rgba(45,126,247,.12);
+}
+
+#koi-form #koi-form-submit,
+#koi-form button[type="submit"],
+#koi-form-submit {
+  grid-column: span 2;
+  margin-top: 6px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 0;
+  background: #2d7ef7;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: opacity .15s ease, transform .1s ease;
+}
+#koi-form-submit:hover { opacity: .9; transform: translateY(-1px); }
+
+.close-btn {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: #f2f4f8;
+  border-radius: 50%;
+  font-size: 18px;
+  cursor: pointer;
+  line-height: 32px;
+  text-align: center;
+  transition: background .15s ease, transform .1s ease;
+}
+.close-btn:hover { background: #e9ecf3; transform: rotate(5deg); }
+
+/* ====== Responsive ====== */
+@media (max-width: 980px) {
+  .main-content { flex-direction: column; }
+  .sidebar-right { order: 2; }
+  #koi-form { grid-template-columns: 1fr; }
+  #kois-table table { font-size: 13px; }
+  #kois-table th, #kois-table td { padding: 8px 10px; }
+}
+
+@media (max-width: 640px) {
+  .add-koi-link { width: 100%; text-align: center; }
+  #kois-table img { width: 64px; height: 44px; }
+}

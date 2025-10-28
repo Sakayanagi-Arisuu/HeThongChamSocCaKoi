@@ -1,55 +1,78 @@
 <?php
-include('../../../config/db.php');
-header('Content-Type: application/json; charset=utf-8');
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    echo json_encode(['success' => false, 'err' => 'Invalid request']);
+require_once '../../../../includes/db.php';
+header('Content-Type: application/json; charset=utf-8');
+session_start();
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+function json_fail($msg, $code = 400) {
+    http_response_code($code);
+    echo json_encode(['success' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 try {
-    $pondId = $_POST['PondID'] ?? null;
-    $name = trim($_POST['Name'] ?? '');
-    $volume = trim($_POST['Volume'] ?? '');
-    $desc = trim($_POST['Description'] ?? '');
+    if (!isset($_SESSION['username'])) json_fail('Chưa đăng nhập!', 401);
 
-    if (!$pondId || $name === '' || $volume === '') {
-        echo json_encode(['success' => false, 'err' => 'Thiếu thông tin cần thiết']);
-        exit;
+    $username = $_SESSION['username'];
+    $stmt = $conn->prepare("SELECT UserID FROM Users WHERE Username = ?");
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $user = $stmt->get_result()->fetch_assoc();
+    if (!$user) json_fail('Không tìm thấy user', 404);
+    $user_id = (int)$user['UserID'];
+
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_fail('Phương thức không hợp lệ', 405);
+
+    $PondID       = (int)($_POST['PondID'] ?? 0);
+    $PondName     = $_POST['PondName'] ?? '';
+    $Volume       = ($_POST['Volume'] ?? '') === '' ? null : (float)$_POST['Volume'];
+    $Depth        = ($_POST['Depth'] ?? '') === '' ? null : (float)$_POST['Depth'];
+    $Type         = $_POST['Type'] ?? null;
+    $CreatedAt    = $_POST['CreatedAt'] ?? null; // gửi lại y nguyên ngày cũ
+    $Notes        = $_POST['Notes'] ?? null;
+    $CurrentImage = $_POST['CurrentImageURL'] ?? null;
+
+    // kiểm tra quyền
+    $check = $conn->prepare("SELECT ImageURL FROM Pond WHERE PondID=? AND UserID=?");
+    $check->bind_param("ii", $PondID, $user_id);
+    $check->execute();
+    $old = $check->get_result()->fetch_assoc();
+    if (!$old) json_fail('Không tìm thấy hồ hoặc không có quyền', 403);
+
+    $ImageURL = $CurrentImage;
+
+    if (!empty($_FILES['ImageFile']['name'])) {
+        $uploadDir = __DIR__ . '/../../../../uploads/ponds/';
+        if (!is_dir($uploadDir)) @mkdir($uploadDir, 0777, true);
+
+        $ext = strtolower(pathinfo($_FILES['ImageFile']['name'], PATHINFO_EXTENSION));
+        $allowed = ['jpg','jpeg','png','gif','webp'];
+        if (!in_array($ext, $allowed)) json_fail('Định dạng ảnh không hợp lệ');
+        if (!empty($_FILES['ImageFile']['size']) && $_FILES['ImageFile']['size'] > 5 * 1024 * 1024)
+            json_fail('Ảnh vượt quá 5MB');
+
+        $newName = 'pond_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $destPath = $uploadDir . $newName;
+        if (!move_uploaded_file($_FILES['ImageFile']['tmp_name'], $destPath))
+            json_fail('Không thể lưu ảnh lên server');
+
+        $ImageURL = '/HeThongChamSocCaKoi/uploads/ponds/' . $newName;
     }
 
-    // 🖼️ Upload ảnh nếu có
-    $imagePath = null;
-    if (isset($_FILES['Image']) && $_FILES['Image']['error'] === UPLOAD_ERR_OK) {
-        $targetDir = "../../../uploads/ponds/";
-        if (!is_dir($targetDir)) mkdir($targetDir, 0777, true);
+    $sql = "UPDATE `Pond`
+            SET `PondName`=?, `Volume`=?, `Depth`=?, `Type`=?, `CreatedAt`=?, `Notes`=?, `ImageURL`=?
+            WHERE `PondID`=? AND `UserID`=?";
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("sddssssii",
+        $PondName, $Volume, $Depth, $Type, $CreatedAt, $Notes, $ImageURL, $PondID, $user_id
+    );
+    $stmt->execute();
 
-        $ext = pathinfo($_FILES['Image']['name'], PATHINFO_EXTENSION);
-        $fileName = uniqid("pond_") . "." . $ext;
-        $targetFile = $targetDir . $fileName;
+    echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);
 
-        if (move_uploaded_file($_FILES['Image']['tmp_name'], $targetFile)) {
-            $imagePath = "uploads/ponds/" . $fileName;
-        }
-    }
-
-    // 🧩 Cập nhật DB
-    if ($imagePath) {
-        $stmt = $conn->prepare("UPDATE Pond SET Name=?, Volume=?, Description=?, ImageURL=? WHERE PondID=?");
-        $stmt->bind_param("sdssi", $name, $volume, $desc, $imagePath, $pondId);
-    } else {
-        $stmt = $conn->prepare("UPDATE Pond SET Name=?, Volume=?, Description=? WHERE PondID=?");
-        $stmt->bind_param("sdsi", $name, $volume, $desc, $pondId);
-    }
-
-    $ok = $stmt->execute();
-
-    echo json_encode([
-        'success' => $ok,
-        'message' => $ok ? 'Cập nhật thành công' : 'Lỗi khi cập nhật',
-        'err' => $stmt->error
-    ]);
-} catch (Exception $e) {
-    echo json_encode(['success' => false, 'err' => $e->getMessage()]);
+} catch (Throwable $e) {
+    json_fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
 }
-?>

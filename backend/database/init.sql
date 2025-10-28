@@ -72,12 +72,16 @@ CREATE TABLE Payment (
 CREATE TABLE Pond (
     PondID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT,
-    Name VARCHAR(100),
+    PondName VARCHAR(100) NOT NULL,
     Volume DECIMAL(10,2),
-    Description TEXT,
-    ImageURL VARCHAR(255),         -- hình hồ
+    Depth DECIMAL(5,2),
+    Type VARCHAR(50),a
+    CreatedAt DATE,a
+    Notes TEXT,
+    ImageURL VARCHAR(255),
     FOREIGN KEY (UserID) REFERENCES Users(UserID)
 );
+
 
 -- Bảng cá Koi
 CREATE TABLE KoiFish (

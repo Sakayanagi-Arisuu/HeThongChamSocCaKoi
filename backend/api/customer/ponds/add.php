@@ -1,50 +1,67 @@
 <?php
-include('../../../config/db.php');
-header('Content-Type: application/json; charset=UTF-8');
+error_reporting(E_ALL);
+ini_set('display_errors', '0');
+
+require_once '../../../../includes/db.php';
+header('Content-Type: application/json; charset=utf-8');
+session_start();
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+function json_fail($msg, $code = 400) {
+    http_response_code($code);
+    echo json_encode(['success' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 try {
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        throw new Exception("Phương thức không hợp lệ");
+    if (!isset($_SESSION['username'])) json_fail('Chưa đăng nhập!', 401);
+
+    $username = $_SESSION['username'];
+    $stmt = $conn->prepare("SELECT UserID FROM Users WHERE Username = ?");
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $user = $stmt->get_result()->fetch_assoc();
+    if (!$user) json_fail('Không tìm thấy tài khoản', 404);
+    $user_id = (int)$user['UserID'];
+
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_fail('Phương thức không hợp lệ', 405);
+
+    $PondName  = $_POST['PondName'] ?? '';
+    $Volume    = ($_POST['Volume'] ?? '') === '' ? null : (float)$_POST['Volume'];
+    $Depth     = ($_POST['Depth'] ?? '') === '' ? null : (float)$_POST['Depth'];
+    $Type      = $_POST['Type'] ?? null;
+    // Form gửi CreatedAt (hidden). Nếu rỗng -> mặc định hôm nay.
+    $CreatedAt = ($_POST['CreatedAt'] ?? '') === '' ? date('Y-m-d') : $_POST['CreatedAt'];
+    $Notes     = $_POST['Notes'] ?? null;
+
+    // Upload ảnh (tùy chọn)
+    $ImageURL = null;
+    if (!empty($_FILES['ImageFile']['name'])) {
+        $uploadDir = __DIR__ . '/../../../../uploads/ponds/';
+        if (!is_dir($uploadDir)) { @mkdir($uploadDir, 0777, true); }
+
+        $ext = strtolower(pathinfo($_FILES['ImageFile']['name'], PATHINFO_EXTENSION));
+        $allowed = ['jpg','jpeg','png','gif','webp'];
+        if (!in_array($ext, $allowed)) json_fail('Định dạng ảnh không hợp lệ (jpg, jpeg, png, gif, webp)');
+        if (!empty($_FILES['ImageFile']['size']) && $_FILES['ImageFile']['size'] > 5 * 1024 * 1024)
+            json_fail('Ảnh vượt quá 5MB');
+
+        $newName  = 'pond_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $destPath = $uploadDir . $newName;
+        if (!move_uploaded_file($_FILES['ImageFile']['tmp_name'], $destPath))
+            json_fail('Không thể lưu ảnh lên server (kiểm tra quyền uploads/ponds)');
+        $ImageURL = '/HeThongChamSocCaKoi/uploads/ponds/' . $newName;
     }
 
-    // Lấy dữ liệu từ form
-    $name = trim($_POST['Name'] ?? '');
-    $volume = trim($_POST['Volume'] ?? '');
-    $desc = trim($_POST['Description'] ?? '');
-    $userId = $_POST['UserID'] ?? 1; // hoặc lấy từ session
+    $sql = "INSERT INTO `Pond`
+            (`UserID`, `PondName`, `Volume`, `Depth`, `Type`, `CreatedAt`, `Notes`, `ImageURL`)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("isddssss", $user_id, $PondName, $Volume, $Depth, $Type, $CreatedAt, $Notes, $ImageURL);
+    $stmt->execute();
 
-    if ($name === '' || $volume === '') {
-        throw new Exception("Thiếu thông tin hồ cá!");
-    }
+    echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);
 
-    // 🖼️ Xử lý upload ảnh
-    $imageUrl = null;
-    if (isset($_FILES['Image']) && $_FILES['Image']['error'] === UPLOAD_ERR_OK) {
-        $uploadDir = '../../../uploads/ponds/';
-        if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
-
-        $ext = pathinfo($_FILES['Image']['name'], PATHINFO_EXTENSION);
-        $fileName = uniqid("pond_") . "." . $ext;
-        $targetFile = $uploadDir . $fileName;
-
-        if (move_uploaded_file($_FILES['Image']['tmp_name'], $targetFile)) {
-            // ✅ Đường dẫn tương đối từ thư mục gốc web (để hiển thị ảnh)
-            $imageUrl = "uploads/ponds/" . $fileName;
-        } else {
-            throw new Exception("Tải ảnh lên thất bại!");
-        }
-    }
-
-    // 🧩 Lưu vào DB
-    $stmt = $conn->prepare("INSERT INTO Pond (UserID, Name, Volume, Description, ImageURL) VALUES (?, ?, ?, ?, ?)");
-    $stmt->bind_param('isdss', $userId, $name, $volume, $desc, $imageUrl);
-
-    if ($stmt->execute()) {
-        echo json_encode(["status" => "success", "message" => "Thêm hồ cá thành công"]);
-    } else {
-        throw new Exception("Lỗi SQL: " . $stmt->error);
-    }
-} catch (Exception $e) {
-    echo json_encode(["status" => "error", "message" => $e->getMessage()]);
+} catch (Throwable $e) {
+    json_fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
 }
-?>
