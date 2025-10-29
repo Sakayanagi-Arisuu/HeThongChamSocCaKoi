@@ -1,0 +1,140 @@
+@import url('https://fonts.googleapis.com/icon?family=Material+Icons');
+
+/* ===== Layout ===== */
+.main-content {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+}
+.sidebar-right {
+    min-width: 270px;
+    margin-left: 32px;
+}
+
+/* ===== Bảng tính muối ===== */
+#salt-table {
+    margin: 32px 0 0 0;
+    width: 100%;
+    max-width: 900px;
+}
+#salt-table h2 {
+    color: #1976d2;
+    font-size: 26px;
+    margin-bottom: 10px;
+    margin-top: 0;
+}
+#salt-table .add-salt-link {
+    display: inline-block;
+    margin-bottom: 10px;
+    font-weight: 600;
+    color: #1976d2;
+    text-decoration: none;
+    font-size: 18px;
+    transition: color 0.15s;
+}
+#salt-table .add-salt-link:hover {
+    color: #0d47a1;
+}
+#salt-table table {
+    border-collapse: collapse;
+    width: 100%;
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0,120,255,0.1), 0 1.5px 4px rgba(0,0,0,0.08);
+    font-size: 15px;
+    margin-top: 8px;
+}
+#salt-table th, #salt-table td {
+    border: 1px solid #e3f2fd;
+    padding: 10px 12px;
+    text-align: center;
+}
+#salt-table th {
+    background: #42a5f5;
+    color: #fff;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+}
+#salt-table tr:nth-child(even) { background: #f3f9ff; }
+#salt-table tr:hover { background: #e1f0ff; }
+
+/* ===== Nút hành động ===== */
+.action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s;
+    margin: 0 2px;
+}
+.action-edit {
+    background: #fff4e3;
+    color: #ef6c00;
+    border: 1.5px solid #ffd3a2;
+}
+.action-edit:hover {
+    background: #ffe0b2;
+    color: #d84315;
+}
+.action-delete {
+    background: #ffe6e9;
+    color: #d32f2f;
+    border: 1.5px solid #ffbfc3;
+}
+.action-delete:hover {
+    background: #ffcdd2;
+    color: #b71c1c;
+}
+.material-icons {
+    font-size: 20px;
+    line-height: 1;
+}
+
+/* ===== Popup form ===== */
+#salt-form-modal {
+    display:none; position:fixed; top:0; left:0; width:100vw; height:100vh;
+    background:rgba(0,0,0,0.2); z-index:999;
+    align-items:center; justify-content:center;
+}
+#salt-form-modal .koi-form-content {
+    background:#fff;
+    border-radius:12px;
+    box-shadow:0 3px 12px #0003;
+    padding:24px;
+    width:400px;
+    position:relative;
+    animation: popupOpen .25s ease;
+}
+@keyframes popupOpen {
+    from {transform:scale(0.95); opacity:0;}
+    to {transform:scale(1); opacity:1;}
+}
+#salt-form-modal h3 { margin-top:0; color:#1565c0; }
+#salt-form-modal label { display:block; margin-bottom:6px; font-weight:500; color:#333; }
+#salt-form-modal input, #salt-form-modal textarea, #salt-form-modal select {
+    width:100%; border:1px solid #bbdefb; border-radius:6px;
+    margin:4px 0 10px; padding:6px 8px;
+    font-size:15px;
+}
+#salt-form-modal textarea {
+    resize: vertical;
+    min-height: 80px;
+}
+#salt-form-modal button[type="submit"] {
+    margin-top:10px; width:100%; padding:8px;
+    border-radius:7px; border:none;
+    background:#42a5f5; color:#fff;
+    font-weight:600; font-size:16px;
+    cursor:pointer; transition: background 0.15s;
+}
+#salt-form-modal button[type="submit"]:hover { background:#1e88e5; }
+#salt-form-modal .close-btn {
+    position:absolute; right:12px; top:12px;
+    background:none; border:none; font-size:24px; color:#999; cursor:pointer;
+}

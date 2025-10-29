@@ -1,0 +1,136 @@
+@import url('https://fonts.googleapis.com/icon?family=Material+Icons');
+
+/* ===== Layout ===== */
+.main-content {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+}
+.sidebar-right {
+    min-width: 270px;
+    margin-left: 32px;
+}
+
+/* ===== Bảng lịch cho ăn ===== */
+#feeds-table {
+    margin: 32px 0 0 0;
+    width: 100%;
+    max-width: 900px;
+}
+#feeds-table h2 {
+    color: #00bfa5;
+    font-size: 26px;
+    margin-bottom: 10px;
+    margin-top: 0;
+}
+#feeds-table .add-feed-link {
+    display: inline-block;
+    margin-bottom: 10px;
+    font-weight: 600;
+    color: #00bfa5;
+    text-decoration: none;
+    font-size: 18px;
+    transition: color 0.15s;
+}
+#feeds-table .add-feed-link:hover {
+    color: #00796b;
+}
+#feeds-table table {
+    border-collapse: collapse;
+    width: 100%;
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 4px 16px rgba(0,160,150,0.1), 0 1.5px 4px rgba(0,0,0,0.08);
+    font-size: 15px;
+    margin-top: 8px;
+}
+#feeds-table th, #feeds-table td {
+    border: 1px solid #e0f2f1;
+    padding: 10px 12px;
+    text-align: center;
+}
+#feeds-table th {
+    background: #00bfa5;
+    color: #fff;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+}
+#feeds-table tr:nth-child(even) { background: #f1fdfb; }
+#feeds-table tr:hover { background: #d7f7f2; }
+
+/* ===== Nút hành động ===== */
+.action-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s;
+    margin: 0 2px;
+}
+.action-edit {
+    background: #fff9e3;
+    color: #ef6c00;
+    border: 1.5px solid #ffde9a;
+}
+.action-edit:hover {
+    background: #ffe0b2;
+    color: #d84315;
+}
+.action-delete {
+    background: #ffe6e9;
+    color: #d32f2f;
+    border: 1.5px solid #ffbfc3;
+}
+.action-delete:hover {
+    background: #ffcdd2;
+    color: #b71c1c;
+}
+.material-icons {
+    font-size: 20px;
+    line-height: 1;
+}
+
+/* ===== Popup form ===== */
+#feed-form-modal {
+    display:none; position:fixed; top:0; left:0; width:100vw; height:100vh;
+    background:rgba(0,0,0,0.2); z-index:999;
+    align-items:center; justify-content:center;
+}
+#feed-form-modal .koi-form-content {
+    background:#fff;
+    border-radius:12px;
+    box-shadow:0 3px 12px #0003;
+    padding:24px;
+    width:400px;
+    position:relative;
+    animation: popupOpen .25s ease;
+}
+@keyframes popupOpen {
+    from {transform:scale(0.95); opacity:0;}
+    to {transform:scale(1); opacity:1;}
+}
+#feed-form-modal h3 { margin-top:0; color:#00796b; }
+#feed-form-modal label { display:block; margin-bottom:6px; font-weight:500; color:#333; }
+#feed-form-modal input, #feed-form-modal select {
+    width:100%; border:1px solid #b2dfdb; border-radius:6px;
+    margin:4px 0 10px; padding:6px 8px;
+    font-size:15px;
+}
+#feed-form-modal button[type="submit"] {
+    margin-top:10px; width:100%; padding:8px;
+    border-radius:7px; border:none;
+    background:#00bfa5; color:#fff;
+    font-weight:600; font-size:16px;
+    cursor:pointer; transition: background 0.15s;
+}
+#feed-form-modal button[type="submit"]:hover { background:#00796b; }
+#feed-form-modal .close-btn {
+    position:absolute; right:12px; top:12px;
+    background:none; border:none; font-size:24px; color:#999; cursor:pointer;
+}

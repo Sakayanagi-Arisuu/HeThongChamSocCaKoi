@@ -1,4 +1,6 @@
 <?php
+require_once '../../includes/check_login.php';
+
 session_start();
 if (!isset($_SESSION['username'])) {
   header("Location: /HeThongChamSocCaKoi/frontend/auth/login.php");
