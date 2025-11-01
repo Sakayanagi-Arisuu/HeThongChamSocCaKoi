@@ -2,7 +2,7 @@ CREATE DATABASE IF NOT EXISTS koi_care_system;
 USE koi_care_system;
 
 -- ===================================
--- BẢNG NGƯỜI DÙNG
+-- NGƯỜI DÙNG
 -- ===================================
 CREATE TABLE Users (
     UserID INT AUTO_INCREMENT PRIMARY KEY,
@@ -16,8 +16,8 @@ CREATE TABLE Users (
     AuthProvider ENUM('local', 'google', 'facebook', 'github') DEFAULT 'local',
     ProviderID VARCHAR(255),
     AvatarURL VARCHAR(255),
-    IsActive TINYINT(1) DEFAULT 1,          -- ✅ Tài khoản đang hoạt động
-    LastSeen DATETIME DEFAULT NULL,         -- ✅ Lần hoạt động cuối
+    IsActive TINYINT(1) DEFAULT 1,
+    LastSeen DATETIME DEFAULT NULL,
     INDEX (Username),
     INDEX (Email)
 );
@@ -29,7 +29,7 @@ CREATE TABLE Category (
     CategoryID INT AUTO_INCREMENT PRIMARY KEY,
     CategoryName VARCHAR(100) NOT NULL
 );
--- ✅ DỮ LIỆU MẪU CHO CATEGORY
+
 INSERT INTO Category (CategoryName) VALUES
 ('Thức ăn cho cá Koi'),
 ('Thuốc & hóa chất xử lý nước'),
@@ -43,6 +43,7 @@ INSERT INTO Category (CategoryName) VALUES
 ('Sản phẩm vệ sinh hồ cá'),
 ('Phụ kiện điện & điện tử'),
 ('Dụng cụ vận chuyển & nuôi cách ly');
+
 -- ===================================
 -- SẢN PHẨM
 -- ===================================
@@ -67,9 +68,12 @@ CREATE TABLE Orders (
     OrderDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     TotalAmount DECIMAL(10,2),
     Status VARCHAR(50) DEFAULT 'Pending',
+    PaymentMethod ENUM('vnpay','vietqr') NULL,
+    PaymentStatus ENUM('PENDING','PAID','FAILED','CANCELLED') DEFAULT 'PENDING',
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
     INDEX (UserID)
 );
+
 -- ===================================
 -- GIỎ HÀNG
 -- ===================================
@@ -101,16 +105,20 @@ CREATE TABLE OrderDetail (
 );
 
 -- ===================================
--- THANH TOÁN
+-- THANH TOÁN (ĐÃ RÚT GỌN & ĐỦ DÙNG)
 -- ===================================
 CREATE TABLE Payment (
     PaymentID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,
     OrderID INT NOT NULL,
     PaymentDate DATETIME DEFAULT CURRENT_TIMESTAMP,
-    PaymentMethod VARCHAR(50),
+    PaymentMethod VARCHAR(50),                    -- ví dụ: 'VNPay', 'VietQR'
+    Provider ENUM('vnpay','vietqr') DEFAULT 'vnpay', -- cổng đang dùng
     PaymentStatus VARCHAR(50) DEFAULT 'Pending',
     Amount DECIMAL(10,2),
+    GatewayTxnId VARCHAR(100) NULL,               -- mã giao dịch do cổng trả
+    PaidAt DATETIME NULL,                         -- thời gian xác nhận thành công
+    PaymentLink VARCHAR(255) NULL,                -- link thanh toán payOS (nếu có)
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
     FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE CASCADE,
     INDEX (UserID),
