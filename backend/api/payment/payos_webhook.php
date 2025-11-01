@@ -1,11 +1,10 @@
 <?php
-// ✅ payos_webhook.php (phiên bản có kiểm tra trừ kho)
 require_once '../../../includes/db.php';
 require_once __DIR__ . '/../../config/config.php';
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
-// === Nhận dữ liệu JSON ===
+// === Nhận dữ liệu JSON từ PayOS ===
 $raw = file_get_contents('php://input');
 $payload = json_decode($raw, true);
 
@@ -18,7 +17,7 @@ if (!$payload || !isset($payload['data'], $payload['signature'])) {
 $data = $payload['data'];
 $signature = $payload['signature'];
 
-// === Bước 1: Kiểm tra chữ ký HMAC-SHA256 ===
+// === Kiểm tra chữ ký HMAC-SHA256 ===
 ksort($data);
 $parts = [];
 foreach ($data as $k => $v) {
@@ -35,19 +34,18 @@ if (!hash_equals($calc, $signature)) {
   exit;
 }
 
-// === Bước 2: Đọc dữ liệu thanh toán ===
+// === Lấy dữ liệu thanh toán ===
 $orderCode = intval($data['orderCode']);
 $amount = floatval($data['amount']);
 $code = $data['code'] ?? '';
 $reference = $data['reference'] ?? '';
-$bank = $data['accountNumber'] ?? '';
 $txnTime = $data['transactionDateTime'] ?? date('Y-m-d H:i:s');
 
 try {
   $conn->begin_transaction();
 
   // Lấy thông tin đơn hàng
-  $stmt = $conn->prepare("SELECT o.OrderID, o.TotalAmount, o.Status FROM Orders o WHERE o.OrderID = ?");
+  $stmt = $conn->prepare("SELECT o.OrderID, o.TotalAmount FROM Orders o WHERE o.OrderID = ?");
   $stmt->bind_param("i", $orderCode);
   $stmt->execute();
   $order = $stmt->get_result()->fetch_assoc();
@@ -55,8 +53,8 @@ try {
   if (!$order) throw new Exception("Order not found");
   if (floatval($order['TotalAmount']) != $amount) throw new Exception("Amount mismatch");
 
+  // === Thanh toán thành công ===
   if ($code === '00') {
-    // ✅ Thanh toán thành công
     $update1 = $conn->prepare("
       UPDATE Payment 
       SET PaymentStatus='PAID', PaymentDate=?, Reference=?, PaymentMethod='VietQR'
@@ -68,7 +66,7 @@ try {
     $update2->bind_param("i", $orderCode);
     $update2->execute();
 
-    // ✅ Tự động trừ kho
+    // ✅ Trừ kho
     $updateStock = $conn->prepare("
       UPDATE Product p
       JOIN OrderDetail od ON p.ProductID = od.ProductID
@@ -77,31 +75,26 @@ try {
     $updateStock->bind_param("i", $orderCode);
     $updateStock->execute();
 
-    $affected = $updateStock->affected_rows;
+    $conn->commit();
+    http_response_code(200);
+    echo "✅ Payment successful & stock updated";
 
-    if ($affected > 0) {
-      $conn->commit();
-      http_response_code(200);
-      echo "✅ Webhook processed & stock updated ({$affected} items)";
-    } else {
-      throw new Exception("Stock not updated — no OrderDetail found for OrderID=$orderCode");
-    }
+  // === Người dùng hủy hoặc lỗi giao dịch ===
   } else {
-    // ❌ Thanh toán thất bại
     $update1 = $conn->prepare("
       UPDATE Payment 
-      SET PaymentStatus='FAILED', Reference=?, PaymentMethod='VietQR'
+      SET PaymentStatus='CANCELLED', Reference=?, PaymentMethod='VietQR'
       WHERE OrderID=?");
     $update1->bind_param("si", $reference, $orderCode);
     $update1->execute();
 
-    $update2 = $conn->prepare("UPDATE Orders SET Status='Failed' WHERE OrderID=?");
+    $update2 = $conn->prepare("UPDATE Orders SET Status='Cancelled' WHERE OrderID=?");
     $update2->bind_param("i", $orderCode);
     $update2->execute();
 
     $conn->commit();
     http_response_code(200);
-    echo "❌ Payment failed (code=$code)";
+    echo "❌ Payment cancelled (code=$code)";
   }
 
 } catch (Exception $e) {
