@@ -1,0 +1,17 @@
+
+
+==== [Webhook call at 2025-11-01 17:47:21] ====
+Raw data: 
+❌ ERROR: Invalid or missing payload
+
+
+==== [Webhook call at 2025-11-01 17:47:51] ====
+Raw data: {"code":"00","desc":"success","success":true,"data":{"accountNumber":"0329804895","amount":2000,"description":"KOI34","reference":"FT25305514189882","transactionDateTime":"2025-11-01 17:47:52","virtualAccountNumber":"","counterAccountBankId":"01203001","counterAccountBankName":"","counterAccountName":"NGUYEN HOANG THANH QUY","counterAccountNumber":"1039919781","virtualAccountName":"","currency":"VND","orderCode":34,"paymentLinkId":"4902644d06ed4eb4b30103d1ddc0f656","code":"00","desc":"success"},"signature":"37e0d0771504b207ec258a3db2a9a3b2a9af94339109573051ed44aaafa027c6"}
+Signature check:
+- Received: 37e0d0771504b207ec258a3db2a9a3b2a9af94339109573051ed44aaafa027c6
+- Calculated: 37e0d0771504b207ec258a3db2a9a3b2a9af94339109573051ed44aaafa027c6
+Data parsed:
+- OrderCode: 34
+- Amount: 2000
+- Code: 00
+✅ Payment success & stock updated for OrderID=34
