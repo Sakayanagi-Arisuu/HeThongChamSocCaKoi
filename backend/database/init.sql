@@ -29,7 +29,20 @@ CREATE TABLE Category (
     CategoryID INT AUTO_INCREMENT PRIMARY KEY,
     CategoryName VARCHAR(100) NOT NULL
 );
-
+-- ✅ DỮ LIỆU MẪU CHO CATEGORY
+INSERT INTO Category (CategoryName) VALUES
+('Thức ăn cho cá Koi'),
+('Thuốc & hóa chất xử lý nước'),
+('Thiết bị lọc nước'),
+('Phụ kiện hồ cá'),
+('Trang trí hồ cá'),
+('Dụng cụ bảo trì hồ'),
+('Cá Koi giống'),
+('Thức ăn bổ sung & vitamin'),
+('Thiết bị điều khiển tự động'),
+('Sản phẩm vệ sinh hồ cá'),
+('Phụ kiện điện & điện tử'),
+('Dụng cụ vận chuyển & nuôi cách ly');
 -- ===================================
 -- SẢN PHẨM
 -- ===================================
@@ -56,6 +69,20 @@ CREATE TABLE Orders (
     Status VARCHAR(50) DEFAULT 'Pending',
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
     INDEX (UserID)
+);
+-- ===================================
+-- GIỎ HÀNG
+-- ===================================
+CREATE TABLE Cart (
+    CartID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    ProductID INT NOT NULL,
+    Quantity INT DEFAULT 1,
+    AddedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (ProductID) REFERENCES Product(ProductID) ON DELETE CASCADE,
+    INDEX (UserID),
+    INDEX (ProductID)
 );
 
 -- ===================================

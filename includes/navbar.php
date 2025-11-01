@@ -38,13 +38,14 @@ $active_menu = $active_menu ?? ''; // trang có thể set trước khi include
 
 <div class="navbar-customer">
   <div class="navbar-customer-menu">
-    <a href="/HeThongChamSocCaKoi/frontend/home.php"                 class="<?= $active_menu==='home' ? 'active' : '' ?>">Trang chủ</a>
-    <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php"       class="<?= $active_menu==='ponds' ? 'active' : '' ?>">Hồ cá của tôi</a>
-    <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php"        class="<?= $active_menu==='kois' ? 'active' : '' ?>">Cá Koi của tôi</a>
-    <a href="/HeThongChamSocCaKoi/frontend/customer/water_params.php" class="<?= $active_menu==='water' ? 'active' : '' ?>">Thông số nước</a>
+    <a href="/HeThongChamSocCaKoi/frontend/home.php"                      class="<?= $active_menu==='home' ? 'active' : '' ?>">Trang chủ</a>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php"            class="<?= $active_menu==='ponds' ? 'active' : '' ?>">Hồ cá của tôi</a>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php"             class="<?= $active_menu==='kois' ? 'active' : '' ?>">Cá Koi của tôi</a>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/water_params.php"     class="<?= $active_menu==='water' ? 'active' : '' ?>">Thông số nước</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/salt_calculations.php"      class="<?= $active_menu==='salt' ? 'active' : '' ?>">Tính muối</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/feeding_schedules.php" class="<?= $active_menu==='feeding' ? 'active' : '' ?>">Đặt lịch cho ăn</a>
-    <a href="/HeThongChamSocCaKoi/frontend/shop/products.php"        class="<?= $active_menu==='products' ? 'active' : '' ?>">Sản phẩm</a>
+    <a href="/HeThongChamSocCaKoi/frontend/shop/products.php"              class="<?= $active_menu==='products' ? 'active' : '' ?>">Sản phẩm</a>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/news.php"        class="<?= $active_menu==='feeding' ? 'active' : '' ?>">Đặt lịch cho ăn</a>
     <a href="/HeThongChamSocCaKoi/frontend/admin/dashboard.php"      class="<?= $active_menu==='admin' ? 'active' : '' ?>">Quản trị</a>
   </div>
 
@@ -54,7 +55,7 @@ $active_menu = $active_menu ?? ''; // trang có thể set trước khi include
     <div id="navbarUserDropdown" class="navbar-user-dropdown">
         <a href="/HeThongChamSocCaKoi/frontend/users/profile.php">Thông tin cá nhân</a>
         <?php if (!empty($_SESSION['username'])): ?>
-          <a href="/HeThongChamSocCaKoi/frontend/auth/logout.php">Đăng xuất</a>
+          <a href="/HeThongChamSocCaKoi/backend/api/auth/logout.php">Đăng xuất</a>
         <?php else: ?>
           <a href="/HeThongChamSocCaKoi/frontend/auth/login.php">Đăng nhập</a>
         <?php endif; ?>
