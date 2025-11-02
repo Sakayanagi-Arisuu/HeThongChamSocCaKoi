@@ -90,7 +90,7 @@ function cardHTML(p) {
     actionHTML = `
       <div class="buy-actions">
         <button class="btn add-cart" onclick="addToCart(${p.ProductID})">🛒 Thêm vào giỏ</button>
-        <button class="btn buy-now" onclick="buyNow(${p.ProductID})">⚡ Mua ngay</button>
+        <button class="btn buy-now" onclick="checkUserInfoBeforeBuy(${p.ProductID})">⚡ Mua ngay</button>
       </div>`;
   }
 
@@ -171,11 +171,40 @@ function addToCart(pid) {
   })
     .then(r => r.json())
     .then(res => {
-      if (res.success) toast("🛒 Đã thêm vào giỏ hàng!");
-      else toast(res.error || "Không thể thêm vào giỏ hàng", "error");
+      if (res.success) {
+        toast("🛒 Đã thêm vào giỏ hàng!", "success");
+        const badge = document.querySelector(".cart-badge");
+        if (badge) {
+          badge.style.display = "inline-block";
+          badge.innerText = res.distinct_count ?? badge.innerText;
+        }
+      } else {
+        toast(res.error || "Không thể thêm vào giỏ hàng", "error");
+      }
     })
     .catch(() => toast("Lỗi kết nối máy chủ", "error"));
 }
+
+/* ==== ✅ Bổ sung: kiểm tra thông tin người dùng trước khi mua ==== */
+async function checkUserInfoBeforeBuy(pid) {
+  try {
+    const res = await fetch('/HeThongChamSocCaKoi/backend/api/users/profile/get_info.php');
+    const data = await res.json();
+
+    // ✅ Luôn mở popup xác nhận thông tin
+    document.getElementById('userFullName').value = data.FullName || '';
+    document.getElementById('userPhone').value = data.Phone || '';
+    document.getElementById('userAddress').value = data.Address || '';
+    document.getElementById('confirm-info-modal').style.display = 'flex';
+
+    // ✅ Lưu id sản phẩm để sau khi xác nhận mở modal mua ngay
+    window._pendingBuyProductId = pid;
+
+  } catch {
+    toast('Lỗi tải thông tin người dùng', 'error');
+  }
+}
+
 
 /* ==== Mua ngay ==== */
 let buyProduct = null;
@@ -185,7 +214,6 @@ function buyNow(pid) {
     .then(r => r.json())
     .then(p => {
       if (p.error) return toast(p.error, "error");
-
       buyProduct = p;
       document.getElementById("buy-img").src = p.ImageURL || "/HeThongChamSocCaKoi/assets/images/default_product.png";
       document.getElementById("buy-name").textContent = p.Name;
@@ -193,7 +221,6 @@ function buyNow(pid) {
       document.getElementById("buy-quantity").max = p.Stock;
       document.getElementById("buy-quantity").value = 1;
       updateBuyTotal();
-
       document.getElementById("buy-modal").style.display = "flex";
       document.body.style.overflow = "hidden";
     })
@@ -206,17 +233,16 @@ function updateBuyTotal() {
   document.getElementById("buy-total").textContent = "Tổng cộng: " + formatPrice(total) + " đ";
 }
 
-/* ✅ Mua ngay - tạo đơn hàng và chuyển thanh toán */
+/* ==== Thanh toán ==== */
 async function confirmBuyNow() {
   const qty = parseInt(document.getElementById("buy-quantity").value);
   if (!buyProduct || qty < 1) return toast("Số lượng không hợp lệ", "error");
 
   const total = buyProduct.Price * qty;
-  const method = document.getElementById("pay-method").value; // lấy cổng thanh toán
+  const method = document.getElementById("pay-method").value;
   toast("🔁 Đang tạo đơn hàng...");
 
   try {
-    // 1️⃣ Gửi yêu cầu tạo đơn hàng
     const res = await fetch("/HeThongChamSocCaKoi/backend/api/shop/create_order.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -233,8 +259,6 @@ async function confirmBuyNow() {
 
     const orderId = data.order_id;
     toast("✅ Đơn hàng đã tạo, chuyển đến thanh toán...");
-
-    // 2️⃣ Chuyển đến cổng thanh toán
     setTimeout(() => {
       window.location.href = `/HeThongChamSocCaKoi/backend/api/payment/create_payment.php?amount=${total}&orderId=${orderId}&payment_method=${method}`;
     }, 1000);

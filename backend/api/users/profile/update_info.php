@@ -12,12 +12,19 @@ if (!isset($_SESSION['username'])) {
 $username = $_SESSION['username'];
 $data = json_decode(file_get_contents("php://input"), true);
 
-$FullName = trim($data['FullName'] ?? '');
 $Phone = trim($data['Phone'] ?? '');
 $Address = trim($data['Address'] ?? '');
 
+// ✅ Lấy FullName hiện tại để không ghi đè nếu không gửi
+$stmt_user = $conn->prepare("SELECT FullName FROM Users WHERE Username=?");
+$stmt_user->bind_param("s", $username);
+$stmt_user->execute();
+$current = $stmt_user->get_result()->fetch_assoc();
+$FullName = $current['FullName'] ?? '';
+
 $stmt = $conn->prepare("UPDATE Users SET FullName=?, Phone=?, Address=? WHERE Username=?");
 $stmt->bind_param("ssss", $FullName, $Phone, $Address, $username);
+
 if ($stmt->execute()) {
   echo json_encode(['success' => true]);
 } else {

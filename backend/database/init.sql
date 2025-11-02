@@ -241,3 +241,10 @@ CREATE TABLE ChatHistory (
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
     INDEX (UserID)
 );
+
+
+USE koi_care_system;
+
+ALTER TABLE Orders
+ADD COLUMN ReceiverPhone VARCHAR(20) AFTER TotalAmount,
+ADD COLUMN ReceiverAddress VARCHAR(255) AFTER ReceiverPhone;

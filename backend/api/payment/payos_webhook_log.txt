@@ -15,3 +15,15 @@ Data parsed:
 - Amount: 2000
 - Code: 00
 ✅ Payment success & stock updated for OrderID=34
+
+
+==== [Webhook call at 2025-11-01 18:13:26] ====
+Raw data: {"code":"00","desc":"success","success":true,"data":{"accountNumber":"0329804895","amount":2000,"description":"KOI40","reference":"FT25305046745501","transactionDateTime":"2025-11-01 18:13:27","virtualAccountNumber":"","counterAccountBankId":"970422","counterAccountBankName":"","counterAccountName":null,"counterAccountNumber":"2281072020614","virtualAccountName":"","currency":"VND","orderCode":40,"paymentLinkId":"58865facbd9b401bb307e3199e2cbec6","code":"00","desc":"success"},"signature":"4558fa2dfe4151af84af2b57a01c1e56408356e56bc2248058e942fae335f6c0"}
+Signature check:
+- Received: 4558fa2dfe4151af84af2b57a01c1e56408356e56bc2248058e942fae335f6c0
+- Calculated: 4558fa2dfe4151af84af2b57a01c1e56408356e56bc2248058e942fae335f6c0
+Data parsed:
+- OrderCode: 40
+- Amount: 2000
+- Code: 00
+✅ Payment success & stock updated for OrderID=40

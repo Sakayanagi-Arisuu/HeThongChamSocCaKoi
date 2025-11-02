@@ -79,7 +79,7 @@ include "../../includes/navbar.php";
 <!-- Toast -->
 <div id="toast-stack" class="toast-stack"></div>
 
-<!-- ✅ Modal Mua Ngay (đã chỉnh) -->
+<!-- ✅ Modal Mua Ngay -->
 <div id="buy-modal" class="buy-modal" style="display:none;">
   <div class="modal-content">
     <button class="close-btn" onclick="closeBuyModal()">&times;</button>
@@ -93,7 +93,7 @@ include "../../includes/navbar.php";
         <input type="number" id="buy-quantity" min="1" value="1">
         <div id="buy-total" class="buy-total"></div>
 
-        <!-- ⚙️ Thêm chọn cổng thanh toán -->
+        <!-- ⚙️ Chọn cổng thanh toán -->
         <div class="buy-method" style="margin-top:10px;">
           <label for="pay-method"><b>Chọn cổng thanh toán:</b></label><br>
           <select id="pay-method" style="padding:5px;width:100%;max-width:260px;">
@@ -111,21 +111,162 @@ include "../../includes/navbar.php";
   </div>
 </div>
 
+<!-- ✅ Popup xác nhận thông tin giao hàng -->
+<div id="confirm-info-modal" style="display:none;">
+  <div class="modal-content">
+    <button class="close-btn" onclick="closeConfirmModal()">&times;</button>
+    <h3>📦 Xác nhận thông tin giao hàng</h3>
+
+    <label>Họ tên</label>
+    <input type="text" id="userFullName" readonly>
+
+    <label>Số điện thoại</label>
+    <input type="text" id="userPhone" placeholder="Nhập SĐT...">
+
+    <label>Địa chỉ nhận hàng</label>
+    <input type="text" id="userAddress" placeholder="Nhập địa chỉ...">
+
+    <div style="text-align:right;margin-top:15px;">
+      <button class="btn primary" onclick="saveUserInfo()">Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<!-- ✅ Loading overlay -->
+<div id="global-loading">
+  <div class="spinner-container">
+    <div class="spinner"></div>
+    <div class="logo-text">Koi<span>Lover</span></div>
+  </div>
+</div>
+
 <script>
   window.role = "<?= $_SESSION['role'] ?? 'Customer' ?>";
 </script>
 <script src="/HeThongChamSocCaKoi/assets/js/shop/products.js"></script>
 
-<!-- ✅ CSS nhẹ cho modal -->
 <style>
-.buy-modal { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.4); display:flex; align-items:center; justify-content:center; z-index:9999; }
-.buy-modal .modal-content { background:#fff; padding:20px; border-radius:10px; width:90%; max-width:500px; position:relative; box-shadow:0 0 15px rgba(0,0,0,0.3); }
+/* Giữ nguyên CSS cũ, chỉ thêm loading */
+.buy-modal {
+  position: fixed; top:0; left:0; width:100%; height:100%;
+  background:rgba(0,0,0,0.4);
+  display:flex; align-items:center; justify-content:center;
+  z-index:9999;
+}
+.buy-modal .modal-content {
+  background:#fff; padding:20px; border-radius:10px;
+  width:90%; max-width:500px; position:relative;
+  box-shadow:0 0 15px rgba(0,0,0,0.3);
+}
 .buy-modal h3 { text-align:center; }
 .buy-body { display:flex; gap:20px; align-items:flex-start; margin-top:10px; }
 .buy-body img { width:120px; height:120px; border-radius:6px; border:1px solid #ccc; object-fit:cover; }
 .buy-info { flex:1; }
 .btn.primary { background:#007bff; color:#fff; border:none; border-radius:5px; padding:8px 14px; cursor:pointer; }
 .btn.primary:hover { background:#0056b3; }
+
+#confirm-info-modal {
+  position: fixed; top:0; left:0; width:100%; height:100%;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 10000;
+}
+#confirm-info-modal .modal-content {
+  background: #fff;
+  border-radius: 10px;
+  padding: 25px 30px;
+  width: 90%;
+  max-width: 420px;
+  position: relative;
+  box-shadow: 0 0 20px rgba(0,0,0,0.4);
+}
+#confirm-info-modal h3 { text-align: center; margin-bottom: 15px; }
+#confirm-info-modal input {
+  width: 100%; padding: 8px 10px;
+  border: 1px solid #ccc; border-radius: 5px;
+  margin-top: 5px; margin-bottom: 10px; font-size: 14px;
+}
+#confirm-info-modal .close-btn {
+  position: absolute; top: 10px; right: 15px;
+  background: none; border: none; font-size: 22px; cursor: pointer; color: #666;
+}
+
+/* ✅ Loading overlay */
+#global-loading {
+  position: fixed;
+  inset: 0;
+  background: rgba(255,255,255,0.7);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 11000;
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+#global-loading.show { display: flex; opacity: 1; }
+.spinner-container { position: relative; width: 100px; height: 100px; }
+.spinner {
+  width: 100px; height: 100px;
+  border: 6px solid #ddd;
+  border-top-color: #ff6600;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+.logo-text {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  font-weight: 700; font-size: 18px;
+  color: #ff6600;
+}
+.logo-text span { color: #003580; }
+@keyframes spin { to { transform: rotate(360deg); } }
 </style>
+
+<script>
+function closeConfirmModal() {
+  document.getElementById('confirm-info-modal').style.display = 'none';
+}
+
+function saveUserInfo() {
+  const phone = document.getElementById('userPhone').value.trim();
+  const address = document.getElementById('userAddress').value.trim();
+  if (!phone || !address) {
+    alert('Vui lòng nhập đầy đủ SĐT và địa chỉ!');
+    return;
+  }
+
+  const loader = document.getElementById("global-loading");
+  loader.classList.add("show");
+
+  fetch('/HeThongChamSocCaKoi/backend/api/users/profile/update_info.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Phone: phone, Address: address })
+  })
+  .then(r => r.json())
+  .then(res => {
+    if (res.success) {
+      closeConfirmModal();
+      // ✅ Giữ logo quay 2s rồi mở popup mua ngay
+      setTimeout(() => {
+        loader.classList.remove("show");
+        if (window._pendingBuyProductId) {
+          buyNow(window._pendingBuyProductId);
+          window._pendingBuyProductId = null;
+        }
+      }, 1000);
+    } else {
+      loader.classList.remove("show");
+      alert('❌ ' + (res.error || 'Lỗi cập nhật thông tin.'));
+    }
+  })
+  .catch(() => {
+    loader.classList.remove("show");
+    alert('Lỗi kết nối máy chủ.');
+  });
+}
+
+</script>
 
 <?php include "../../includes/footer.php"; ?>
