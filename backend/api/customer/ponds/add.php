@@ -26,15 +26,16 @@ try {
 
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_fail('Phương thức không hợp lệ', 405);
 
-    $PondName  = $_POST['PondName'] ?? '';
-    $Volume    = ($_POST['Volume'] ?? '') === '' ? null : (float)$_POST['Volume'];
-    $Depth     = ($_POST['Depth'] ?? '') === '' ? null : (float)$_POST['Depth'];
-    $Type      = $_POST['Type'] ?? null;
-    // Form gửi CreatedAt (hidden). Nếu rỗng -> mặc định hôm nay.
+    $PondName = $_POST['PondName'] ?? '';
+    $Volume = ($_POST['Volume'] ?? '') === '' ? null : (float)$_POST['Volume'];
+    $Depth = ($_POST['Depth'] ?? '') === '' ? null : (float)$_POST['Depth'];
+    $Type = $_POST['Type'] ?? null;
     $CreatedAt = ($_POST['CreatedAt'] ?? '') === '' ? date('Y-m-d') : $_POST['CreatedAt'];
-    $Notes     = $_POST['Notes'] ?? null;
+    $Notes = $_POST['Notes'] ?? null;
+    $DrainCount = ($_POST['DrainCount'] ?? '') === '' ? null : (int)$_POST['DrainCount'];
+    $SkimmerCount = ($_POST['SkimmerCount'] ?? '') === '' ? null : (int)$_POST['SkimmerCount'];
+    $PumpingCapacity = ($_POST['PumpingCapacity'] ?? '') === '' ? null : (float)$_POST['PumpingCapacity'];
 
-    // Upload ảnh (tùy chọn)
     $ImageURL = null;
     if (!empty($_FILES['ImageFile']['name'])) {
         $uploadDir = __DIR__ . '/../../../../uploads/ponds/';
@@ -42,22 +43,22 @@ try {
 
         $ext = strtolower(pathinfo($_FILES['ImageFile']['name'], PATHINFO_EXTENSION));
         $allowed = ['jpg','jpeg','png','gif','webp'];
-        if (!in_array($ext, $allowed)) json_fail('Định dạng ảnh không hợp lệ (jpg, jpeg, png, gif, webp)');
-        if (!empty($_FILES['ImageFile']['size']) && $_FILES['ImageFile']['size'] > 5 * 1024 * 1024)
-            json_fail('Ảnh vượt quá 5MB');
+        if (!in_array($ext, $allowed)) json_fail('Định dạng ảnh không hợp lệ');
+        if ($_FILES['ImageFile']['size'] > 5 * 1024 * 1024) json_fail('Ảnh vượt quá 5MB');
 
-        $newName  = 'pond_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $newName = 'pond_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
         $destPath = $uploadDir . $newName;
         if (!move_uploaded_file($_FILES['ImageFile']['tmp_name'], $destPath))
-            json_fail('Không thể lưu ảnh lên server (kiểm tra quyền uploads/ponds)');
+            json_fail('Không thể lưu ảnh');
+
         $ImageURL = '/HeThongChamSocCaKoi/uploads/ponds/' . $newName;
     }
 
-    $sql = "INSERT INTO `Pond`
-            (`UserID`, `PondName`, `Volume`, `Depth`, `Type`, `CreatedAt`, `Notes`, `ImageURL`)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    $sql = "INSERT INTO Pond
+    (UserID, PondName, Volume, Depth, Type, CreatedAt, Notes, ImageURL, DrainCount, SkimmerCount, PumpingCapacity)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param("isddssss", $user_id, $PondName, $Volume, $Depth, $Type, $CreatedAt, $Notes, $ImageURL);
+    $stmt->bind_param("isddssssiid", $user_id, $PondName, $Volume, $Depth, $Type, $CreatedAt, $Notes, $ImageURL, $DrainCount, $SkimmerCount, $PumpingCapacity);
     $stmt->execute();
 
     echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);

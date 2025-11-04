@@ -243,8 +243,35 @@ CREATE TABLE ChatHistory (
 );
 
 
+CREATE TABLE KoiGrowthHistory (
+    GrowthID INT AUTO_INCREMENT PRIMARY KEY,
+    FishID INT NOT NULL,
+    MeasuredAt DATE DEFAULT (CURRENT_DATE),
+    Length DECIMAL(5,2),
+    Weight DECIMAL(5,2),
+    Note VARCHAR(255),
+    FOREIGN KEY (FishID) REFERENCES KoiFish(FishID) ON DELETE CASCADE,
+    INDEX (FishID)
+);
+
+
 USE koi_care_system;
 
 ALTER TABLE Orders
 ADD COLUMN ReceiverPhone VARCHAR(20) AFTER TotalAmount,
 ADD COLUMN ReceiverAddress VARCHAR(255) AFTER ReceiverPhone;
+
+ALTER TABLE Pond
+ADD COLUMN DrainCount INT DEFAULT NULL,
+ADD COLUMN SkimmerCount INT DEFAULT NULL,
+ADD COLUMN PumpingCapacity DECIMAL(10,2) DEFAULT NULL;
+
+ALTER TABLE KoiFish
+ADD COLUMN Sex ENUM('Male', 'Female', 'Unknown') DEFAULT 'Unknown' AFTER Weight,
+ADD COLUMN Variety VARCHAR(100) AFTER Sex,
+ADD COLUMN Physique VARCHAR(100) DEFAULT 'Normal' AFTER Variety,
+ADD COLUMN PondSince DATE DEFAULT CURRENT_DATE AFTER Physique,
+ADD COLUMN Breeder VARCHAR(100) AFTER PondSince,
+ADD COLUMN PurchasePrice DECIMAL(10,2) DEFAULT NULL AFTER Breeder,
+ADD COLUMN Remarks TEXT AFTER PurchasePrice,
+ADD COLUMN GrowthHistory TEXT AFTER Remarks;

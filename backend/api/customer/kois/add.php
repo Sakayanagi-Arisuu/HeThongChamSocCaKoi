@@ -26,40 +26,60 @@ try {
 
   if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_fail('Phương thức không hợp lệ', 405);
 
-  $PondID       = isset($_POST['PondID']) ? (int)$_POST['PondID'] : 0;
-  $Name         = $_POST['Name'] ?? '';
-  $Age          = ($_POST['Age'] ?? '') === '' ? null : (int)$_POST['Age'];
-  $Length       = ($_POST['Length'] ?? '') === '' ? null : (float)$_POST['Length'];
-  $Weight       = ($_POST['Weight'] ?? '') === '' ? null : (float)$_POST['Weight'];
-  $Color        = $_POST['Color'] ?? null;
-  $HealthStatus = $_POST['HealthStatus'] ?? null;
+  // ===== Lấy dữ liệu =====
+  $PondID        = isset($_POST['PondID']) ? (int)$_POST['PondID'] : 0;
+  $Name          = trim($_POST['Name'] ?? '');
+  $Age           = ($_POST['Age'] ?? '') === '' ? null : (int)$_POST['Age'];
+  $Length        = ($_POST['Length'] ?? '') === '' ? null : (float)$_POST['Length'];
+  $Weight        = ($_POST['Weight'] ?? '') === '' ? null : (float)$_POST['Weight'];
+  $Color         = $_POST['Color'] ?? null;
+  $HealthStatus  = $_POST['HealthStatus'] ?? null;
+  $Sex           = $_POST['Sex'] ?? 'Unknown';
+  $Variety       = $_POST['Variety'] ?? null;
+  $PondSince     = $_POST['PondSince'] ?? date('Y-m-d');
+  $Breeder       = $_POST['Breeder'] ?? null;
+  $PurchasePrice = ($_POST['PurchasePrice'] ?? '') === '' ? null : (float)$_POST['PurchasePrice'];
+  $Remarks       = $_POST['Remarks'] ?? null;
 
-  // xác nhận hồ thuộc user
+  if ($Name === '') json_fail('Tên cá không được để trống!');
+
+  // ===== Kiểm tra quyền hồ =====
   $chk = $conn->prepare("SELECT PondID FROM Pond WHERE PondID=? AND UserID=?");
   $chk->bind_param("ii", $PondID, $user_id);
   $chk->execute();
   if (!$chk->get_result()->fetch_assoc()) json_fail('Không tìm thấy hồ hoặc không có quyền', 403);
 
-  // upload ảnh
+  // ===== Upload ảnh =====
   $ImageURL = null;
   if (!empty($_FILES['ImageFile']['name'])) {
     $uploadDir = __DIR__ . '/../../../../uploads/kois/';
     if (!is_dir($uploadDir)) @mkdir($uploadDir, 0777, true);
     $ext = strtolower(pathinfo($_FILES['ImageFile']['name'], PATHINFO_EXTENSION));
     $allowed = ['jpg','jpeg','png','gif','webp'];
-    if (!in_array($ext, $allowed)) json_fail('Định dạng ảnh không hợp lệ');
-    if (!empty($_FILES['ImageFile']['size']) && $_FILES['ImageFile']['size'] > 5*1024*1024) json_fail('Ảnh vượt quá 5MB');
+    if (!in_array($ext, $allowed)) json_fail('Định dạng ảnh không hợp lệ!');
+    if (!empty($_FILES['ImageFile']['size']) && $_FILES['ImageFile']['size'] > 5*1024*1024)
+      json_fail('Ảnh vượt quá 5MB!');
     $newName = 'koi_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
     $dest = $uploadDir . $newName;
-    if (!move_uploaded_file($_FILES['ImageFile']['tmp_name'], $dest)) json_fail('Không thể lưu ảnh lên server');
+    if (!move_uploaded_file($_FILES['ImageFile']['tmp_name'], $dest))
+      json_fail('Không thể lưu ảnh lên server!');
     $ImageURL = '/HeThongChamSocCaKoi/uploads/kois/' . $newName;
   }
 
+  // ===== Thêm cá Koi =====
   $sql = "INSERT INTO `KoiFish`
-          (`PondID`,`Name`,`Age`,`Length`,`Weight`,`Color`,`HealthStatus`,`ImageURL`)
-          VALUES (?,?,?,?,?,?,?,?)";
+          (`PondID`,`Name`,`Age`,`Length`,`Weight`,`Color`,`HealthStatus`,
+           `Sex`,`Variety`,`PondSince`,`Breeder`,`PurchasePrice`,
+           `Remarks`,`ImageURL`)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+
   $st = $conn->prepare($sql);
-  $st->bind_param("isiddsss", $PondID, $Name, $Age, $Length, $Weight, $Color, $HealthStatus, $ImageURL);
+  $st->bind_param(
+    "isiddssssssds",
+    $PondID, $Name, $Age, $Length, $Weight, $Color, $HealthStatus,
+    $Sex, $Variety, $PondSince, $Breeder, $PurchasePrice,
+    $Remarks, $ImageURL
+  );
   $st->execute();
 
   echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);
@@ -67,3 +87,4 @@ try {
 } catch (Throwable $e) {
   json_fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
 }
+?>

@@ -1,215 +1,272 @@
-/* ====== Layout ====== */
+/* ======================
+   LAYOUT CHUNG
+====================== */
 .main-content {
   display: flex;
-  gap: 20px;
-  padding: 16px;
-}
-.sidebar-right {
-  flex: 1;
-}
-
-/* ====== Table ====== */
-#kois-table h2 {
-  margin: 8px 0 12px;
-  font-size: 20px;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 24px;
 }
 
-.add-koi-link {
-  display: inline-block;
-  margin-bottom: 12px;
-  text-decoration: none;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: #2d7ef7;
-  color: #fff;
-  font-weight: 600;
-  transition: opacity .15s ease;
-}
-.add-koi-link:hover { opacity: .9; }
-
-#kois-table table {
+#kois-table {
   width: 100%;
-  border-collapse: collapse;
-  background: #fff;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0,0,0,.05);
+  max-width: 1100px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+  position: relative;
 }
 
-#kois-table th, #kois-table td {
-  padding: 10px 12px;
-  border-bottom: 1px solid #f0f1f3;
-  vertical-align: middle;
-  text-align: left;
-  font-size: 14px;
-}
-
-#kois-table th {
-  background: #f7f9fc;
-  font-weight: 700;
-  color: #223;
-}
-
-#kois-table tr:hover td {
-  background: #fbfdff;
-}
-
-#kois-table img {
-  height: 48px;
-  width: 72px;
-  object-fit: cover;
-  border-radius: 8px;
-  border: 1px solid #eee;
-}
-
-/* ====== Action buttons ====== */
-.action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  margin: 2px 4px 2px 0;
-  font-size: 13px;
-  border-radius: 8px;
-  cursor: pointer;
-  border: 1px solid transparent;
-  transition: all .15s ease;
-  background: #f5f7fb;
-  color: #243;
-}
-.action-btn:hover { transform: translateY(-1px); }
-
-.action-edit {
-  border-color: #d8e6ff;
-  background: #eaf3ff;
-  color: #1750d5;
-}
-.action-edit:hover { background: #dfeeff; }
-
-.action-delete {
-  border-color: #ffe0e0;
-  background: #fff2f2;
-  color: #d63b3b;
-}
-.action-delete:hover { background: #ffeaea; }
-
-.material-icons {
-  font-size: 18px;
-  line-height: 1;
-}
-
-/* ====== Modal / Form ====== */
-#koi-form-modal {
+/* ======================
+   NÚT THÊM CÁ (+)
+====================== */
+.add-koi-link {
   position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,.35);
-  display: none;           /* show via JS: display:flex */
+  bottom: 28px;
+  left: 28px;
+  background: #009fe3;
+  color: #fff;
+  font-size: 28px;
+  border-radius: 50%;
+  width: 60px;
+  height: 60px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 9999;
-  padding: 16px;
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  z-index: 999;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.add-koi-link:hover {
+  background: #007bb8;
+  transform: scale(1.1);
+}
+
+/* ======================
+   CARD CÁ KOI
+====================== */
+.koi-card {
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.1);
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  position: relative;
+}
+.koi-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+}
+
+.koi-card img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-bottom: 1px solid #eee;
+}
+
+/* ======================
+   NỘI DUNG CARD
+====================== */
+.koi-info {
+  padding: 16px 20px;
+  text-align: left;
+}
+.koi-info h3 {
+  margin: 0 0 6px 0;
+  font-size: 20px;
+  color: #009fe3;
+}
+.koi-info p {
+  margin: 4px 0;
+  color: #333;
+  font-size: 15px;
+}
+
+/* ======================
+   PHẦN MỞ RỘNG (CHI TIẾT)
+====================== */
+.pond-details {
+  display: none;
+  margin-top: 10px;
+  animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.toggle-btn {
+  display: block;
+  margin: 10px auto 0 auto;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: #009fe3;
+  font-size: 26px;
+  transition: transform 0.2s;
+}
+.toggle-btn.active {
+  transform: rotate(180deg);
+}
+
+/* ======================
+   NÚT SỬA/XÓA
+====================== */
+.koi-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 6px;
+}
+.action-btn {
+  background: white;
+  border-radius: 50%;
+  border: 1px solid #ddd;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.action-btn:hover {
+  background: #f4f4f4;
+}
+.action-edit span { color: #ef6c00; }
+.action-delete span { color: #d32f2f; }
+
+/* ======================
+   POPUP FORM
+====================== */
+#koi-form-modal {
+  display: none;
+  position: fixed;
+  top: 0; left: 0;
+  width: 100vw; height: 100vh;
+  z-index: 999;
+  background: rgba(0,0,0,0.3);
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 40px 0;
 }
 
 .koi-form-content {
-  position: relative;
-  width: 100%;
-  max-width: 680px;
   background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 10px 30px rgba(0,0,0,.12);
-  padding: 20px;
-}
-
-.koi-form-content h3 {
-  margin: 0 0 12px;
-  font-size: 18px;
-}
-
-#koi-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px 16px;
-}
-
-#koi-form label {
+  border-radius: 20px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+  padding: 28px;
+  width: 90%;
+  max-width: 420px;
+  position: relative;
+  animation: popupOpen 0.25s ease;
   display: flex;
   flex-direction: column;
-  font-size: 13px;
-  color: #334;
-  gap: 6px;
+  max-height: 90vh;
+  overflow-y: auto;
 }
 
-#koi-form input[type="text"],
-#koi-form input[type="number"],
-#koi-form input[type="file"],
-#koi-form select,
-#koi-form textarea {
-  border: 1px solid #e6e8ef;
-  border-radius: 10px;
-  padding: 8px 10px;
-  font-size: 14px;
-  outline: none;
-  background: #fff;
-  transition: border-color .15s ease, box-shadow .15s ease;
+@keyframes popupOpen {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
-#koi-form textarea {
-  min-height: 90px;
-  resize: vertical;
-  grid-column: span 2;
-}
-
-#koi-form input:focus,
-#koi-form select:focus,
-#koi-form textarea:focus {
-  border-color: #2d7ef7;
-  box-shadow: 0 0 0 3px rgba(45,126,247,.12);
-}
-
-#koi-form #koi-form-submit,
-#koi-form button[type="submit"],
-#koi-form-submit {
-  grid-column: span 2;
-  margin-top: 6px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  border: 0;
-  background: #2d7ef7;
-  color: #fff;
-  font-weight: 700;
-  font-size: 14px;
-  cursor: pointer;
-  transition: opacity .15s ease, transform .1s ease;
-}
-#koi-form-submit:hover { opacity: .9; transform: translateY(-1px); }
-
+/* Nút đóng (X) */
 .close-btn {
   position: absolute;
-  right: 10px;
-  top: 8px;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  background: #f2f4f8;
-  border-radius: 50%;
-  font-size: 18px;
+  top: 12px;
+  right: 16px;
+  background: none;
+  border: none;
+  font-size: 28px;
+  color: #777;
   cursor: pointer;
-  line-height: 32px;
-  text-align: center;
-  transition: background .15s ease, transform .1s ease;
+  line-height: 1;
+  z-index: 1000;
+  transition: color 0.2s ease;
 }
-.close-btn:hover { background: #e9ecf3; transform: rotate(5deg); }
+.close-btn:hover { color: #e74c3c; }
 
-/* ====== Responsive ====== */
-@media (max-width: 980px) {
-  .main-content { flex-direction: column; }
-  .sidebar-right { order: 2; }
-  #koi-form { grid-template-columns: 1fr; }
-  #kois-table table { font-size: 13px; }
-  #kois-table th, #kois-table td { padding: 8px 10px; }
+/* Form styling */
+#koi-form-modal h3 {
+  margin-top: 0;
+  color: #009fe3;
+  background: #fff;
+  padding-bottom: 8px;
+  z-index: 10;
+}
+#koi-form-modal label {
+  display: block;
+  margin-bottom: 12px;
+  color: #ff6600;
+  font-weight: 600;
+}
+#koi-form-modal input,
+#koi-form-modal select,
+#koi-form-modal textarea {
+  width: 100%;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-top: 4px;
+  font-size: 15px;
+}
+#koi-form-modal button[type="submit"] {
+  position: sticky;
+  bottom: 0;
+  background: #009fe3;
+  color: #fff;
+  font-weight: 600;
+  font-size: 16px;
+  border: none;
+  border-radius: 8px;
+  padding: 10px;
+  width: 100%;
+  margin-top: 12px;
+}
+#koi-form-modal button[type="submit"]:hover {
+  background: #007bb8;
 }
 
-@media (max-width: 640px) {
-  .add-koi-link { width: 100%; text-align: center; }
-  #kois-table img { width: 64px; height: 44px; }
+/* Preview ảnh */
+#koi-preview {
+  width: 100%;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: 10px;
+  display: none;
+  margin-bottom: 10px;
+}
+/* ======================
+   NÚT SẮP XẾP
+====================== */
+.sort-btn {
+  position: fixed;
+  bottom: 28px;
+  left: 100px; /* nằm cạnh nút + */
+  background: #ff9800;
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  font-size: 28px;
+  cursor: pointer;
+  z-index: 999;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.sort-btn:hover {
+  background: #e67e00;
+  transform: scale(1.1);
 }

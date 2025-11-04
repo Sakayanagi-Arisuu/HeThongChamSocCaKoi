@@ -147,6 +147,16 @@ if ($username) {
                 gap: 20px;
             }
         }
+
+        /* ✨ Hiệu ứng rung icon giỏ (khi thêm sản phẩm) */
+        @keyframes cart-bounce {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.4); }
+            100% { transform: scale(1); }
+        }
+        .cart-bounce {
+            animation: cart-bounce 0.4s ease;
+        }
     </style>
 </head>
 <body>
@@ -161,10 +171,12 @@ if ($username) {
     <div class="header-right">
         <!-- Giỏ hàng -->
         <?php if (in_array($role, ['Customer', 'Shop', 'Admin'])): ?>
-        <a href="/HeThongChamSocCaKoi/frontend/shop/cart.php" class="icon-btn" title="Giỏ hàng">
+        <a href="/HeThongChamSocCaKoi/frontend/shop/cart.php" class="icon-btn" title="Giỏ hàng" id="cart-icon">
             <img src="https://img.icons8.com/ios-glyphs/30/ffffff/shopping-cart.png" alt="cart">
             <?php if ($cart_count > 0): ?>
-                <span class="cart-badge"><?= $cart_count ?></span>
+                <span class="cart-badge" id="cart-badge"><?= $cart_count ?></span>
+            <?php else: ?>
+                <span class="cart-badge" id="cart-badge" style="display:none;">0</span>
             <?php endif; ?>
         </a>
         <?php endif; ?>
@@ -183,5 +195,9 @@ if ($username) {
         </a>
     </div>
 </header>
+<!-- Chatbot Gemini -->
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/ai/chatbot.css">
+<script src="/HeThongChamSocCaKoi/assets/js/ai/chatbot.js"></script>
+
 </body>
 </html>

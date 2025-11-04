@@ -162,8 +162,52 @@ function debounce(fn, wait) { let t; return (...a) => { clearTimeout(t); t = set
 function formatPrice(v) { return Number(v || 0).toLocaleString('vi-VN'); }
 function escapeHtml(s) { return (s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m])); }
 
-/* ==== Giỏ hàng ==== */
+/* ==== 💫 Hiệu ứng bay vào giỏ hàng ==== */
+function flyToCart(imgElement) {
+  const cart = document.getElementById('cart-icon');
+  if (!cart || !imgElement) return;
+
+  const imgClone = imgElement.cloneNode(true);
+  const rect = imgElement.getBoundingClientRect();
+  const cartRect = cart.getBoundingClientRect();
+
+  imgClone.style.position = 'fixed';
+  imgClone.style.left = rect.left + 'px';
+  imgClone.style.top = rect.top + 'px';
+  imgClone.style.width = rect.width + 'px';
+  imgClone.style.height = rect.height + 'px';
+  imgClone.style.borderRadius = '8px';
+  imgClone.style.transition = 'all 0.9s cubic-bezier(0.5,-0.2,0.2,1.2)';
+  imgClone.style.zIndex = 9999;
+  imgClone.style.opacity = '1';
+  imgClone.style.pointerEvents = 'none';
+  document.body.appendChild(imgClone);
+
+  setTimeout(() => {
+    imgClone.style.left = cartRect.left + cartRect.width / 2 + 'px';
+    imgClone.style.top = cartRect.top + cartRect.height / 2 + 'px';
+    imgClone.style.width = '25px';
+    imgClone.style.height = '25px';
+    imgClone.style.opacity = '0.3';
+  }, 50);
+
+  setTimeout(() => imgClone.remove(), 900);
+}
+
+/* ==== 💥 Hiệu ứng rung icon giỏ ==== */
+function animateCartIcon() {
+  const cartImg = document.querySelector('#cart-icon img');
+  if (!cartImg) return;
+  cartImg.classList.add('cart-bounce');
+  setTimeout(() => cartImg.classList.remove('cart-bounce'), 500);
+}
+
+/* ==== 🛒 Giỏ hàng với hiệu ứng bay & cập nhật realtime ==== */
 function addToCart(pid) {
+  const imgElement = document.querySelector(`.product-card button[onclick="addToCart(${pid})"]`)
+    ?.closest('.product-card')
+    ?.querySelector('.thumb img');
+
   fetch("/HeThongChamSocCaKoi/backend/api/shop/add_to_cart.php", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -173,11 +217,14 @@ function addToCart(pid) {
     .then(res => {
       if (res.success) {
         toast("🛒 Đã thêm vào giỏ hàng!", "success");
-        const badge = document.querySelector(".cart-badge");
+        if (imgElement) flyToCart(imgElement);
+
+        const badge = document.querySelector("#cart-badge");
         if (badge) {
           badge.style.display = "inline-block";
-          badge.innerText = res.distinct_count ?? badge.innerText;
+          badge.textContent = res.distinct_count ?? badge.textContent;
         }
+        animateCartIcon();
       } else {
         toast(res.error || "Không thể thêm vào giỏ hàng", "error");
       }
@@ -185,28 +232,22 @@ function addToCart(pid) {
     .catch(() => toast("Lỗi kết nối máy chủ", "error"));
 }
 
-/* ==== ✅ Bổ sung: kiểm tra thông tin người dùng trước khi mua ==== */
+/* ==== ✅ Kiểm tra thông tin người dùng trước khi mua ==== */
 async function checkUserInfoBeforeBuy(pid) {
   try {
     const res = await fetch('/HeThongChamSocCaKoi/backend/api/users/profile/get_info.php');
     const data = await res.json();
-
-    // ✅ Luôn mở popup xác nhận thông tin
     document.getElementById('userFullName').value = data.FullName || '';
     document.getElementById('userPhone').value = data.Phone || '';
     document.getElementById('userAddress').value = data.Address || '';
     document.getElementById('confirm-info-modal').style.display = 'flex';
-
-    // ✅ Lưu id sản phẩm để sau khi xác nhận mở modal mua ngay
     window._pendingBuyProductId = pid;
-
   } catch {
     toast('Lỗi tải thông tin người dùng', 'error');
   }
 }
 
-
-/* ==== Mua ngay ==== */
+/* ==== ⚡ Mua ngay ==== */
 let buyProduct = null;
 
 function buyNow(pid) {

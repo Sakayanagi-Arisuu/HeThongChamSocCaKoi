@@ -24,18 +24,18 @@ try {
     if (!$user) json_fail('Không tìm thấy user', 404);
     $user_id = (int)$user['UserID'];
 
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') json_fail('Phương thức không hợp lệ', 405);
-
-    $PondID       = (int)($_POST['PondID'] ?? 0);
-    $PondName     = $_POST['PondName'] ?? '';
-    $Volume       = ($_POST['Volume'] ?? '') === '' ? null : (float)$_POST['Volume'];
-    $Depth        = ($_POST['Depth'] ?? '') === '' ? null : (float)$_POST['Depth'];
-    $Type         = $_POST['Type'] ?? null;
-    $CreatedAt    = $_POST['CreatedAt'] ?? null; // gửi lại y nguyên ngày cũ
-    $Notes        = $_POST['Notes'] ?? null;
+    $PondID = (int)($_POST['PondID'] ?? 0);
+    $PondName = $_POST['PondName'] ?? '';
+    $Volume = ($_POST['Volume'] ?? '') === '' ? null : (float)$_POST['Volume'];
+    $Depth = ($_POST['Depth'] ?? '') === '' ? null : (float)$_POST['Depth'];
+    $Type = $_POST['Type'] ?? null;
+    $CreatedAt = $_POST['CreatedAt'] ?? null;
+    $Notes = $_POST['Notes'] ?? null;
+    $DrainCount = ($_POST['DrainCount'] ?? '') === '' ? null : (int)$_POST['DrainCount'];
+    $SkimmerCount = ($_POST['SkimmerCount'] ?? '') === '' ? null : (int)$_POST['SkimmerCount'];
+    $PumpingCapacity = ($_POST['PumpingCapacity'] ?? '') === '' ? null : (float)$_POST['PumpingCapacity'];
     $CurrentImage = $_POST['CurrentImageURL'] ?? null;
 
-    // kiểm tra quyền
     $check = $conn->prepare("SELECT ImageURL FROM Pond WHERE PondID=? AND UserID=?");
     $check->bind_param("ii", $PondID, $user_id);
     $check->execute();
@@ -51,8 +51,7 @@ try {
         $ext = strtolower(pathinfo($_FILES['ImageFile']['name'], PATHINFO_EXTENSION));
         $allowed = ['jpg','jpeg','png','gif','webp'];
         if (!in_array($ext, $allowed)) json_fail('Định dạng ảnh không hợp lệ');
-        if (!empty($_FILES['ImageFile']['size']) && $_FILES['ImageFile']['size'] > 5 * 1024 * 1024)
-            json_fail('Ảnh vượt quá 5MB');
+        if ($_FILES['ImageFile']['size'] > 5 * 1024 * 1024) json_fail('Ảnh vượt quá 5MB');
 
         $newName = 'pond_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
         $destPath = $uploadDir . $newName;
@@ -62,13 +61,9 @@ try {
         $ImageURL = '/HeThongChamSocCaKoi/uploads/ponds/' . $newName;
     }
 
-    $sql = "UPDATE `Pond`
-            SET `PondName`=?, `Volume`=?, `Depth`=?, `Type`=?, `CreatedAt`=?, `Notes`=?, `ImageURL`=?
-            WHERE `PondID`=? AND `UserID`=?";
+    $sql = "UPDATE Pond SET PondName=?, Volume=?, Depth=?, Type=?, CreatedAt=?, Notes=?, ImageURL=?, DrainCount=?, SkimmerCount=?, PumpingCapacity=? WHERE PondID=? AND UserID=?";
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param("sddssssii",
-        $PondName, $Volume, $Depth, $Type, $CreatedAt, $Notes, $ImageURL, $PondID, $user_id
-    );
+    $stmt->bind_param("sddssssiiidi", $PondName, $Volume, $Depth, $Type, $CreatedAt, $Notes, $ImageURL, $DrainCount, $SkimmerCount, $PumpingCapacity, $PondID, $user_id);
     $stmt->execute();
 
     echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);

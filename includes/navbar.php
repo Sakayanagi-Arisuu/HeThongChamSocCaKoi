@@ -39,18 +39,18 @@ $active_menu = $active_menu ?? ''; // trang có thể set trước khi include
 <div class="navbar-customer">
   <div class="navbar-customer-menu">
     <a href="/HeThongChamSocCaKoi/frontend/dashboards/dashboard.php"                      class="<?= $active_menu==='home' ? 'active' : '' ?>">Trang chủ</a>
-    <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php"            class="<?= $active_menu==='ponds' ? 'active' : '' ?>">Hồ cá của tôi</a>
-    <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php"             class="<?= $active_menu==='kois' ? 'active' : '' ?>">Cá Koi của tôi</a>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php"            class="<?= $active_menu==='ponds' ? 'active' : '' ?>">Hồ cá</a>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php"             class="<?= $active_menu==='kois' ? 'active' : '' ?>">Cá Koi</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/water_params.php"     class="<?= $active_menu==='water' ? 'active' : '' ?>">Thông số nước</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/salt_calculations.php"      class="<?= $active_menu==='salt' ? 'active' : '' ?>">Tính muối</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/feeding_schedules.php" class="<?= $active_menu==='feeding' ? 'active' : '' ?>">Đặt lịch cho ăn</a>
     <a href="/HeThongChamSocCaKoi/frontend/shop/products.php"              class="<?= $active_menu==='products' ? 'active' : '' ?>">Sản phẩm</a>
-    <a href="/HeThongChamSocCaKoi/frontend/customer/news.php"        class="<?= $active_menu==='feeding' ? 'active' : '' ?>">Đặt lịch cho ăn</a>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/news.php"        class="<?= $active_menu==='news' ? 'active' : '' ?>">Tin tức</a>
     <a href="/HeThongChamSocCaKoi/frontend/admin/users_management.php"      class="<?= $active_menu==='admin' ? 'active' : '' ?>">Quản trị</a>
   </div>
 
   <div class="navbar-customer-user" onclick="toggleUserDropdown(event)">
-    <img src="<?= htmlspecialchars($avatar) ?>?v=<?= time() ?>" alt="avatar">
+    <!-- <img src="<?= htmlspecialchars($avatar) ?>?v=<?= time() ?>" alt="avatar"> -->
     <span><?= htmlspecialchars($user_fullname) ?></span>
     <div id="navbarUserDropdown" class="navbar-user-dropdown">
         <a href="/HeThongChamSocCaKoi/frontend/users/profile.php">Thông tin cá nhân</a>

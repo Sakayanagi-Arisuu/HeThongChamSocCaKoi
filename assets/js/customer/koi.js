@@ -1,3 +1,6 @@
+let koiData = [];
+let sortMode = 'created'; // mặc định sắp theo ngày tạo
+
 function openKoiForm(mode, koi = {}) {
   document.getElementById('koi-form-modal').style.display = 'flex';
   document.getElementById('koi-form-title').innerText = (mode === 'add') ? 'Thêm cá Koi' : 'Sửa cá Koi';
@@ -7,21 +10,23 @@ function openKoiForm(mode, koi = {}) {
   form.reset();
   form.mode = mode;
 
-  form.elements['FishID'].value = koi.FishID || '';
-  form.elements['PondID'].value = koi.PondID || '';
-  form.elements['Name'].value = koi.Name || '';
-  form.elements['Age'].value = koi.Age || '';
-  form.elements['Length'].value = koi.Length || '';
-  form.elements['Weight'].value = koi.Weight || '';
-  form.elements['Color'].value = koi.Color || '';
-  form.elements['HealthStatus'].value = koi.HealthStatus || '';
-  form.elements['CurrentImageURL'].value = koi.ImageURL || '';
+  const fields = [
+    'FishID', 'PondID', 'Name', 'Age', 'Length', 'Weight',
+    'Color', 'HealthStatus', 'Sex', 'Variety', 'PondSince',
+    'Breeder', 'PurchasePrice', 'Remarks', 'CurrentImageURL'
+  ];
+  fields.forEach(f => form.elements[f] && (form.elements[f].value = koi[f] || ''));
 
+  // chọn đúng giới tính
+  if (form.elements['Sex'] && koi.Sex) {
+    form.elements['Sex'].value = koi.Sex;
+  }
+
+  // ảnh hiện tại
   document.getElementById('koi-current-image-label').innerHTML =
     koi.ImageURL ? `<a href="${koi.ImageURL}" target="_blank">Xem ảnh</a>` : '—';
   if (form.elements['ImageFile']) form.elements['ImageFile'].value = '';
 
-  // nạp danh sách hồ vào select (nếu chưa có)
   populatePondSelect(koi.PondID || '');
 }
 
@@ -34,8 +39,7 @@ async function populatePondSelect(selectedId) {
   sel.innerHTML = '<option value="">Đang tải...</option>';
   try {
     const res = await fetch('/HeThongChamSocCaKoi/backend/api/customer/ponds/list.php');
-    const text = await res.text();
-    const ponds = JSON.parse(text);
+    const ponds = await res.json();
     if (ponds.error) { sel.innerHTML = '<option value="">Lỗi tải hồ</option>'; return; }
     sel.innerHTML = ponds.map(p => `<option value="${p.PondID}">${p.PondName}</option>`).join('');
     if (selectedId) sel.value = selectedId;
@@ -45,7 +49,7 @@ async function populatePondSelect(selectedId) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-  loadKoiTable();
+  loadKoiCards();
 
   document.getElementById('koi-form').onsubmit = function(e) {
     e.preventDefault();
@@ -56,79 +60,119 @@ document.addEventListener('DOMContentLoaded', function() {
     if (form.mode === 'edit') url = '/HeThongChamSocCaKoi/backend/api/customer/kois/edit.php';
 
     fetch(url, { method: 'POST', body: formData })
-      .then(async (res) => {
-        const text = await res.text();
-        try { return JSON.parse(text); } catch { throw new Error('Phản hồi không hợp lệ từ server'); }
-      })
+      .then(res => res.json())
       .then(data => {
         if (data.success) {
           closeKoiForm();
-          loadKoiTable();
+          loadKoiCards();
         } else {
           alert(data.error || 'Có lỗi xảy ra!');
         }
       })
       .catch(err => alert('Lỗi: ' + err.message));
   };
+
+  // xử lý nút sắp xếp
+  const sortBtn = document.getElementById('sort-btn');
+  if (sortBtn) {
+    sortBtn.addEventListener('click', function() {
+      const modes = ['created', 'age', 'length', 'weight'];
+      const labels = {
+        created: 'Ngày tạo',
+        age: 'Tuổi cá',
+        length: 'Chiều dài',
+        weight: 'Cân nặng'
+      };
+      const next = modes[(modes.indexOf(sortMode) + 1) % modes.length];
+      sortMode = next;
+      document.getElementById('sort-label').innerText = `Đang sắp xếp theo: ${labels[next]}`;
+      renderKoiCards();
+    });
+  }
 });
 
-function loadKoiTable() {
+function toggleDetails(id) {
+  const details = document.getElementById('koi-details-' + id);
+  const btn = document.getElementById('toggle-btn-' + id);
+  const isOpen = details.style.display === 'block';
+  details.style.display = isOpen ? 'none' : 'block';
+  btn.classList.toggle('active', !isOpen);
+}
+
+function loadKoiCards() {
   fetch('/HeThongChamSocCaKoi/backend/api/customer/kois/list.php')
-    .then(async (res) => {
-      const text = await res.text();
-      try { return JSON.parse(text); } catch { throw new Error('Phản hồi không hợp lệ từ server'); }
-    })
+    .then(res => res.json())
     .then(data => {
       if (data.error) {
-        document.getElementById('kois-table').innerHTML = "<p>" + data.error + "</p>";
+        document.getElementById('kois-table').innerHTML = `<p>${data.error}</p>`;
         return;
       }
-      let html = `
-        <h2>Danh sách cá Koi</h2>
-        <a href="javascript:void(0)" onclick="openKoiForm('add')" class="add-koi-link">+ Thêm cá</a>
-        <table>
-          <tr>
-            <th>ID</th>
-            <th>Tên cá</th>
-            <th>Hồ</th>
-            <th>Tuổi</th>
-            <th>Dài (cm)</th>
-            <th>Nặng (kg)</th>
-            <th>Màu</th>
-            <th>Sức khoẻ</th>
-            <th>Ảnh</th>
-            <th>Hành động</th>
-          </tr>
-      `;
-      for (let koi of data) {
-        html += `
-          <tr>
-            <td>${koi.FishID}</td>
-            <td>${koi.Name || ''}</td>
-            <td>${koi.PondName || ''}</td>
-            <td>${koi.Age ?? ''}</td>
-            <td>${koi.Length ?? ''}</td>
-            <td>${koi.Weight ?? ''}</td>
-            <td>${koi.Color || ''}</td>
-            <td>${koi.HealthStatus || ''}</td>
-            <td>${koi.ImageURL ? `<img src="${koi.ImageURL}" width="60">` : ''}</td>
-            <td>
-              <button type="button" class="action-btn action-edit"
-                onclick='openKoiForm("edit", ${JSON.stringify(koi)})'>
-                <span class="material-icons">edit</span> Sửa
-              </button>
-              <button type="button" class="action-btn action-delete"
-                onclick="if(confirm('Xóa cá này?')) window.location.href='/HeThongChamSocCaKoi/backend/api/customer/kois/delete.php?id=${koi.FishID}'">
-                <span class="material-icons">delete</span> Xóa
-              </button>
-            </td>
-          </tr>
-        `;
-      }
-      html += '</table>';
-      document.getElementById('kois-table').innerHTML = html;
+      koiData = data.kois || data;
+      renderKoiCards();
     })
     .catch(err => {
-      document.getElementById('kois-table').innerHTML = "<p>" + err.message + "</p>";
+      document.getElementById('kois-table').innerHTML = `<p>${err.message}</p>`;
     });
+}
+
+function renderKoiCards() {
+  if (!Array.isArray(koiData)) koiData = [];
+
+  let sorted = [...koiData];
+  sorted.sort((a, b) => {
+    switch (sortMode) {
+      case 'age': return (b.Age || 0) - (a.Age || 0);
+      case 'length': return (b.Length || 0) - (a.Length || 0);
+      case 'weight': return (b.Weight || 0) - (a.Weight || 0);
+      default: return new Date(b.CreatedAt || 0) - new Date(a.CreatedAt || 0);
+    }
+  });
+
+  let html = `
+    <div id="sort-label" style="margin:10px 0;font-weight:600;color:#009fe3;">
+      Đang sắp xếp theo: ${sortMode === 'created' ? 'Ngày tạo' :
+        sortMode === 'age' ? 'Tuổi cá' :
+        sortMode === 'length' ? 'Chiều dài' : 'Cân nặng'}
+    </div>
+  `;
+
+  sorted.forEach(koi => {
+    html += `
+      <div class="pond-card koi-card">
+        <div class="pond-actions">
+          <button class="action-btn action-edit" onclick='openKoiForm("edit", ${JSON.stringify(koi)})'>
+            <span class="material-icons">edit</span>
+          </button>
+          <button class="action-btn action-delete"
+            onclick="if(confirm('Xóa cá này?')) window.location.href='/HeThongChamSocCaKoi/backend/api/customer/kois/delete.php?id=${koi.FishID}'">
+            <span class="material-icons">delete</span>
+          </button>
+        </div>
+
+        <img src="${koi.ImageURL || '/HeThongChamSocCaKoi/assets/img/no-fish.jpg'}" alt="Koi">
+
+        <div class="pond-info">
+          <h3>${koi.Name || 'Chưa đặt tên'}</h3>
+          <p><strong>Hồ:</strong> ${koi.PondName || '-'}</p>
+          <p><strong>Giới tính:</strong> ${koi.Sex || '-'}</p>
+          <p><strong>Dài:</strong> ${koi.Length || '-'} cm | <strong>Nặng:</strong> ${koi.Weight || '-'} kg</p>
+          <p><strong>Sức khỏe:</strong> ${koi.HealthStatus || '-'}</p>
+
+          <div class="pond-details" id="koi-details-${koi.FishID}">
+            <p><strong>Màu sắc:</strong> ${koi.Color || '-'}</p>
+            <p><strong>Giống:</strong> ${koi.Variety || '-'}</p>
+            <p><strong>Nhà lai tạo:</strong> ${koi.Breeder || '-'}</p>
+            <p><strong>Giá mua:</strong> ${koi.PurchasePrice ? koi.PurchasePrice + '₫' : '-'}</p>
+            <p><strong>Ngày vào hồ:</strong> ${koi.PondSince || '-'}</p>
+            <p><strong>Ghi chú:</strong> ${koi.Remarks || '-'}</p>
+          </div>
+
+          <button id="toggle-btn-${koi.FishID}" class="toggle-btn" onclick="toggleDetails(${koi.FishID})">
+            <span class="material-icons">expand_more</span>
+          </button>
+        </div>
+      </div>`;
+  });
+
+  document.getElementById('kois-table').innerHTML = html;
 }
