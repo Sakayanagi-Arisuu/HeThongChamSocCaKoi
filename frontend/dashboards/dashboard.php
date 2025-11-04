@@ -34,7 +34,7 @@ $role = isset($_SESSION['role']) ? $_SESSION['role'] : 'guest';
             <div class="hero-desc">Giải pháp quản lý và chăm sóc hồ cá thông minh tại nhà</div>
             <div class="hero-btn-group">
                 <a href="#features" class="hero-btn">KHÁM PHÁ</a>
-                <a href="/HeThongChamSocCaKoi/frontend/ponds/manage_pond.php" class="hero-btn hero-btn-outline">QUẢN LÝ HỒ</a>
+                <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php" class="hero-btn hero-btn-outline">QUẢN LÝ HỒ</a>
             </div>
         </div>
         <div class="hero-img">

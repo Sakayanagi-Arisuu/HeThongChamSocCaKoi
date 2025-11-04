@@ -23,7 +23,7 @@ if ($username) {
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title><?= $page_title ?? 'KoiLover'; ?></title>
+    <title><?= $page_title ?? 'KoiCare'; ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
         /* === RESET === */
@@ -154,7 +154,7 @@ if ($username) {
     <!-- Logo -->
     <div class="header-left">
         <img src="/HeThongChamSocCaKoi/assets/images/logo_koi.png" alt="logo" onerror="this.style.display='none'">
-        <span>KoiLover</span>
+        <span>KoiCare</span>
     </div>
 
     <!-- Right Section -->

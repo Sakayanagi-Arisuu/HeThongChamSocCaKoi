@@ -12,7 +12,7 @@ $st->bind_param("s", $username);
 $st->execute();
 $u = $st->get_result()->fetch_assoc();
 if (!$u || $u['Role'] !== 'Admin') {
-  echo "<script>alert('Bạn không có quyền truy cập trang này!'); window.location.href='/HeThongChamSocCaKoi/frontend/customer/dashboard.php';</script>";
+  echo "<script>alert('Bạn không có quyền truy cập trang này!'); window.location.href='/HeThongChamSocCaKoi/frontend/dashboards/dashboard.php';</script>";
   exit;
 }
 

@@ -38,7 +38,7 @@ $active_menu = $active_menu ?? ''; // trang có thể set trước khi include
 
 <div class="navbar-customer">
   <div class="navbar-customer-menu">
-    <a href="/HeThongChamSocCaKoi/frontend/home.php"                      class="<?= $active_menu==='home' ? 'active' : '' ?>">Trang chủ</a>
+    <a href="/HeThongChamSocCaKoi/frontend/dashboards/dashboard.php"                      class="<?= $active_menu==='home' ? 'active' : '' ?>">Trang chủ</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php"            class="<?= $active_menu==='ponds' ? 'active' : '' ?>">Hồ cá của tôi</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php"             class="<?= $active_menu==='kois' ? 'active' : '' ?>">Cá Koi của tôi</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/water_params.php"     class="<?= $active_menu==='water' ? 'active' : '' ?>">Thông số nước</a>
@@ -46,7 +46,7 @@ $active_menu = $active_menu ?? ''; // trang có thể set trước khi include
     <a href="/HeThongChamSocCaKoi/frontend/customer/feeding_schedules.php" class="<?= $active_menu==='feeding' ? 'active' : '' ?>">Đặt lịch cho ăn</a>
     <a href="/HeThongChamSocCaKoi/frontend/shop/products.php"              class="<?= $active_menu==='products' ? 'active' : '' ?>">Sản phẩm</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/news.php"        class="<?= $active_menu==='feeding' ? 'active' : '' ?>">Đặt lịch cho ăn</a>
-    <a href="/HeThongChamSocCaKoi/frontend/admin/dashboard.php"      class="<?= $active_menu==='admin' ? 'active' : '' ?>">Quản trị</a>
+    <a href="/HeThongChamSocCaKoi/frontend/admin/users_management.php"      class="<?= $active_menu==='admin' ? 'active' : '' ?>">Quản trị</a>
   </div>
 
   <div class="navbar-customer-user" onclick="toggleUserDropdown(event)">
