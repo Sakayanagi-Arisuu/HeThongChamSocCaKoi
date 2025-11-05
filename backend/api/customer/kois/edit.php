@@ -35,7 +35,16 @@ try {
   $Weight        = ($_POST['Weight'] ?? '') === '' ? null : (float)$_POST['Weight'];
   $Color         = $_POST['Color'] ?? null;
   $HealthStatus  = $_POST['HealthStatus'] ?? null;
-  $Sex           = $_POST['Sex'] ?? 'Unknown';
+
+  // Map giới tính về đúng ENUM trong DB
+  $SexInput = $_POST['Sex'] ?? '';
+  $Sex = match ($SexInput) {
+    'Đực' => 'Male',
+    'Cái' => 'Female',
+    'Male', 'Female', 'Unknown' => $SexInput,
+    default => 'Unknown',
+  };
+
   $Variety       = $_POST['Variety'] ?? null;
   $PondSince     = $_POST['PondSince'] ?? date('Y-m-d');
   $Breeder       = $_POST['Breeder'] ?? null;
@@ -45,8 +54,8 @@ try {
 
   if ($Name === '') json_fail('Tên cá không được để trống!');
 
-  // ===== Kiểm tra quyền sở hữu =====
-  $q = "SELECT KF.ImageURL
+  // ===== Kiểm tra quyền sở hữu cá =====
+  $q = "SELECT KF.ImageURL, KF.Length AS OldLength, KF.Weight AS OldWeight
         FROM KoiFish KF
         JOIN Pond P ON KF.PondID = P.PondID
         WHERE KF.FishID=? AND P.UserID=?";
@@ -56,6 +65,9 @@ try {
   $own = $st->get_result()->fetch_assoc();
   if (!$own) json_fail('Không tìm thấy cá hoặc không có quyền', 403);
 
+  $OldLength = $own['OldLength'];
+  $OldWeight = $own['OldWeight'];
+
   // ===== Nếu đổi hồ, xác nhận hồ mới vẫn thuộc user =====
   $chk = $conn->prepare("SELECT PondID FROM Pond WHERE PondID=? AND UserID=?");
   $chk->bind_param("ii", $PondID, $user_id);
@@ -63,14 +75,14 @@ try {
   if (!$chk->get_result()->fetch_assoc()) json_fail('Hồ được chọn không thuộc tài khoản của bạn', 403);
 
   // ===== Upload ảnh mới (nếu có) =====
-  $ImageURL = $CurrentImage;
+  $ImageURL = $CurrentImage ?: $own['ImageURL'];
   if (!empty($_FILES['ImageFile']['name'])) {
     $uploadDir = __DIR__ . '/../../../../uploads/kois/';
     if (!is_dir($uploadDir)) @mkdir($uploadDir, 0777, true);
     $ext = strtolower(pathinfo($_FILES['ImageFile']['name'], PATHINFO_EXTENSION));
-    $allowed = ['jpg','jpeg','png','gif','webp'];
+    $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
     if (!in_array($ext, $allowed)) json_fail('Định dạng ảnh không hợp lệ');
-    if (!empty($_FILES['ImageFile']['size']) && $_FILES['ImageFile']['size'] > 5*1024*1024)
+    if (!empty($_FILES['ImageFile']['size']) && $_FILES['ImageFile']['size'] > 5 * 1024 * 1024)
       json_fail('Ảnh vượt quá 5MB');
     $newName = 'koi_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
     $dest = $uploadDir . $newName;
@@ -88,7 +100,7 @@ try {
 
   $st = $conn->prepare($sql);
   $st->bind_param(
-    "isiddssssssdsii",
+    "isiddsssssssdsii",
     $PondID, $Name, $Age, $Length, $Weight, $Color,
     $HealthStatus, $Sex, $Variety, $PondSince,
     $Breeder, $PurchasePrice, $Remarks, $ImageURL,
@@ -96,7 +108,17 @@ try {
   );
   $st->execute();
 
-  echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);
+  // ===== Nếu có thay đổi về chiều dài hoặc cân nặng → lưu lịch sử tăng trưởng =====
+  if (!is_null($Length) && !is_null($Weight) && ($Length != $OldLength || $Weight != $OldWeight)) {
+    $note = "Cập nhật tăng trưởng";
+    $st2 = $conn->prepare("INSERT INTO `KoiGrowthHistory`
+                           (`FishID`, `MeasuredAt`, `Length`, `Weight`, `Note`)
+                           VALUES (?, CURDATE(), ?, ?, ?)");
+    $st2->bind_param("idds", $FishID, $Length, $Weight, $note);
+    $st2->execute();
+  }
+
+  echo json_encode(['success' => true, 'image' => $ImageURL, 'sex' => $Sex], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
   json_fail('Lỗi hệ thống: ' . $e->getMessage(), 500);

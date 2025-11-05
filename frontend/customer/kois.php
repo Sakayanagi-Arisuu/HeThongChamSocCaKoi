@@ -15,23 +15,16 @@ include '../../includes/navbar.php';
 
 <div class="main-content">
   <div style="flex:2;">
-    <!-- Vùng hiển thị card cá -->
     <div id="kois-table"></div>
   </div>
   <div class="sidebar-right"></div>
 </div>
 
-<!-- Nút thêm và sắp xếp -->
-<a href="javascript:void(0)" onclick="openKoiForm('add')" class="add-koi-link" title="Thêm cá Koi">+</a>
-<button class="sort-btn" id="sort-btn" title="Sắp xếp">
-  <span class="material-icons">sort</span>
-</button>
-
 <!-- Popup Form -->
 <div id="koi-form-modal">
   <div class="koi-form-content">
     <button onclick="closeKoiForm()" class="close-btn">&times;</button>
-    <h3 id="koi-form-title"></h3>
+    <h3 id="koi-form-title">Thêm cá Koi</h3>
 
     <form id="koi-form" enctype="multipart/form-data">
       <input type="hidden" name="FishID">
@@ -45,16 +38,16 @@ include '../../includes/navbar.php';
         <input name="Name" required>
       </label>
 
-      <label>Tuổi:
+      <label>Tuổi (năm):
         <input name="Age" type="number" min="0">
       </label>
 
       <label>Chiều dài (cm):
-        <input name="Length" type="number" step="0.1">
+        <input name="Length" type="number" step="0.1" min="0">
       </label>
 
       <label>Cân nặng (kg):
-        <input name="Weight" type="number" step="0.01">
+        <input name="Weight" type="number" step="0.01" min="0">
       </label>
 
       <label>Màu sắc:
@@ -69,19 +62,55 @@ include '../../includes/navbar.php';
         </select>
       </label>
 
+      <label>Giống cá:
+        <input name="Variety">
+      </label>
+
+      <label>Ngày vào hồ:
+        <input name="PondSince" type="date">
+      </label>
+
+      <label>Nhà lai tạo:
+        <input name="Breeder">
+      </label>
+
+      <label>Giá mua (₫):
+        <input name="PurchasePrice" type="number" step="0.01">
+      </label>
+
       <label>Tình trạng sức khỏe:
         <input name="HealthStatus">
       </label>
 
-      <div style="margin:8px 0;">
-        <div>Ảnh hiện tại: <span id="koi-current-image-label">—</span></div>
-        <label>Chọn ảnh mới:
-          <input type="file" name="ImageFile" accept="image/*">
-        </label>
-      </div>
+      <label>Ghi chú:
+        <textarea name="Remarks" rows="3"></textarea>
+      </label>
 
-      <button type="submit" id="koi-form-submit">Lưu</button>
+      <img id="koi-preview" alt="Xem trước ảnh">
+
+      <label>Chọn ảnh mới:
+        <input type="file" name="ImageFile" accept="image/*">
+      </label>
+
+      <button type="submit" id="koi-form-submit">Thêm</button>
     </form>
+  </div>
+</div>
+
+<!-- Floating buttons -->
+<a href="javascript:void(0)" onclick="openKoiForm('add')" class="add-koi-link" title="Thêm cá Koi">
+  <span class="material-icons">add</span>
+</a>
+
+<div class="sort-container">
+  <button class="sort-btn" id="sort-btn" title="Sắp xếp">
+    <span class="material-icons">sort</span>
+  </button>
+  <div class="sort-menu" id="sort-menu">
+    <button onclick="setSortMode('created')">Ngày tạo</button>
+    <button onclick="setSortMode('age')">Tuổi cá</button>
+    <button onclick="setSortMode('length')">Chiều dài</button>
+    <button onclick="setSortMode('weight')">Cân nặng</button>
   </div>
 </div>
 

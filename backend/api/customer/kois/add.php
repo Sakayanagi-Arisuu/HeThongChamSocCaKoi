@@ -75,14 +75,27 @@ try {
 
   $st = $conn->prepare($sql);
   $st->bind_param(
-    "isiddssssssds",
+    "isiddsssssssds",
     $PondID, $Name, $Age, $Length, $Weight, $Color, $HealthStatus,
     $Sex, $Variety, $PondSince, $Breeder, $PurchasePrice,
     $Remarks, $ImageURL
   );
   $st->execute();
 
-  echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);
+  // ===== Lấy ID cá vừa thêm =====
+  $FishID = $st->insert_id;
+
+  // ===== Thêm bản ghi lịch sử tăng trưởng đầu tiên =====
+  if (!is_null($Length) && !is_null($Weight)) {
+    $note = "Lần đo đầu tiên";
+    $st2 = $conn->prepare("INSERT INTO `KoiGrowthHistory`
+                           (`FishID`, `MeasuredAt`, `Length`, `Weight`, `Note`)
+                           VALUES (?, CURDATE(), ?, ?, ?)");
+    $st2->bind_param("idds", $FishID, $Length, $Weight, $note);
+    $st2->execute();
+  }
+
+  echo json_encode(['success' => true, 'FishID' => $FishID], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
   json_fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
