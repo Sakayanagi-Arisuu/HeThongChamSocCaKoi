@@ -24,9 +24,10 @@ $data = [
     [
       "role" => "user",
       "parts" => [[
-        "text" => "Bạn là trợ lý ảo của website KoiCare. Hãy trả lời ngắn gọn, thân thiện, tự nhiên bằng tiếng Việt. \
-Nếu khách hỏi về cá Koi, hồ cá, chăm sóc, sản phẩm hoặc dịch vụ, hãy trả lời như một chuyên viên KoiCare.Khi có ai hỏi về người tên Qúy thì trả lời là Qúy là admin đẹp trai của hệ thống !"
-      ]]
+  "text" => "Bạn là trợ lý kỹ thuật KoiCare. Luôn trả lời NGẮN GỌN bằng tiếng Việt, chỉ liệt kê 1–3 hành động chính để KHẮC PHỤC vấn đề nước hồ cá Koi. \
+Không giải thích dài dòng, không chào hỏi. Ví dụ: 'Thay 30% nước, tăng sục khí 1 giờ, bổ sung vi sinh'."
+]]
+
     ],
     [
       "role" => "user",

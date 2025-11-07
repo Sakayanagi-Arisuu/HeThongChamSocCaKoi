@@ -23,16 +23,17 @@ include '../../includes/navbar.php';
     <div class="tips-header"><span class="material-icons">emoji_objects</span> <span><strong>Mẹo cho hồ Koi</strong></span></div>
     <ul>
       <li>pH: 7.0 – 7.5</li>
-      <li>Nhiệt độ: 20 – 28°C</li>
-      <li>NH₃/NH₄⁺ (Ammonia): &lt; 0.1 mg/L</li>
-      <li>NO₂⁻ (Nitrite): ≈ 0 mg/L</li>
-      <li>NO₃⁻ (Nitrate): &lt; 50 mg/L</li>
-      <li>Oxy hòa tan: &gt; 6 mg/L</li>
-      <li>CO₂: &lt; 15 mg/L</li>
-      <li>Muối: &lt; 0.5%</li>
-      <li>Độ cứng GH: 8 – 12 °dGH</li>
-      <li>Độ kiềm KH: 5 – 8 °dKH</li>
+      <li>Nhiệt độ: 20 – 28°C </li>
+      <li>NH₃/NH₄⁺ (Ammonia): ≤ 0.02 mg/L </li>
+      <li>NO₂⁻ (Nitrite): ≤ 0.02 mg/L </li>
+      <li>NO₃⁻ (Nitrate): ≤ 50 mg/L </li>
+      <li>Oxy hòa tan: ≥ 6 mg/L </li>
+      <li>CO₂: &lt; 15 mg/L </li>
+      <li>Muối: ≤ 0.5%</li>
+      <li>Độ cứng GH: 8 – 12 °dGH </li>
+      <li>Độ kiềm KH: 5 – 8 °dKH </li>
     </ul>
+
   </aside>
 </div>
 
