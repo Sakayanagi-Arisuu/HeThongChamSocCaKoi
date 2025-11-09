@@ -71,7 +71,7 @@ include '../../includes/navbar.php';
   </div>
 </div>
 
-<!-- Modal tính muối (đã lược bỏ ramp/interval) -->
+<!-- Modal tính muối (đầu vào) -->
 <div id="salt-planner-modal" class="salt-modal">
   <div class="salt-modal__backdrop" data-close="1"></div>
   <div class="salt-modal__content">
@@ -87,6 +87,7 @@ include '../../includes/navbar.php';
             <option value="maintenance">Duy trì</option>
             <option value="anti_nitrite">Bảo vệ nitrite</option>
             <option value="treatment">Điều trị</option>
+            <option value="intensive">Điều trị nâng cao</option>
             <option value="custom">Tùy chỉnh</option>
           </select>
         </label>
@@ -128,6 +129,30 @@ include '../../includes/navbar.php';
   </div>
 </div>
 
+<!-- Modal KẾT QUẢ kế hoạch (hiển thị sau 2s spinner) -->
+<div id="salt-result-modal" class="salt-modal">
+  <div class="salt-modal__backdrop" data-close="1"></div>
+  <div class="salt-modal__content">
+    <div class="salt-modal__header">
+      <h3>Kế hoạch châm muối</h3>
+      <button class="modal-close" data-close="1">×</button>
+    </div>
+    <div class="salt-modal__body">
+      <div id="salt-result-body">
+        <div style="text-align:center">
+          <div class="spinner"></div>
+          <div class="hint">Đang tính toán...</div>
+        </div>
+      </div>
+    </div>
+    <div class="salt-modal__footer salt-modal__footer--single">
+      <button id="btn-save-plan-2" class="btn btn-success">
+        <span class="material-icons">save</span> Lưu kế hoạch
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- Modal chi tiết kế hoạch -->
 <div id="salt-detail-modal" class="salt-modal">
   <div class="salt-modal__backdrop" data-close="1"></div>
@@ -159,6 +184,21 @@ include '../../includes/navbar.php';
   </div>
 </div>
 
-<script src="/HeThongChamSocCaKoi/assets/js/customer/salt_plan.js"></script>
-<script src="/HeThongChamSocCaKoi/assets/js/customer/salt_page.js"></script>
+<!-- Modal thông báo/confirm dùng chung -->
+<div id="notify-modal" class="salt-modal alert-modal">
+  <div class="salt-modal__backdrop" data-close="1"></div>
+  <div class="salt-modal__content">
+    <div class="salt-modal__header">
+      <h3 id="notify-title">Thông báo</h3>
+      <button class="modal-close" data-close="1">×</button>
+    </div>
+    <div class="salt-modal__body" id="notify-message">-</div>
+    <div class="salt-modal__footer" id="notify-actions">
+      <button class="btn btn-outline" data-close="1">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<!-- JS (tách file) -->
+<script src="/HeThongChamSocCaKoi/assets/js/customer/salt.js"></script>
 <?php include '../../includes/footer.php'; ?>
