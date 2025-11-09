@@ -286,3 +286,54 @@ ADD COLUMN CO2 DECIMAL(5,2) DEFAULT NULL AFTER Oxygen,
 ADD COLUMN CH DECIMAL(5,2) DEFAULT NULL AFTER CO2,
 ADD COLUMN GH DECIMAL(5,2) DEFAULT NULL AFTER CH,
 ADD COLUMN Note TEXT AFTER GH;
+
+-- ===================================
+-- SALT PLAN (kế hoạch châm muối)
+-- ===================================
+CREATE TABLE IF NOT EXISTS SaltPlan (
+  PlanID INT AUTO_INCREMENT PRIMARY KEY,
+  PondID INT NOT NULL,
+  Mode ENUM('main','hospital','dip') NOT NULL DEFAULT 'main',
+  Purpose ENUM('stabilize','nitrite','treat','prophylaxis','dip') NOT NULL DEFAULT 'stabilize',
+  HasFry TINYINT(1) NOT NULL DEFAULT 0,          -- có cá con?
+  HasPlants TINYINT(1) NOT NULL DEFAULT 0,       -- có cây thủy sinh?
+  VolumeLiters DECIMAL(10,2) NOT NULL,           -- khoá thể tích (snapshot)
+  StartPercent DECIMAL(5,2) NOT NULL DEFAULT 0,  -- % muối đang có (vd 0.10)
+  TargetPercent DECIMAL(5,2) NOT NULL,           -- % muối mục tiêu (vd 0.30)
+  StepPercent DECIMAL(5,2) NOT NULL DEFAULT 0.10,-- tăng mỗi bước (vd 0.10)
+  IntervalHours INT NOT NULL DEFAULT 12,         -- khoảng cách giữa các bước
+  Status ENUM('active','done','cancelled') NOT NULL DEFAULT 'active',
+  StartAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  EndAt DATETIME DEFAULT NULL,
+  Note TEXT NULL,
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE,
+  INDEX (PondID),
+  INDEX (Status)
+);
+
+-- ===================================
+-- SALT DOSE STEP (các bước châm trong kế hoạch)
+-- ===================================
+CREATE TABLE IF NOT EXISTS SaltDoseStep (
+  StepID INT AUTO_INCREMENT PRIMARY KEY,
+  PlanID INT NOT NULL,
+  StepIndex INT NOT NULL,                        -- 1,2,3...
+  ScheduledAt DATETIME NOT NULL,
+  DeltaPercent DECIMAL(5,2) NOT NULL,            -- % tăng ở bước này (vd 0.10)
+  ExpectedSaltGrams DECIMAL(10,2) NOT NULL,      -- gram muối cần châm ở bước này
+  ExpectedPercentAfter DECIMAL(5,2) DEFAULT NULL,-- % dự kiến sau khi châm (tính dần)
+  ExecutedAt DATETIME DEFAULT NULL,              -- thời điểm bấm "đã châm"
+  AddedSaltGrams DECIMAL(10,2) DEFAULT NULL,     -- gram thực tế đã châm
+  WaterChangeLiters DECIMAL(10,2) DEFAULT NULL,  -- lít thay nước trước/đồng thời bước
+  MeasuredPercent DECIMAL(5,2) DEFAULT NULL,     -- % đo thực tế sau bước (nếu có)
+  ParameterID INT DEFAULT NULL,                  -- link bản ghi WaterParameter nếu có
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (PlanID) REFERENCES SaltPlan(PlanID) ON DELETE CASCADE,
+  FOREIGN KEY (ParameterID) REFERENCES WaterParameter(ParameterID) ON DELETE SET NULL,
+  INDEX (PlanID),
+  INDEX (ScheduledAt)
+);
+
+-- Tuỳ chọn: nếu không dùng bảng cũ nữa thì bỏ comment dòng dưới
+-- DROP TABLE IF EXISTS SaltCalculation;

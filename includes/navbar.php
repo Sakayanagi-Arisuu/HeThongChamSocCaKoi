@@ -42,7 +42,7 @@ $active_menu = $active_menu ?? ''; // trang có thể set trước khi include
     <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php"            class="<?= $active_menu==='ponds' ? 'active' : '' ?>">Hồ cá</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php"             class="<?= $active_menu==='kois' ? 'active' : '' ?>">Cá Koi</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/water_para.php"     class="<?= $active_menu==='water' ? 'active' : '' ?>">Thông số nước</a>
-    <a href="/HeThongChamSocCaKoi/frontend/customer/salt_calculations.php"      class="<?= $active_menu==='salt' ? 'active' : '' ?>">Tính muối</a>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/salt.php"      class="<?= $active_menu==='salt' ? 'active' : '' ?>">Tính muối</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/feeding_schedules.php" class="<?= $active_menu==='feeding' ? 'active' : '' ?>">Đặt lịch cho ăn</a>
     <a href="/HeThongChamSocCaKoi/frontend/shop/products.php"              class="<?= $active_menu==='products' ? 'active' : '' ?>">Sản phẩm</a>
     <a href="/HeThongChamSocCaKoi/frontend/customer/news.php"        class="<?= $active_menu==='news' ? 'active' : '' ?>">Tin tức</a>

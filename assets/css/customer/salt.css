@@ -1,0 +1,242 @@
+/* File: /HeThongChamSocCaKoi/assets/css/customer/salt.css */
+
+/* Kế thừa biến màu từ water_para.css nếu có; fallback tại đây */
+:root{
+  --green:#27ae60;--yellow:#f1c40f;--red:#e74c3c;--blue:#009fe3;
+  --ink:#223;--muted:#777;--card:#fff;--bg:#f6f8fb;--line:#e8edf4;
+}
+
+/* Layout */
+.salt-grid{
+  display:grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap:16px; width:100%;
+}
+@media(max-width:1024px){ .salt-grid{ grid-template-columns:1fr; } }
+
+.salt-card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:16px;
+  box-shadow:0 4px 16px rgba(0,0,0,.06);
+  padding:14px 16px;
+  animation: cardIn .3s ease both;
+}
+.salt-card__header{ display:flex; align-items:center; justify-content:space-between; }
+.salt-card h3{ margin:0 0 8px; color:var(--ink); }
+
+@keyframes cardIn{
+  from{ opacity:0; transform:translateY(8px) scale(.98); }
+  to  { opacity:1; transform:translateY(0)   scale(1); }
+}
+
+/* Form */
+.salt-row{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+@media(max-width:680px){ .salt-row{ grid-template-columns:1fr; } }
+
+.salt-field label{ display:block; font-size:14px; color:#333; margin-bottom:6px; }
+.salt-field select,.salt-field input{
+  width:100%; border:1px solid var(--line); background:#fff;
+  border-radius:10px; padding:10px 12px; font-size:14px;
+}
+
+/* Pond brief */
+.pond-brief{
+  display:grid; grid-template-columns:100px 1fr; gap:12px; align-items:center;
+  border:1px dashed var(--line); border-radius:12px; padding:10px; background:#fff; margin-top:10px;
+}
+.pond-brief img{ width:100px; height:80px; object-fit:cover; border-radius:10px; }
+.pond-brief__name{ font-weight:700; color:#009fe3; }
+.pond-brief__sub{ font-size:13px; color:#555; }
+
+/* Buttons */
+.btn{ display:inline-flex; align-items:center; gap:8px; cursor:pointer; border-radius:10px; padding:10px 14px; font-weight:700; border:0; }
+.btn .material-icons{ font-size:18px; }
+.btn-primary{ background:var(--blue); color:#fff; }
+.btn-outline{ background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:600; }
+.btn-success{ background:#27ae60; color:#fff; }
+.btn-danger{ background:#e74c3c; color:#fff; }
+.btn-xs{ padding:6px 10px; border-radius:8px; font-weight:600; }
+.btn:hover{ filter:brightness(.97); }
+
+/* Mini plan */
+.plans-mini .plan-mini{
+  border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:#fff; margin-bottom:10px;
+}
+.plan-mini__head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.plan-mini__head .status{ font-size:12px; padding:2px 8px; border-radius:999px; background:#eef5ff; color:#225; }
+.plan-mini__body{ font-size:14px; color:#333; display:grid; gap:4px; }
+.plan-mini__actions{ display:flex; gap:8px; margin-top:8px; }
+.plan-mini .step{ font-size:13px; color:#444; }
+
+/* Hint */
+.hint{ font-size:13px; color:#555; }
+
+/* Modal */
+.salt-modal{ position:fixed; inset:0; display:none; z-index:10000; }
+.salt-modal.show{ display:block; }
+.salt-modal__backdrop{
+  position:absolute; inset:0; background:rgba(0,0,0,.35);
+  /* Không dùng animation để tránh "lệch 0.1s" trước khi vào giữa */
+}
+.salt-modal__content{
+  position:absolute; top:50%; left:50%;
+  /* Đặt sẵn transform ngay từ đầu để modal luôn ở giữa tức thì */
+  transform:translate(-50%,-50%);
+  background:#fff; width:min(720px, 92vw); max-height:90vh; overflow:auto;
+  border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.28); border:1px solid var(--line);
+}
+.salt-modal__header,.salt-modal__footer{
+  padding:12px 14px; border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between;
+}
+.salt-modal__footer{ border-top:1px solid var(--line); border-bottom:0; gap:10px; flex-wrap:wrap; }
+.salt-modal__body{ padding:12px 14px; }
+
+.modal-close{
+  background:#fff; border:1px solid var(--line); border-radius:10px;
+  width:32px; height:32px; font-size:18px; cursor:pointer;
+}
+
+/* Form grid trong modal */
+.form-grid{
+  display:grid; grid-template-columns: 1fr 1fr; gap:12px 16px;
+}
+@media(max-width:680px){ .form-grid{ grid-template-columns:1fr; } }
+.form-grid label{ display:flex; flex-direction:column; gap:6px; font-size:14px; color:#333; }
+.form-grid input,.form-grid select,.form-grid textarea{
+  border:1px solid var(--line); border-radius:10px; padding:10px 12px; font-size:14px; background:#fff;
+}
+.small-hint{ font-size:12px; color:#666; }
+
+/* Kết quả tính */
+.result-box{
+  margin-top:10px; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:#fafcff;
+}
+.result-box .result-head{ font-weight:700; color:#223; margin-bottom:6px; }
+.result-box .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+@media(max-width:680px){ .result-box .grid-2{ grid-template-columns:1fr; } }
+.result-box .num{ font-weight:700; color:#009fe3; }
+
+/* ========== CẬP NHẬT BỔ SUNG 2025-11: CỘT PHẢI & POPUP & BẢNG BƯỚC ========== */
+
+/* Toggle cột phải bằng class trên body */
+#salt-right-panel { display:none; }
+body.show-plans #salt-right-panel { display:block; }
+
+/* Cột phải có thanh cuộn, toggle mượt */
+.salt-right {
+  max-height: 75vh;
+  overflow-y: auto;
+  transition: all 0.3s ease;
+}
+
+/* Cải thiện bảng bước tính muối */
+.result-box table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+.result-box th,
+.result-box td {
+  border: 1px solid var(--line);
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.result-box th {
+  background: #f1f5fa;
+  text-align: left;
+}
+.result-box tr:nth-child(even) {
+  background: #fafcff;
+}
+.result-box td.num {
+  text-align: right;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+/* Modal chi tiết kế hoạch */
+#salt-detail-modal .salt-modal__content {
+  width: min(600px, 90vw);
+  max-height: 85vh;
+}
+#salt-detail-body {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+#salt-detail-body .step-row{
+  display:grid; grid-template-columns:100px 1fr auto; gap:8px;
+  align-items:center; padding:8px 10px; border:1px solid var(--line);
+  border-radius:10px; background:#fff; margin-bottom:8px;
+}
+#salt-detail-body .state{
+  font-size:12px; padding:2px 8px; border-radius:999px; background:#eef5ff; color:#225;
+}
+#salt-detail-body .step-actions{
+  display:flex; gap:8px; flex-wrap:wrap;
+}
+#salt-detail-body input[type="number"]{
+  width:120px; padding:8px 10px; border:1px solid var(--line);
+  border-radius:8px; font-size:14px;
+}
+
+/* Nút "Chi tiết" và "Hủy" trong mini plan */
+.plan-mini__actions .btn-xs {
+  font-size: 13px;
+  line-height: 1.2;
+  padding: 6px 10px;
+}
+.plan-mini__actions .btn-danger {
+  background: var(--red);
+  color: #fff;
+}
+
+/* Lịch sử */
+#salt-history-modal .salt-modal__content { width:min(640px,92vw); max-height:85vh; }
+
+/* Thanh cuộn nhẹ nhàng */
+.salt-right::-webkit-scrollbar {
+  width: 6px;
+}
+.salt-right::-webkit-scrollbar-thumb {
+  background: #cfd6e0;
+  border-radius: 6px;
+}
+
+/* Tiện ích ẩn */
+.hidden { display: none !important; }
+/* ===== UI tweaks theo đặc tả 2025-11 ===== */
+
+/* Căn giữa nhóm nút hành động chính */
+.actions-center { display:flex; justify-content:center; gap:12px; margin:12px 0; }
+
+/* Nút outline mặc định (trạng thái thường) */
+.btn-outline-gray {
+  background:#fff; color:#223; border:1px solid var(--line);
+}
+.btn-outline-gray:hover { background:#f2f4f8; }
+
+/* Trạng thái hoàn thành */
+.badge-done {
+  display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px;
+  background:#eaf7ef; color:#1b7a3c; border:1px solid #cfe7d6;
+}
+
+/* Thẻ kế hoạch đang chạy – định hình lại */
+.plans-mini .plan-mini {
+  border:1px solid var(--line);
+  border-radius:14px; padding:12px 14px; background:#fff; margin-bottom:12px;
+  box-shadow:0 2px 8px rgba(0,0,0,.04);
+}
+.plan-mini__head h4 { margin:0; font-size:15px; color:#223; }
+.plan-mini__head .status { background:#eef5ff; }
+.plan-mini__meta { font-size:13px; color:#666; display:grid; gap:4px; }
+
+/* Modal footer mới: chỉ chứa nút "Đánh dấu hoàn thành tất cả" */
+.salt-modal__footer--single { justify-content:flex-end; }
+
+/* Lịch sử kế hoạch: bảng đẹp hơn */
+.history-table { width:100%; border-collapse:collapse; }
+.history-table th, .history-table td { border:1px solid var(--line); padding:8px 10px; font-size:14px; }
+.history-table th { background:#f7f9fc; text-align:left; }
+.history-table tr:nth-child(even) { background:#fcfdff; }
