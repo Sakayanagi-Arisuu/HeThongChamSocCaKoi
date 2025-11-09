@@ -64,7 +64,7 @@ $stmt = $conn->prepare("INSERT INTO SaltPlan
   (PondID, Mode, Purpose, HasFry, HasPlants, VolumeLiters, StartPercent, TargetPercent, StepPercent, IntervalHours, Status, StartAt, Note)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', NOW(), ?)");
 $stmt->bind_param(
-  "issiiidddiss",
+  "issiiddddis",
   $PondID, $Mode, $Purpose, $HasFry, $HasPlants,
   $VolumeLiters, $StartPercent, $TargetPercent,
   $StepPercent, $IntervalHours, $Note
