@@ -168,3 +168,36 @@ body.show-plans #salt-right-panel{ display:block; }
   .salt-card{ animation:none; }
   .salt-right{ transition:none; }
 }
+/* ========= Toasts (top-right) ========= */
+#salt-toast{
+  position:fixed; top:16px; right:16px;
+  display:flex; flex-direction:column; gap:10px;
+  z-index:12000; pointer-events:none;
+}
+.toast{
+  pointer-events:auto;
+  display:flex; align-items:center; gap:10px;
+  background:#fff; border:1px solid var(--line); border-left:4px solid var(--blue);
+  border-radius:12px; padding:10px 12px; min-width:260px; max-width:420px;
+  box-shadow:0 8px 24px rgba(0,0,0,.18);
+  transform:translateY(-8px); opacity:0; transition:all .25s ease;
+}
+.toast.show{ transform:translateY(0); opacity:1; }
+.toast .material-icons{ font-size:18px; color:#246; }
+.toast .toast-msg{ color:#223; line-height:1.4; }
+.toast .toast-x{ margin-left:auto; background:transparent; border:0; font-size:18px; color:#667; cursor:pointer; }
+.toast-success{ border-left-color:var(--green); }
+.toast-error{ border-left-color:var(--red); }
+.toast-info{ border-left-color:var(--blue); }
+
+/* ========= Confirm: nút Đồng ý kiểu "Đánh dấu hoàn thành" + hover xanh ========= */
+.btn-approve{ background:#fff; color:var(--blue); border:1px solid var(--blue); }
+.btn-approve:hover{ background:var(--blue); color:#fff; }
+
+/* ========= Căn giữa 3 cột trong bảng kết quả ========= */
+.result-box th:nth-child(3), .result-box td:nth-child(3),
+.result-box th:nth-child(4), .result-box td:nth-child(4),
+.result-box th:nth-child(5), .result-box td:nth-child(5){
+  text-align:center !important;
+}
+.result-box td.num{ text-align:center; }  /* ghi đè quy tắc cũ */

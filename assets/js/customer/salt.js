@@ -4,6 +4,13 @@
    - Tăng: hiển thị “Mục tiêu: tăng từ X lên Y”
    - Bằng nhau: thông báo đã đạt mục tiêu, ẩn nút Lưu
    - Giảm: liệt kê từng bước thay nước an toàn (≤30% / ≤25% nếu nhạy cảm) + gửi bước WaterChange khi lưu
+   - Alert → Toast góc phải; Confirm: nút Đồng ý kiểu act-done & hover xanh
+   - NEW: Modal chi tiết
+     • Hiển thị muối là số nguyên
+     • Chỉ hiển thị nút “Đánh dấu hoàn thành” cho bước chưa xong đầu tiên
+     • Hoàn thành từng bước cập nhật realtime (không toast, không reload)
+     • Xong hết thì tự đóng modal + toast
+     • “Hoàn thành tất cả”: đổi tất cả bước → hoàn thành + toast + đóng modal
 */
 (function () {
   // ===================== DOM (PAGE) =====================
@@ -43,27 +50,46 @@
   const selFragile = document.getElementById('fragile');
   const txtNote    = document.getElementById('plan-note');
 
-  // ===================== Notify Modal (dùng chung) =====================
+  // ===================== Notify / Confirm / Toast =====================
   const mNotify = document.getElementById('notify-modal');
   const notifyTitle = document.getElementById('notify-title');
   const notifyMsg = document.getElementById('notify-message');
   const notifyActions = document.getElementById('notify-actions');
 
-  function showAlert(message, title='Thông báo'){
-    if(!mNotify) { alert(message); return; }
-    notifyTitle.textContent = title;
-    notifyMsg.innerHTML = message;
-    notifyActions.innerHTML = `<button class="btn btn-primary" data-close="1">OK</button>`;
-    mNotify.classList.add('show');
-    mNotify.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>mNotify.classList.remove('show'),{once:true}));
+  let toastBox = null;
+  function ensureToastBox(){
+    if (!toastBox){
+      toastBox = document.createElement('div');
+      toastBox.id = 'salt-toast';
+      document.body.appendChild(toastBox);
+    }
   }
+  function showToast(message, type='info', timeout=2600){
+    ensureToastBox();
+    const icons = { info:'info', success:'check_circle', error:'error' };
+    const el = document.createElement('div');
+    el.className = `toast toast-${type}`;
+    el.innerHTML = `
+      <span class="material-icons">${icons[type] || icons.info}</span>
+      <div class="toast-msg">${message}</div>
+      <button class="toast-x" aria-label="Đóng">×</button>`;
+    toastBox.appendChild(el);
+    requestAnimationFrame(()=> el.classList.add('show'));
+    const close = ()=>{ el.classList.remove('show'); setTimeout(()=> el.remove(), 200); };
+    el.querySelector('.toast-x').addEventListener('click', close);
+    if (timeout>0) setTimeout(close, timeout);
+  }
+
+  function showAlert(message){ showToast(message, 'success'); }
+  function showError(message){ showToast(message, 'error', 3600); }
+
   function showConfirm(message, onYes, title='Xác nhận'){
-    if(!mNotify) { if(confirm(message)) onYes?.(); return; }
+    if(!mNotify){ if(confirm(message)) onYes?.(); return; }
     notifyTitle.textContent = title;
     notifyMsg.innerHTML = message;
     notifyActions.innerHTML = `
       <button class="btn btn-outline" data-close="1">Hủy</button>
-      <button class="btn btn-danger" id="notify-yes">Đồng ý</button>`;
+      <button class="btn btn-outline-gray btn-approve" id="notify-yes">Đồng ý</button>`;
     mNotify.classList.add('show');
     mNotify.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>mNotify.classList.remove('show'),{once:true}));
     document.getElementById('notify-yes')?.addEventListener('click',()=>{ mNotify.classList.remove('show'); onYes?.(); },{once:true});
@@ -100,6 +126,7 @@
   // ===================== UTILS (dùng chung) =====================
   const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
   const toNum = (v, def=0) => { const n = parseFloat(v); return Number.isFinite(n) ? n : def; };
+  const fmtInt = v => Math.round(+v||0).toLocaleString('vi-VN');
   const fmtGram = g => `${Math.round(g).toLocaleString('vi-VN')} g`;
   const fmtPct = p => `${(+p).toFixed(2)}%`;
   const gramsForDeltaPercent = (dPct, volL) => Math.max(0, dPct) * 10 * volL; // 1% = 10 g/L
@@ -118,7 +145,6 @@
          : f==='fry_plants' ? LIMITS.fragileMaxBoth
          : null;
   }
-  // Tính & gán mục tiêu từ 2 selector (luôn override để đảm bảo 100% đồng bộ)
   function applyTargetFromSelectors(){
     const m   = normMode(selMode?.value);
     let tgt   = modeMidpoint(m);
@@ -127,7 +153,6 @@
     tgt = Math.min(tgt, MAX_CONTINUOUS);
     if (inpTarget) inpTarget.value = tgt.toFixed(2);
   }
-  // Kẹp khi người dùng tự sửa tay
   function clampTargetOnBlur(){
     if(!inpTarget) return;
     const cap = getFragileCap(selFragile?.value);
@@ -148,14 +173,12 @@
     await loadPonds();
     bindPageUI();
 
-    // close modals
     document.querySelectorAll('.salt-modal').forEach(mod=>{
       const backdrop = mod.querySelector('.salt-modal__backdrop');
       backdrop?.addEventListener('click', (e)=>{ if(e.target===backdrop || e.target.dataset.close==='1') mod.classList.remove('show'); });
       mod.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>mod.classList.remove('show')));
     });
 
-    // realtime sync target by selectors
     ['change','input'].forEach(ev=>{
       selMode   && selMode.addEventListener(ev, applyTargetFromSelectors);
       selFragile&& selFragile.addEventListener(ev, applyTargetFromSelectors);
@@ -197,7 +220,6 @@
     pondImg.src = p.ImageURL || '/HeThongChamSocCaKoi/assets/img/no-pond.jpg';
     pondName.textContent = p.PondName;
 
-    // Ưu tiên VolumeLiters; nếu chỉ có Volume (m³) và giá trị nhỏ → quy đổi m³→L
     const liters = p.VolumeLiters ? +p.VolumeLiters : (+p.Volume || 0);
     const litersDisplay = liters>0 && liters<=200 ? (liters*1000) : liters;
     pondInfo.textContent = `Thể tích: ${(litersDisplay||0).toLocaleString('vi-VN')} L`;
@@ -218,14 +240,23 @@
 
     btnOpenHistory.addEventListener('click', openHistory);
 
-    // Done all (trong modal chi tiết)
+    // Done all
     btnDoneAll?.addEventListener('click', ()=>{
       const id = btnDoneAll.dataset.planId;
       if(!id) return;
       showConfirm('Đánh dấu hoàn thành toàn bộ kế hoạch này?', async ()=>{
         await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/mark_done.php?id=${id}`);
-        detailModal.classList.remove('show'); // đóng ngay
+        // Cập nhật toàn bộ bước → hoàn thành (realtime)
+        detailBody.querySelectorAll('.step-row').forEach(row=>{
+          const sBadge = row.querySelector('.status, .badge-done');
+          sBadge.className = 'badge-done';
+          sBadge.textContent = 'Hoàn thành';
+          const actions = row.querySelector('.actions');
+          if(actions) actions.innerHTML = '';
+        });
         refreshAllActivePlans();
+        showToast('Đã đánh dấu hoàn thành kế hoạch.', 'success');
+        setTimeout(()=> detailModal.classList.remove('show'), 250);
       });
     });
   }
@@ -241,7 +272,7 @@
       return;
     }
     mini.innerHTML = data.map((p)=> {
-      const steps=(p.Steps||[]).slice(0,2).map((s)=>`<div class="step"><b>Bước ${s.Index||s.StepIndex}:</b> +${(s.AddGrams||s.ExpectedSaltGrams||0).toLocaleString('vi-VN')} g → ${(s.EstSalinity||s.ExpectedPercentAfter||'-')}%</div>`).join('');
+      const steps=(p.Steps||[]).slice(0,2).map((s)=>`<div class="step"><b>Bước ${s.Index||s.StepIndex}:</b> +${fmtInt(s.AddGrams||s.ExpectedSaltGrams||0)} g → ${(s.EstSalinity||s.ExpectedPercentAfter||'-')}%</div>`).join('');
       const more=(p.Steps||[]).length>2?'…':'';
       return `
         <div class="plan-mini">
@@ -258,14 +289,13 @@
         </div>`;
     }).join('');
 
-    // actions
     mini.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click', e=> openPlanDetail(e.target.dataset.open)));
     mini.querySelectorAll('[data-cancel]').forEach(b=>b.addEventListener('click', e=>{
       const id = e.target.dataset.cancel;
       showConfirm('Hủy kế hoạch này?', async ()=>{
         const res = await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/cancel_plan.php?id=${id}`);
         const d = await res.json();
-        showAlert(d.message||d.error||'Đã cập nhật');
+        showToast(d.message||d.error||'Đã cập nhật', 'success');
         refreshAllActivePlans();
       });
     }));
@@ -279,15 +309,20 @@
     const res = await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/get_plan.php?id=${id}`);
     const data = await res.json();
     if(!data.success){ detailBody.innerHTML=`<div class='hint'>${data.error}</div>`; return; }
-    const p=data.plan, steps=data.steps;
+    const p=data.plan, steps=data.steps || [];
 
-    const rows = (steps||[]).map(s=>{
+    // Xác định bước chưa hoàn thành đầu tiên
+    const firstIncompleteIdx = steps.findIndex(s => !s.ExecutedAt);
+
+    const rows = steps.map(s=>{
       const done = !!s.ExecutedAt;
+      const gramsInt = fmtInt(s.ExpectedSaltGrams||0); // số nguyên
       const actionText = (s.WaterChangeLiters && +s.WaterChangeLiters>0)
-        ? `Thay ${(s.WaterChangeLiters).toLocaleString('vi-VN')} L nước`
-        : `Châm ${(s.ExpectedSaltGrams||0).toLocaleString('vi-VN')} g muối`;
+        ? `Thay ${fmtInt(s.WaterChangeLiters)} L nước`
+        : `Châm ${gramsInt} g muối`;
+      const allowAct = (!done && !readOnly && (s.StepIndex === (firstIncompleteIdx+1)));
       return `
-        <div class="step-row" data-step="${s.StepID}">
+        <div class="step-row" data-step="${s.StepID}" data-index="${s.StepIndex}">
           <div>
             <b>Bước ${s.StepIndex}</b>
             <div class="${done?'badge-done':'status'}">${done ? 'Hoàn thành' : 'Chưa thực hiện'}</div>
@@ -295,8 +330,8 @@
           <div>
             <div>${(s.ScheduledAt||'').replace(/-/g,'/')} • ${actionText} → ${(s.ExpectedPercentAfter??'-')}%</div>
           </div>
-          <div>
-            ${(!done && !readOnly) ? `<button class="btn btn-xs btn-outline-gray act-done">Đánh dấu hoàn thành</button>` : ''}
+          <div class="actions">
+            ${allowAct ? `<button class="btn btn-xs btn-outline-gray act-done">Đánh dấu hoàn thành</button>` : ''}
           </div>
         </div>`;
     }).join('');
@@ -317,17 +352,40 @@
         ${rows || '<div class="hint">Chưa có bước nào.</div>'}
       </div>`;
 
-    // step actions
-    detailBody.addEventListener('click', async (e)=>{
+    // Bắt sự kiện một lần cho toàn modal (rebind mỗi khi mở)
+    detailBody.onclick = async (e)=>{
+      const btn = e.target.closest('.act-done');
+      if(!btn) return;
       const row = e.target.closest('.step-row');
-      if(!row) return;
       const stepId = +row.dataset.step;
-      if(e.target.classList.contains('act-done')){
-        await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/mark_step_done.php?step=${stepId}`);
-        openPlanDetail(id, readOnly); // reload
-        refreshAllActivePlans();
+      const curIndex = +row.dataset.index;
+
+      // Gọi API đánh dấu hoàn thành bước
+      await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/mark_step_done.php?step=${stepId}`);
+
+      // Cập nhật UI bước hiện tại
+      const badge = row.querySelector('.status, .badge-done');
+      badge.className = 'badge-done';
+      badge.textContent = 'Hoàn thành';
+      row.querySelector('.actions').innerHTML = '';
+
+      // Bật nút cho bước kế tiếp (nếu có)
+      const nextRow = detailBody.querySelector(`.step-row[data-index="${curIndex+1}"]`);
+      if(nextRow){
+        const nextBadgeIsDone = nextRow.querySelector('.badge-done');
+        if(!nextBadgeIsDone){
+          const actions = nextRow.querySelector('.actions');
+          if(actions) actions.innerHTML = `<button class="btn btn-xs btn-outline-gray act-done">Đánh dấu hoàn thành</button>`;
+        }
       }
-    }, {once:true});
+
+      // Nếu không còn nút act-done nào => đã xong tất cả → đóng + toast
+      if(!detailBody.querySelector('.act-done')){
+        refreshAllActivePlans();
+        showToast('Đã đánh dấu hoàn thành kế hoạch.', 'success');
+        setTimeout(()=> detailModal.classList.remove('show'), 250);
+      }
+    };
   }
   window.openPlanDetail = openPlanDetail;
 
@@ -361,7 +419,6 @@
             </div>`).join('')}
         </div>`;
 
-      // view detail
       historyList.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click', e=>{
         const id=e.target.dataset.view;
         openPlanDetail(id, true);
@@ -370,12 +427,11 @@
         const id=e.target.dataset.del;
         showConfirm('Xóa vĩnh viễn kế hoạch này khỏi lịch sử?', async ()=>{
           const r = await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/delete_plan.php?id=${id}`, { method:'POST' });
-          const d = await r.json(); showAlert(d.message||d.error||'Đã xóa');
+          const d = await r.json(); showToast(d.message||d.error||'Đã xóa', 'success');
           openHistory();
         });
       }));
 
-      // search filter
       const q = document.getElementById('hist-q');
       q?.addEventListener('input', ()=>{
         const t = q.value.toLowerCase();
@@ -401,7 +457,6 @@
   plannerBackdrop?.addEventListener('click', (e)=>{ if(e.target.dataset.close==='1' || e.target===plannerBackdrop) closePlannerModal(); });
   plannerModal?.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click', closePlannerModal));
 
-  // gợi ý tăng/interval theo mode + độ nhạy cảm
   function recommendRampAndInterval(deltaPercent, isFragile, mode){
     let ramp = isFragile ? 0.4 : 0.8; // ‰/ngày
     let interval = isFragile ? 24 : 12;
@@ -426,9 +481,7 @@
     }catch{ return 0; }
   }
 
-  // ====== Giảm muối: chia bước thay nước an toàn ======
   function buildWaterChangeSteps(current, target, volume, intervalHours, isFragile){
-    // bước tối đa mỗi lần: 30% (nhạy cảm 25%)
     const stepCap = isFragile ? 0.25 : 0.30;
     const steps = [];
     let S = current;
@@ -436,9 +489,8 @@
     let i = 1, guard = 0;
 
     while (S - target > 1e-6 && guard++ < 20) {
-      // phần nước cần thay nếu làm một lần
-      const rNeeded = 1 - (target / S);          // 0..1
-      const r = Math.min(stepCap, rNeeded);      // phần thay ở bước này
+      const rNeeded = 1 - (target / S);
+      const r = Math.min(stepCap, rNeeded);
       const liters = Math.round(r * volume);
       const after = +(S * (1 - r)).toFixed(3);
 
@@ -473,13 +525,11 @@
     if (volume <= 0) return { ok:false, html:`<div class="result-box"><div class="result-head">⚠️ Vui lòng nhập thể tích hồ (L).</div></div>` };
 
     const modeWarning=[];
-    // áp cap nhạy cảm + max liên tục
     const cap = getFragileCap(fragile);
     if (cap!=null && target>cap){ modeWarning.push(`Đối tượng nhạy cảm: hạ mục tiêu xuống ${fmtPct(cap)}.`); target=cap; }
     if (target>MAX_CONTINUOUS){ modeWarning.push(`Giới hạn an toàn: hạ mục tiêu xuống ${fmtPct(MAX_CONTINUOUS)}.`); target=MAX_CONTINUOUS; }
     inpTarget.value = target.toFixed(2);
 
-    // Nếu đã bằng nhau
     if (Math.abs(target - current) < 1e-6){
       const html = `
         <div class="result-box">
@@ -499,7 +549,6 @@
       if(target>range.max) modeWarning.push(`Mục tiêu (${fmtPct(target)}) cao hơn khuyến nghị (${fmtPct(range.min)}–${fmtPct(range.max)}).`);
     }
 
-    // ===== Giảm muối → thay nước theo bước =====
     if (current>target){
       const stepsReduce = buildWaterChangeSteps(current, target, volume, intervalHours, isFragile);
       const totalLiters = stepsReduce.reduce((s,x)=>s+(x.WaterChangeLiters||0),0);
@@ -512,7 +561,7 @@
           <td>Bước ${s.StepIndex}</td>
           <td>${s.ViewAt}</td>
           <td>~${(s.Fraction*100).toFixed(0)}%</td>
-          <td class="num">${s.WaterChangeLiters.toLocaleString('vi-VN')} L</td>
+          <td class="num">${fmtInt(s.WaterChangeLiters)} L</td>
           <td>${fmtPct(s.ExpectedPercentAfter)}</td>
         </tr>`).join('');
 
@@ -522,7 +571,7 @@
           <div class="grid-2">
             <div>Thể tích hồ:</div><div>${volume.toLocaleString('vi-VN')} L</div>
             <div>Khoảng cách giữa các bước:</div><div>${intervalHours} giờ</div>
-            <div>Tổng nước cần thay ước tính:</div><div class="num">${totalLiters.toLocaleString('vi-VN')} L</div>
+            <div>Tổng nước cần thay ước tính:</div><div class="num">${fmtInt(totalLiters)} L</div>
             <div>Số bước:</div><div>${stepsReduce.length} bước</div>
           </div>
           <div style="overflow:auto; margin-top:8px">
@@ -543,7 +592,6 @@
       };
     }
 
-    // ===== Tăng muối theo steps =====
     const stepPercent = rampPermil * 0.1 * (intervalHours/24);
     const steps=[];
     let sal = current, remain = Math.max(0, target-current);
@@ -605,7 +653,7 @@
     };
   }
 
-  // Tính toán → spinner 2s → hiển thị; nút Lưu chỉ hiện khi OK
+  // ======== RESULT FLOW ========
   btnCalc?.addEventListener('click', ()=>{
     if(!resultModal) return;
     resultModal.classList.add('show');
@@ -619,64 +667,60 @@
         btnSavePlan2?.classList.remove('hidden');
         btnSavePlan2?.removeAttribute('disabled');
       }else{
-        // ok=false → ẩn nút lưu
         btnSavePlan2?.classList.add('hidden');
         btnSavePlan2?.setAttribute('disabled','disabled');
       }
     }, 2000);
   });
 
-  // Lưu kế hoạch
   btnSavePlan2?.addEventListener('click', async ()=>{
     const plan = buildPlan();
     if(!plan.ok){ resultBody.innerHTML = plan.html; btnSavePlan2.classList.add('hidden'); return; }
     const pondId = (window.selectedPond || null);
     if(!pondId){ showAlert('Vui lòng chọn hồ trước!'); return; }
 
-    // Chuẩn hoá steps cho payload (giữ nguyên nếu bạn đã có)
-const stepsForPayload = plan.reduce
-  ? (plan.stepsReduce || []).map(s => ({
-      StepIndex: s.StepIndex ?? s.Index ?? 1,
-      ScheduledAt: s.ScheduledAt || null,
-      DeltaPercent: s.DeltaPercent ?? 0,
-      ExpectedSaltGrams: s.ExpectedSaltGrams ?? 0,
-      ExpectedPercentAfter: s.ExpectedPercentAfter ?? null,
-      WaterChangeLiters: s.WaterChangeLiters ?? 0,
-    }))
-  : (plan.steps || []).map(s => ({
-      StepIndex: s.StepIndex,
-      ScheduledAt: s.ScheduledAt,
-      DeltaPercent: s.DeltaPercent,
-      ExpectedSaltGrams: s.ExpectedSaltGrams,
-      ExpectedPercentAfter: s.ExpectedPercentAfter,
-    }));
+    const stepsForPayload = plan.reduce
+      ? (plan.stepsReduce || []).map(s => ({
+          StepIndex: s.StepIndex ?? s.Index ?? 1,
+          ScheduledAt: s.ScheduledAt || null,
+          DeltaPercent: s.DeltaPercent ?? 0,
+          ExpectedSaltGrams: s.ExpectedSaltGrams ?? 0,
+          ExpectedPercentAfter: s.ExpectedPercentAfter ?? null,
+          WaterChangeLiters: s.WaterChangeLiters ?? 0,
+        }))
+      : (plan.steps || []).map(s => ({
+          StepIndex: s.StepIndex,
+          ScheduledAt: s.ScheduledAt,
+          DeltaPercent: s.DeltaPercent,
+          ExpectedSaltGrams: s.ExpectedSaltGrams,
+          ExpectedPercentAfter: s.ExpectedPercentAfter,
+        }));
 
-// Tránh trộn ?? và ||: dùng biến trung gian + ngoặc
-const stepPercentForPayload =
-    ((plan.stepPercent ?? (plan.summary.rampPermil * 0.1 * (plan.summary.intervalHours / 24))) || 0);
+    const stepPercentForPayload =
+      ((plan.stepPercent ?? (plan.summary.rampPermil * 0.1 * (plan.summary.intervalHours / 24))) || 0);
 
-const payload = {
-    PondID: pondId,
-    Mode: (plan.summary.mode === 'maintenance' ? 'main'
-        : (plan.summary.mode === 'treatment' || plan.summary.mode === 'intensive' ? 'hospital' : 'main')),
-    Purpose: (plan.summary.mode === 'maintenance' ? 'stabilize'
-            : plan.summary.mode === 'anti_nitrite' ? 'nitrite' : 'treat'),
-    HasFry: (plan.summary.fragile === 'fry' || plan.summary.fragile === 'fry_plants') ? 1 : 0,
-    HasPlants: (plan.summary.fragile === 'plants' || plan.summary.fragile === 'fry_plants') ? 1 : 0,
-    VolumeLiters: plan.summary.volume,
-    StartPercent: plan.summary.current,
-    TargetPercent: plan.summary.target,
-    StepPercent: +stepPercentForPayload.toFixed(4),
-    IntervalHours: plan.summary.intervalHours,
-    Note: plan.summary.note,
-    ReduceByWaterChange: plan.reduce ? 1 : 0,
-    Steps: stepsForPayload,
-    WaterChange: plan.reduce
-        ? {
-            Fraction: Math.max(0, 1 - (plan.summary.target / plan.summary.current)),
-            Liters: stepsForPayload.reduce((s, x) => s + (x.WaterChangeLiters || 0), 0),
-        }
-        : null,
+    const payload = {
+      PondID: pondId,
+      Mode: (plan.summary.mode === 'maintenance' ? 'main'
+          : (plan.summary.mode === 'treatment' || plan.summary.mode === 'intensive' ? 'hospital' : 'main')),
+      Purpose: (plan.summary.mode === 'maintenance' ? 'stabilize'
+              : plan.summary.mode === 'anti_nitrite' ? 'nitrite' : 'treat'),
+      HasFry: (plan.summary.fragile === 'fry' || plan.summary.fragile === 'fry_plants') ? 1 : 0,
+      HasPlants: (plan.summary.fragile === 'plants' || plan.summary.fragile === 'fry_plants') ? 1 : 0,
+      VolumeLiters: plan.summary.volume,
+      StartPercent: plan.summary.current,
+      TargetPercent: plan.summary.target,
+      StepPercent: +stepPercentForPayload.toFixed(4),
+      IntervalHours: plan.summary.intervalHours,
+      Note: plan.summary.note,
+      ReduceByWaterChange: plan.reduce ? 1 : 0,
+      Steps: stepsForPayload,
+      WaterChange: plan.reduce
+          ? {
+              Fraction: Math.max(0, 1 - (plan.summary.target / plan.summary.current)),
+              Liters: stepsForPayload.reduce((s, x) => s + (x.WaterChangeLiters || 0), 0),
+            }
+          : null,
     };
 
     try{
@@ -684,24 +728,29 @@ const payload = {
         method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
       });
       const data = await res.json();
-      if(!data || !data.success){ showAlert('Không thể lưu kế hoạch: ' + (data?.error || 'Lỗi không xác định')); return; }
-      showAlert('Đã lưu kế hoạch châm muối.');
+      if(!data || !data.success){ showError('Không thể lưu kế hoạch: ' + (data?.error || 'Lỗi không xác định')); return; }
+      showToast('Đã lưu kế hoạch châm muối.', 'success');
       resultModal.classList.remove('show');
       plannerModal.classList.remove('show');
       document.body.classList.add('show-plans');
       if (typeof window.refreshAllActivePlans === 'function') setTimeout(()=>window.refreshAllActivePlans(), 120);
     }catch(e){
-      showAlert('Lỗi kết nối máy chủ khi lưu kế hoạch.');
+      showError('Lỗi kết nối máy chủ khi lưu kế hoạch.');
     }
   });
 
-  // Public API mở planner
-  function normalizeVolumeLiters(p){
-    if (p.VolumeLiters) return Math.round(+p.VolumeLiters);
-    const v = +p.Volume || 0;
-    if (v>0 && v<=200) return Math.round(v*1000); // phỏng đoán m³→L
-    return Math.round(v);
+  function openPlannerModal(){ if(!plannerModal) return; plannerModal.classList.add('show'); document.addEventListener('keydown', escClose); }
+  function closePlannerModal(){ if(!plannerModal) return; plannerModal.classList.remove('show'); document.removeEventListener('keydown', escClose); }
+  function escClose(e){
+    if(e.key==='Escape'){
+      closePlannerModal();
+      resultModal?.classList.remove('show');
+      mNotify?.classList.remove('show');
+    }
   }
+  plannerBackdrop?.addEventListener('click', (e)=>{ if(e.target.dataset.close==='1' || e.target===plannerBackdrop) closePlannerModal(); });
+  plannerModal?.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click', closePlannerModal));
+
   async function openSaltPlanner(pondId){
     try{
       let volume = 0, p=null;
@@ -712,14 +761,14 @@ const payload = {
         const arr = await res.json();
         p = Array.isArray(arr) ? arr.find(x => String(x.PondID) === String(pondId)) : null;
       }
-      if(p) volume = normalizeVolumeLiters(p);
+      if(p) volume = (p.VolumeLiters ? Math.round(+p.VolumeLiters) : ((+p.Volume>0 && +p.Volume<=200) ? Math.round(+p.Volume*1000) : Math.round(+p.Volume||0)));
       if (volume>0) inpVolume.value = Math.round(volume);
 
       const latest = await fetchLatestSalinity(pondId);
       inpCurrent.value = (+latest || 0).toFixed(2);
     }catch{}
     txtNote && (txtNote.value = '');
-    applyTargetFromSelectors(); // luôn đồng bộ ngay khi mở
+    applyTargetFromSelectors();
     openPlannerModal();
   }
   window.openSaltPlanner = openSaltPlanner;
