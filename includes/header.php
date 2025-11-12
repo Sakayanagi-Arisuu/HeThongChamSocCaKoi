@@ -1,6 +1,6 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
-require_once __DIR__ . '/db.php'; // db.php nằm cùng thư mục
+require_once __DIR__ . '/db.php';
 
 $role = $_SESSION['role'] ?? 'guest';
 $username = $_SESSION['username'] ?? null;
@@ -26,14 +26,12 @@ if ($username) {
     <title><?= $page_title ?? 'KoiCare'; ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
-        /* === RESET === */
         body {
             margin: 0;
             font-family: Arial, sans-serif;
             background: #f9f9f9;
         }
 
-        /* === HEADER === */
         .header {
             background: #003580;
             color: white;
@@ -44,7 +42,6 @@ if ($username) {
             box-shadow: 0 2px 6px rgba(0,0,0,0.1);
         }
 
-        /* Logo */
         .header-left {
             display: flex;
             align-items: center;
@@ -63,7 +60,6 @@ if ($username) {
             letter-spacing: 1px;
         }
 
-        /* Right section */
         .header-right {
             display: flex;
             align-items: center;
@@ -90,7 +86,6 @@ if ($username) {
             transform: scale(1.15);
         }
 
-        /* Badge đỏ */
         .cart-badge {
             position: absolute;
             top: -6px;
@@ -105,7 +100,6 @@ if ($username) {
             text-align: center;
         }
 
-        /* Hotline */
         .hotline-box {
             background: linear-gradient(90deg, #ff6600, #ff3300);
             color: #fff;
@@ -133,6 +127,104 @@ if ($username) {
             box-shadow: 0 3px 8px rgba(0,0,0,0.3);
         }
 
+        /* === Modal Cài đặt === */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 999;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background-color: #fff;
+            margin: 12% auto;
+            padding: 20px 30px;
+            border-radius: 10px;
+            width: 300px;
+            text-align: center;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {opacity: 0; transform: translateY(-10px);}
+            to {opacity: 1; transform: translateY(0);}
+        }
+
+        .close-btn {
+            float: right;
+            font-size: 22px;
+            cursor: pointer;
+            color: #888;
+        }
+
+        .close-btn:hover {
+            color: #000;
+        }
+
+        .setting-title {
+            margin-bottom: 20px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #003580;
+        }
+
+        /* 🔘 Toggle Switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 26px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .3s;
+            border-radius: 26px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #2196F3;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+
+        .toggle-label {
+            margin-left: 10px;
+            vertical-align: middle;
+            font-weight: bold;
+        }
+
         @media (max-width: 768px) {
             .header {
                 flex-direction: column;
@@ -147,46 +239,39 @@ if ($username) {
                 gap: 20px;
             }
         }
-
-        /* ✨ Hiệu ứng rung icon giỏ (khi thêm sản phẩm) */
-        @keyframes cart-bounce {
-            0% { transform: scale(1); }
-            40% { transform: scale(1.4); }
-            100% { transform: scale(1); }
-        }
-        .cart-bounce {
-            animation: cart-bounce 0.4s ease;
-        }
     </style>
 </head>
 <body>
+
+<!-- 🎵 IFRAME NHẠC NỀN (không bị reload khi chuyển trang) -->
+<iframe src="/HeThongChamSocCaKoi/includes/music_player.php" id="music-frame" 
+        style="display:none" allow="autoplay"></iframe>
+
 <header class="header">
-    <!-- Logo -->
     <div class="header-left">
         <img src="/HeThongChamSocCaKoi/assets/images/logo_koi.png" alt="logo" onerror="this.style.display='none'">
         <span>KoiCare</span>
     </div>
 
-    <!-- Right Section -->
     <div class="header-right">
-        <!-- Giỏ hàng -->
         <?php if (in_array($role, ['Customer', 'Shop', 'Admin'])): ?>
         <a href="/HeThongChamSocCaKoi/frontend/shop/cart.php" class="icon-btn" title="Giỏ hàng" id="cart-icon">
             <img src="https://img.icons8.com/ios-glyphs/30/ffffff/shopping-cart.png" alt="cart">
             <?php if ($cart_count > 0): ?>
-                <span class="cart-badge" id="cart-badge"><?= $cart_count ?></span>
-            <?php else: ?>
-                <span class="cart-badge" id="cart-badge" style="display:none;">0</span>
+                <span class="cart-badge"><?= $cart_count ?></span>
             <?php endif; ?>
         </a>
         <?php endif; ?>
 
-        <!-- User -->
         <a href="/HeThongChamSocCaKoi/frontend/account/profile.php" class="icon-btn" title="Tài khoản">
             <img src="https://img.icons8.com/ios-glyphs/30/ffffff/user.png" alt="user">
         </a>
 
-        <!-- Hotline -->
+        <!-- ⚙️ Nút cài đặt -->
+        <button class="icon-btn" id="settings-btn" title="Cài đặt">
+            <img src="https://img.icons8.com/ios-glyphs/30/ffffff/settings.png" alt="settings">
+        </button>
+
         <a href="tel:0937598098" class="hotline-box">
             <div>
                 <small>Hotline</small>
@@ -195,6 +280,48 @@ if ($username) {
         </a>
     </div>
 </header>
+
+<!-- ⚙️ Modal Cài đặt -->
+<div id="settings-modal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" id="close-modal">&times;</span>
+        <div class="setting-title">Cài đặt âm thanh</div>
+        <label class="switch">
+            <input type="checkbox" id="music-toggle">
+            <span class="slider"></span>
+        </label>
+        <span class="toggle-label">Nhạc nền</span>
+    </div>
+</div>
+
+<script>
+const modal = document.getElementById('settings-modal');
+const openBtn = document.getElementById('settings-btn');
+const closeBtn = document.getElementById('close-modal');
+const toggle = document.getElementById('music-toggle');
+const iframe = document.getElementById('music-frame');
+
+// 🔘 Mở & đóng modal
+openBtn.onclick = () => modal.style.display = "block";
+closeBtn.onclick = () => modal.style.display = "none";
+window.onclick = (e) => { if (e.target === modal) modal.style.display = "none"; };
+
+// 🔊 Lưu trạng thái bật/tắt nhạc
+toggle.addEventListener('change', function() {
+    if (this.checked) {
+        iframe.contentWindow.postMessage('playMusic', '*');
+    } else {
+        iframe.contentWindow.postMessage('pauseMusic', '*');
+    }
+});
+
+// Khôi phục trạng thái khi load lại
+window.addEventListener('DOMContentLoaded', () => {
+    const enabled = localStorage.getItem('musicEnabled') === 'true';
+    toggle.checked = enabled;
+});
+</script>
+
 <!-- Chatbot Gemini -->
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/ai/chatbot.css">
 <script src="/HeThongChamSocCaKoi/assets/js/ai/chatbot.js"></script>

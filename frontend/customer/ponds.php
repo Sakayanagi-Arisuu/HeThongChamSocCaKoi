@@ -38,7 +38,7 @@ include '../../includes/navbar.php';
       </label>
 
       <label>Thể tích (m³):
-        <input name="Volume" type="number" step="0.1" min="0">
+        <input name="Volume" type="number" step="0.01" min="0">
       </label>
 
       <label>Độ sâu (m):

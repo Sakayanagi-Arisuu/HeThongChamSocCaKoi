@@ -259,7 +259,7 @@ USE koi_care_system;
 
 ALTER TABLE Orders
 ADD COLUMN ReceiverPhone VARCHAR(20) AFTER TotalAmount,
-ADD COLUMN ReceiverAddress VARCR(255) AFTER ReceiverPhone;HA
+ADD COLUMN ReceiverAddress VARCHAR(255) AFTER ReceiverPhone;
 
 ALTER TABLE Pond
 ADD COLUMN DrainCount INT DEFAULT NULL,
@@ -337,3 +337,62 @@ CREATE TABLE IF NOT EXISTS SaltDoseStep (
 
 -- Tuỳ chọn: nếu không dùng bảng cũ nữa thì bỏ comment dòng dưới
 -- DROP TABLE IF EXISTS SaltCalculation;
+-- ===================================
+-- FEEDING PLAN (Kế hoạch cho ăn)
+-- ===================================
+CREATE TABLE IF NOT EXISTS FeedingPlan (
+  PlanID INT AUTO_INCREMENT PRIMARY KEY,
+  PondID INT NOT NULL,
+  Objective ENUM('growth','maintenance','color','recovery','custom') DEFAULT 'growth',  -- mục tiêu chính
+  FeedRatePct DECIMAL(5,2) NOT NULL,              -- % trọng lượng/ngày (do AI tính)
+  DailyFeedGrams DECIMAL(10,2) NOT NULL,          -- tổng gram/ngày (toàn hồ)
+  FishCount INT DEFAULT NULL,                     -- số lượng cá (snapshot)
+  AvgWeight DECIMAL(6,3) DEFAULT NULL,            -- trọng lượng trung bình (kg)
+  ProteinPct DECIMAL(5,2) DEFAULT NULL,           -- % protein của thức ăn
+  WaterTemp DECIMAL(4,1) DEFAULT NULL,            -- nhiệt độ nước tại thời điểm lập kế hoạch
+  FeedType ENUM('floating','sinking','mixed') DEFAULT 'floating',  -- loại viên
+  Source ENUM('ai','manual') DEFAULT 'ai',        -- kế hoạch do AI hay user nhập
+  Status ENUM('active','done','cancelled') DEFAULT 'active',        -- trạng thái kế hoạch
+  Note TEXT NULL,                                 -- ghi chú thêm (AI có thể chèn khuyến nghị)
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE,
+  INDEX (PondID),
+  INDEX (Status)
+);
+
+-- ===================================
+-- FEEDING EVENT (Các lần cho ăn trong ngày)
+-- ===================================
+CREATE TABLE IF NOT EXISTS FeedingEvent (
+  EventID INT AUTO_INCREMENT PRIMARY KEY,
+  PlanID INT NOT NULL,
+  FeedIndex INT NOT NULL,                         -- 1,2,3... (các cữ trong ngày)
+  ScheduledAt DATETIME NOT NULL,                  -- thời gian dự kiến
+  AmountExpected DECIMAL(10,2) NOT NULL,          -- lượng AI/plan đề xuất (g)
+  AmountGiven DECIMAL(10,2) DEFAULT NULL,         -- lượng thực tế user nhập (g)
+  ExecutedAt DATETIME DEFAULT NULL,               -- thời gian thực tế cho ăn
+  Observation TEXT NULL,                          -- ghi chú: cá ăn nhanh, dư thức ăn...
+  WaterTempSnapshot DECIMAL(4,1) DEFAULT NULL,    -- nhiệt độ nước lúc cho ăn
+  MeasuredWeight DECIMAL(6,3) DEFAULT NULL,       -- cân cá thực tế (nếu có)
+  AutoFeedFlag TINYINT(1) DEFAULT 0,              -- 1 nếu cho ăn bằng máy tự động (IoT)
+  AIAdjusted TINYINT(1) DEFAULT 0,                -- 1 nếu AI điều chỉnh lượng ăn
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (PlanID) REFERENCES FeedingPlan(PlanID) ON DELETE CASCADE,
+  INDEX (PlanID),
+  INDEX (ScheduledAt)
+);
+
+-- ===================================
+-- Ví dụ mẫu để test nhanh UI sau này (có thể xoá sau)
+-- ===================================
+INSERT INTO FeedingPlan (
+  PondID, Objective, FeedRatePct, DailyFeedGrams, FishCount, AvgWeight, ProteinPct, WaterTemp, Note
+) VALUES (
+  1, 'growth', 2.0, 175.00, 25, 0.35, 35.0, 26.5, 'AI đề xuất chia 3 cữ/ngày (sáng 40%, trưa 30%, chiều 30%)'
+);
+
+INSERT INTO FeedingEvent (PlanID, FeedIndex, ScheduledAt, AmountExpected)
+VALUES
+  (1, 1, NOW() + INTERVAL 8 HOUR, 70.00),
+  (1, 2, NOW() + INTERVAL 13 HOUR, 52.50),
+  (1, 3, NOW() + INTERVAL 17 HOUR, 52.50);
