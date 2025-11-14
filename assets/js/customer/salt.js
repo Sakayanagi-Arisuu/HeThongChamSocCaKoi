@@ -11,6 +11,10 @@
      • Hoàn thành từng bước cập nhật realtime (không toast, không reload)
      • Xong hết thì tự đóng modal + toast
      • “Hoàn thành tất cả”: đổi tất cả bước → hoàn thành + toast + đóng modal
+   ++ UPDATE (2025-11-12):
+     • Khi bấm “Hoàn thành tất cả”: mark_done plan + mark_step_done TẤT CẢ bước (server) + refresh lịch sử.
+     • Lịch sử: thêm lọc theo tên hồ; modal cố định kích thước, canh giữa.
+     • Định dạng ngày: Lịch sử dd/mm/yyyy; Chi tiết dùng dd/mm/yyyy HH:mm:ss.
 */
 (function () {
   // ===================== DOM (PAGE) =====================
@@ -133,6 +137,15 @@
   const pad = n => n.toString().padStart(2,'0');
   const fmtView = ts => { const d=new Date(ts); return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
   const fmtSql  = ts => { const d=new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  // NEW: dd/mm/yyyy cho phần Lịch sử
+  function fmtDateOnly(ts){
+    if(!ts) return '-';
+    const s = String(ts);
+    const m = s.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if(m){ const y=+m[1], mo=+m[2], d=+m[3]; return `${pad(d)}/${pad(mo)}/${y}`; }
+    try{ const d=new Date(s.replace(/-/g,'/')); if(!isNaN(d)) return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()}`; }catch{}
+    return s;
+  }
 
   function normMode(m){ return MODE_ALIASES[m] || m || 'maintenance'; }
   function modeMidpoint(m){
@@ -245,16 +258,34 @@
       const id = btnDoneAll.dataset.planId;
       if(!id) return;
       showConfirm('Đánh dấu hoàn thành toàn bộ kế hoạch này?', async ()=>{
+        // 1) plan done
         await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/mark_done.php?id=${id}`);
-        // Cập nhật toàn bộ bước → hoàn thành (realtime)
+        // 2) mark all steps done on server
+        try{
+          const r2 = await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/get_plan.php?id=${id}`);
+          const d2 = await r2.json();
+          const steps = Array.isArray(d2?.steps) ? d2.steps : [];
+          for (const s of steps){
+            if(!s.ExecutedAt){
+              await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/mark_step_done.php?step=${s.StepID}`).catch(()=>{});
+            }
+          }
+        }catch{}
+
+        // 3) update UI rows
         detailBody.querySelectorAll('.step-row').forEach(row=>{
           const sBadge = row.querySelector('.status, .badge-done');
-          sBadge.className = 'badge-done';
-          sBadge.textContent = 'Hoàn thành';
+          if(sBadge){ sBadge.className = 'badge-done'; sBadge.textContent = 'Hoàn thành'; }
           const actions = row.querySelector('.actions');
           if(actions) actions.innerHTML = '';
         });
+
+        // 4) refresh lists/history
         refreshAllActivePlans();
+        if (historyModal?.classList.contains('show')) {
+          setTimeout(()=> openHistory(), 200);
+        }
+
         showToast('Đã đánh dấu hoàn thành kế hoạch.', 'success');
         setTimeout(()=> detailModal.classList.remove('show'), 250);
       });
@@ -328,7 +359,7 @@
             <div class="${done?'badge-done':'status'}">${done ? 'Hoàn thành' : 'Chưa thực hiện'}</div>
           </div>
           <div>
-            <div>${(s.ScheduledAt||'').replace(/-/g,'/')} • ${actionText} → ${(s.ExpectedPercentAfter??'-')}%</div>
+            <div>${fmtView(s.ScheduledAt||p.StartAt||Date.now())} • ${actionText} → ${(s.ExpectedPercentAfter??'-')}%</div>
           </div>
           <div class="actions">
             ${allowAct ? `<button class="btn btn-xs btn-outline-gray act-done">Đánh dấu hoàn thành</button>` : ''}
@@ -343,7 +374,7 @@
       <div class="result-box">
         <div class="result-head">📋 Kế hoạch #${p.PlanID} — ${p.PondName}</div>
         <div class="grid-2">
-          <div>Bắt đầu:</div><div>${(p.StartAt||'-').replace(/-/g,'/')}</div>
+          <div>Bắt đầu:</div><div>${fmtView(p.StartAt||p.StartDate||Date.now())}</div>
           <div>Trạng thái:</div><div>${p.Status}</div>
           <div>Mục tiêu:</div><div>${p.TargetPercent}%</div>
           <div>Ghi chú:</div><div>${p.Note||'-'}</div>
@@ -389,60 +420,106 @@
   }
   window.openPlanDetail = openPlanDetail;
 
-  // ===================== HISTORY MODAL =====================
-  async function openHistory(){
-    historyModal.classList.add('show');
-    historyList.innerHTML = `
-      <div class="history-head">
-        <div class="search-wrap"><input id="hist-q" placeholder="Tìm theo hồ / ID / trạng thái..."></div>
+// ===================== HISTORY MODAL =====================
+async function openHistory(){
+  historyModal.classList.add('show');
+
+  // Khung cố định + header (không đổi lại sau này)
+  historyList.innerHTML = `
+    <div class="history-head">
+      <div class="search-wrap">
+        <input id="hist-q" placeholder="Tìm theo hồ / ID / trạng thái...">
+        <select id="hist-pond-filter"><option value="">Tất cả hồ</option></select>
       </div>
-      <div class="hint">Đang tải lịch sử...</div>`;
-    let res = await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/list_plans.php?status=history&limit=400`);
-    const data = await res.json();
+    </div>
+    <div id="hist-grid" class="history-grid"></div>
+  `;
 
-    const render = (arr)=>{
-      if(!Array.isArray(arr)||!arr.length){ historyList.innerHTML='<div class="hint">Chưa có kế hoạch hoàn tất/hủy.</div>'; return; }
-      historyList.innerHTML = `
-        <div class="history-grid">
-          ${arr.map(p=>`
-            <div class="history-card">
-              <div class="history-row">
-                <div class="id">#${p.PlanID}</div>
-                <div class="status-pill ${p.Status}">${p.Status}</div>
-              </div>
-              <div class="title">${p.PondName}</div>
-              <div class="meta">Mục tiêu: ${p.TargetSalinity}% • Bắt đầu: ${(p.StartDate||'-').replace(/-/g,'/')}</div>
-              <div class="actions">
-                <button class="btn btn-xs" data-view="${p.PlanID}">Xem chi tiết</button>
-                <button class="btn btn-xs btn-danger" data-del="${p.PlanID}">Xóa</button>
-              </div>
-            </div>`).join('')}
-        </div>`;
-
-      historyList.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click', e=>{
-        const id=e.target.dataset.view;
-        openPlanDetail(id, true);
-      }));
-      historyList.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click', e=>{
-        const id=e.target.dataset.del;
-        showConfirm('Xóa vĩnh viễn kế hoạch này khỏi lịch sử?', async ()=>{
-          const r = await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/delete_plan.php?id=${id}`, { method:'POST' });
-          const d = await r.json(); showToast(d.message||d.error||'Đã xóa', 'success');
-          openHistory();
-        });
-      }));
-
-      const q = document.getElementById('hist-q');
-      q?.addEventListener('input', ()=>{
-        const t = q.value.toLowerCase();
-        const filtered = arr.filter(p=> String(p.PlanID).includes(t) || (p.PondName||'').toLowerCase().includes(t) || (p.Status||'').toLowerCase().includes(t));
-        render(filtered);
-      }, {once:true});
-    };
-
-    render(data||[]);
+  // Cố định kích thước & canh giữa modal lịch sử
+  const content = historyModal.querySelector('.salt-modal__content');
+  if(content){
+    content.style.width     = 'min(760px, 92vw)';
+    content.style.maxHeight = '88vh';
+    content.style.minHeight = '480px';
+    content.style.margin    = '0 auto';
   }
-  window.openHistory = openHistory;
+
+  // Lấy dữ liệu
+  let res = await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/list_plans.php?status=history&limit=400`).catch(()=>null);
+  const data = res ? await res.json() : [];
+
+  const q        = document.getElementById('hist-q');
+  const pondSel  = document.getElementById('hist-pond-filter');
+  const grid     = document.getElementById('hist-grid');
+
+  // Đổ option tên hồ 1 lần
+  try{
+    const pondNames = Array.from(new Set((data||[]).map(p=>p.PondName).filter(Boolean)))
+      .sort((a,b)=>a.localeCompare(b,'vi'));
+    pondSel.innerHTML = `<option value="">Tất cả hồ</option>` + pondNames.map(n=>`<option value="${n}">${n}</option>`).join('');
+  }catch{}
+
+  // Render chỉ phần grid (KHÔNG đụng vào header -> không mất chữ đang gõ)
+  function renderGrid(arr){
+    if(!Array.isArray(arr) || !arr.length){
+      grid.innerHTML = `<div class="hint">Không có kế hoạch phù hợp bộ lọc.</div>`;
+      return;
+    }
+    grid.innerHTML = arr.map(p=>`
+      <div class="history-card">
+        <div class="history-row">
+          <div class="id">#${p.PlanID}</div>
+          <div class="status-pill ${p.Status}">${p.Status}</div>
+        </div>
+        <div class="title">${p.PondName||'-'}</div>
+        <div class="meta">Mục tiêu: ${p.TargetSalinity}% • Bắt đầu: ${fmtDateOnly(p.StartDate)}</div>
+        <div class="actions">
+          <button class="btn btn-xs" data-view="${p.PlanID}">Xem chi tiết</button>
+          <button class="btn btn-xs btn-danger" data-del="${p.PlanID}">Xóa</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function applyFilters(){
+    const t = (q.value||'').toLowerCase();
+    const pond = (pondSel.value||'').toLowerCase();
+    const filtered = (data||[]).filter(p=>{
+      const matchText = String(p.PlanID).includes(t)
+        || (p.PondName||'').toLowerCase().includes(t)
+        || (p.Status||'').toLowerCase().includes(t);
+      const matchPond = pond ? (p.PondName||'').toLowerCase().includes(pond) : true;
+      return matchText && matchPond;
+    });
+    renderGrid(filtered);
+  }
+
+  // Lần đầu
+  renderGrid(data);
+
+  // Lắng nghe thay đổi để chỉ cập nhật grid
+  q.addEventListener('input', applyFilters);
+  pondSel.addEventListener('change', applyFilters);
+
+  // Event delegation cho nút trong grid
+  grid.addEventListener('click', (e)=>{
+    const viewBtn = e.target.closest('[data-view]');
+    const delBtn  = e.target.closest('[data-del]');
+    if(viewBtn){
+      openPlanDetail(viewBtn.dataset.view, true);
+      return;
+    }
+    if(delBtn){
+      const id = delBtn.dataset.del;
+      showConfirm('Xóa vĩnh viễn kế hoạch này khỏi lịch sử?', async ()=>{
+        const r = await fetch(`/HeThongChamSocCaKoi/backend/api/customer/salt/delete_plan.php?id=${id}`, { method:'POST' });
+        const d = await r.json(); showToast(d.message||d.error||'Đã xóa', 'success');
+        openHistory(); // reload lại lịch sử
+      });
+    }
+  });
+}
+
 
   // ===================== PLANNER LOGIC =====================
   function openPlannerModal(){ if(!plannerModal) return; plannerModal.classList.add('show'); document.addEventListener('keydown', escClose); }
@@ -739,6 +816,7 @@
     }
   });
 
+  // (BỘ HÀM TRÙNG – GIỮ NGUYÊN NHƯ BẢN GỐC)
   function openPlannerModal(){ if(!plannerModal) return; plannerModal.classList.add('show'); document.addEventListener('keydown', escClose); }
   function closePlannerModal(){ if(!plannerModal) return; plannerModal.classList.remove('show'); document.removeEventListener('keydown', escClose); }
   function escClose(e){
@@ -772,4 +850,17 @@
     openPlannerModal();
   }
   window.openSaltPlanner = openSaltPlanner;
+
+  // (BỘ HÀM TRÙNG – LẦN 2, GIỮ Y NGUYÊN)
+  function openPlannerModal(){ if(!plannerModal) return; plannerModal.classList.add('show'); document.addEventListener('keydown', escClose); }
+  function closePlannerModal(){ if(!plannerModal) return; plannerModal.classList.remove('show'); document.removeEventListener('keydown', escClose); }
+  function escClose(e){
+    if(e.key==='Escape'){
+      closePlannerModal();
+      resultModal?.classList.remove('show');
+      mNotify?.classList.remove('show');
+    }
+  }
+  plannerBackdrop?.addEventListener('click', (e)=>{ if(e.target.dataset.close==='1' || e.target===plannerBackdrop) closePlannerModal(); });
+  plannerModal?.querySelectorAll('[data-close]').forEach(btn=>btn.addEventListener('click', closePlannerModal));
 })();

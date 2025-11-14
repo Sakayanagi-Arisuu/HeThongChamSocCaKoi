@@ -8,7 +8,7 @@ include '../../includes/header.php';
 include '../../includes/navbar.php';
 ?>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Icons&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/customer/feeding.css">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/customer/feeding.css?v=2">
 
 <div class="main-content">
   <div class="feed-grid">
@@ -86,6 +86,25 @@ include '../../includes/navbar.php';
             <option value="custom">Tùy chỉnh</option>
           </select>
         </label>
+
+        <!-- === CHẾ ĐỘ TÍNH: AI / THỦ CÔNG === -->
+        <label style="grid-column:1/-1">Chế độ tính
+          <div class="mode-row">
+            <label class="mode-pill">
+              <input type="radio" name="calc-mode" value="ai" checked> AI
+            </label>
+            <label class="mode-pill">
+              <input type="radio" name="calc-mode" value="manual"> Thủ công
+            </label>
+          </div>
+        </label>
+
+        <!-- === % TỶ LỆ THỦ CÔNG (ẨN/HIỆN THEO RADIO) === -->
+        <label id="manual-rate-wrap" class="hidden">% tỷ lệ cho ăn (/ngày)
+          <input id="manual-rate" type="number" step="0.1" placeholder="2.0">
+          <div class="small-hint">Giới hạn an toàn ≤ 3% trọng lượng/ngày</div>
+        </label>
+
         <label>% Protein trong thức ăn
           <input id="protein-pct" type="number" step="0.1" placeholder="35">
         </label>
@@ -126,7 +145,7 @@ include '../../includes/navbar.php';
     <div class="feed-modal__body" id="feed-result-body">
       <div style="text-align:center">
         <div class="spinner"></div>
-        <div class="hint">Đang tính toán bằng AI...</div>
+        <div class="hint">Đang tính toán...</div>
       </div>
     </div>
     <div class="feed-modal__footer feed-modal__footer--single">
@@ -183,5 +202,7 @@ include '../../includes/navbar.php';
   </div>
 </div>
 
-<script src="/HeThongChamSocCaKoi/assets/js/customer/feeding.js"></script>
+<!-- jQuery phải đứng trước feeding.js -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="/HeThongChamSocCaKoi/assets/js/customer/feeding.js?v=2"></script>
 <?php include '../../includes/footer.php'; ?>

@@ -7,7 +7,7 @@ require_once '../../../../includes/db.php'; // $conn (mysqli)
 
 function json_error($msg, $code=400){
   http_response_code($code);
-  echo json_encode(['success'=>false,'error'=>$msg]);
+  echo json_encode(['success'=>false,'error'=>$msg], JSON_UNESCAPED_UNICODE);
   exit;
 }
 function need_login(){
@@ -73,16 +73,20 @@ if(!$stmt->execute()) json_error('DB error (plan): '.$stmt->error, 500);
 
 $planId = $stmt->insert_id;
 
-// ==== Nếu là giảm muối => tạo 1 step gợi ý thay nước ====
-if ($ReduceByWaterChange && is_array($WaterChange)) {
-  $liters = (float)($WaterChange['Liters'] ?? 0);
-  $delta  = 0.0;
-  $now = date('Y-m-d H:i:s');
+// ==== Nếu là giảm muối => lưu đầy đủ các bước thay nước ====
+if ($ReduceByWaterChange && is_array($Steps) && count($Steps)) {
   $stmt2 = $conn->prepare("INSERT INTO SaltDoseStep
     (PlanID, StepIndex, ScheduledAt, DeltaPercent, ExpectedSaltGrams, ExpectedPercentAfter, WaterChangeLiters)
-    VALUES (?, 1, ?, ?, 0, NULL, ?)");
-  $stmt2->bind_param("isdd", $planId, $now, $delta, $liters);
-  if(!$stmt2->execute()) json_error('DB error (step-reduce): '.$stmt2->error, 500);
+    VALUES (?, ?, ?, 0, 0, ?, ?)");
+  foreach ($Steps as $s) {
+    $idx = (int)($s['StepIndex'] ?? 1);
+    $scheduledAt = $s['ScheduledAt'] ?? date('Y-m-d H:i:s');
+    $after = (float)($s['ExpectedPercentAfter'] ?? null);
+    $liters = (float)($s['WaterChangeLiters'] ?? 0);
+    if ($idx<=0) continue;
+    $stmt2->bind_param("iisdd", $planId, $idx, $scheduledAt, $after, $liters);
+    if(!$stmt2->execute()) json_error('DB error (step-reduce): '.$stmt2->error, 500);
+  }
 }
 else {
   // ==== Chèn các step tăng muối ====

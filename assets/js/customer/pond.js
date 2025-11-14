@@ -138,7 +138,7 @@ function renderPondCards() {
             <p><strong>Ngày tạo:</strong> ${created}</p>
             <p><strong>Ghi chú:</strong> ${pond.Notes || '-'}</p>
             <div class="view-fish-btn">
-              <a href="/HeThongChamSocCaKoi/frontend/customer/koi.php?pond_id=${pond.PondID}" class="view-fish-link">
+              <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php?pond_id=${pond.PondID}" class="view-fish-link">
                 <span class="material-icons">pets</span> Xem cá trong hồ
               </a>
             </div>

@@ -396,3 +396,38 @@ VALUES
   (1, 1, NOW() + INTERVAL 8 HOUR, 70.00),
   (1, 2, NOW() + INTERVAL 13 HOUR, 52.50),
   (1, 3, NOW() + INTERVAL 17 HOUR, 52.50);
+-- ===================================
+-- FEEDING INSIGHT (AI / Rule-based học từ lịch sử)
+-- ===================================
+CREATE TABLE IF NOT EXISTS FeedingInsight (
+  InsightID INT AUTO_INCREMENT PRIMARY KEY,
+  PondID INT NOT NULL,
+
+  FromDate DATE NOT NULL,       -- ví dụ: 2025-11-01
+  ToDate   DATE NOT NULL,       -- ví dụ: 2025-11-07
+
+  Days INT NOT NULL,            -- số ngày có dữ liệu trong khoảng
+  Samples INT NOT NULL,         -- số FeedingEvent dùng để phân tích
+
+  AvgExpected DECIMAL(10,2) NOT NULL,  -- trung bình AmountExpected (g)
+  AvgGiven    DECIMAL(10,2) NOT NULL,  -- trung bình AmountGiven (g, bỏ NULL)
+  AvgRatio    DECIMAL(5,2)  NOT NULL,  -- AvgGiven / AvgExpected (vd: 0.92)
+
+  OverfeedDays  INT NOT NULL,  -- số ngày cho ăn >110% expected
+  UnderfeedDays INT NOT NULL,  -- số ngày <90% expected
+  StableDays    INT NOT NULL,  -- số ngày 90–110%
+
+  GrowthPct DECIMAL(6,2) DEFAULT NULL, -- % tăng cân trung bình (nếu tìm được 2 mốc growth)
+
+  SuggestedDeltaPct DECIMAL(5,2) NOT NULL,  -- gợi ý chỉnh % cho ăn cho lần tới (vd: -8.0, +4.0)
+  WarningLevel ENUM('ok','info','warning','danger') DEFAULT 'ok',
+  WarningCode  VARCHAR(50) DEFAULT NULL,
+
+  AdviceText TEXT NULL,         -- text cho user (có thể dùng Gemini sinh ra)
+
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE,
+  INDEX (PondID, CreatedAt),
+  INDEX (PondID, ToDate)
+);

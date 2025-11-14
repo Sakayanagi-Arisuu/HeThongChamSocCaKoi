@@ -1,0 +1,248 @@
+<?php
+// FILE: backend/api/customer/feeding/ai_learn.php
+header('Content-Type: application/json; charset=utf-8');
+if (session_status() === PHP_SESSION_NONE) session_start();
+require_once '../../../../includes/db.php';
+
+function bail($msg, $code = 400) {
+    http_response_code($code);
+    echo json_encode(['success'=>false,'error'=>$msg], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+function clamp($v, $min, $max) { return max($min, min($max, $v)); }
+
+// ------------------------ AUTH ------------------------
+if (empty($_SESSION['username'])) bail('Unauthorized', 401);
+
+$st = $conn->prepare("SELECT UserID FROM Users WHERE Username=?");
+$st->bind_param("s", $_SESSION['username']);
+$st->execute();
+$uid = $st->get_result()->fetch_assoc()['UserID'] ?? null;
+if (!$uid) bail('Unauthorized', 401);
+
+// Optional: phân tích 1 hồ
+$pond_id_filter = isset($_GET['pond_id']) ? intval($_GET['pond_id']) : 0;
+
+// ------------------------ KHUNG THỜI GIAN 7 NGÀY ------------------------
+$to = new DateTime();
+$from = (clone $to)->modify("-7 days");
+$fromStr = $from->format("Y-m-d") . " 00:00:00";
+
+// ------------------------ LẤY FEEDING EVENT ------------------------
+$sql = "
+SELECT
+  fp.PondID,
+  DATE(fe.ScheduledAt) AS d,
+  SUM(fe.AmountExpected) AS exp_sum,
+  SUM(COALESCE(fe.AmountGiven, 0)) AS given_sum,
+  COUNT(*) AS events_count,
+  SUM(CASE WHEN fe.AmountGiven IS NULL THEN 1 ELSE 0 END) AS missing_events
+FROM FeedingEvent fe
+JOIN FeedingPlan fp ON fe.PlanID = fp.PlanID
+JOIN Pond p ON fp.PondID = p.PondID
+WHERE p.UserID = ?
+  AND fe.ScheduledAt >= ?
+";
+$types = "is";
+$params = [$uid, $fromStr];
+
+if ($pond_id_filter > 0) {
+    $sql .= " AND fp.PondID = ? ";
+    $types .= "i";
+    $params[] = $pond_id_filter;
+}
+
+$sql .= " GROUP BY fp.PondID, DATE(fe.ScheduledAt) ORDER BY fp.PondID, d ";
+
+$stmt = $conn->prepare($sql);
+$stmt->bind_param($types, ...$params);
+$stmt->execute();
+$res = $stmt->get_result();
+
+$byPond = [];
+while ($r = $res->fetch_assoc()) {
+    $pid = intval($r['PondID']);
+    if (!isset($byPond[$pid])) $byPond[$pid] = [];
+    $byPond[$pid][] = $r;
+}
+
+if (!$byPond) {
+    echo json_encode(['success'=>true,'message'=>'Không có dữ liệu FeedingEvent trong 7 ngày'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// ------------------------ TÍNH GROWTH ------------------------
+function calc_growth_pct(mysqli $conn, int $pondId): ?float {
+    $sql = "
+    SELECT 
+      k.FishID,
+      gh_latest.Weight AS w_latest,
+      gh_prev.Weight   AS w_prev
+    FROM KoiFish k
+    LEFT JOIN KoiGrowthHistory gh_latest
+      ON gh_latest.FishID = k.FishID
+     AND gh_latest.MeasuredAt = (
+          SELECT MAX(x.MeasuredAt) FROM KoiGrowthHistory x WHERE x.FishID = k.FishID
+     )
+    LEFT JOIN KoiGrowthHistory gh_prev
+      ON gh_prev.FishID = k.FishID
+     AND gh_prev.MeasuredAt = (
+          SELECT MAX(y.MeasuredAt)
+          FROM KoiGrowthHistory y
+          WHERE y.FishID = k.FishID
+            AND y.MeasuredAt < DATE_SUB(gh_latest.MeasuredAt, INTERVAL 30 DAY)
+     )
+    WHERE k.PondID = ?
+    ";
+
+    $st = $conn->prepare($sql);
+    $st->bind_param("i", $pondId);
+    $st->execute();
+    $rs = $st->get_result();
+
+    $sum = 0;
+    $count = 0;
+
+    while ($r = $rs->fetch_assoc()) {
+        if ($r['w_latest'] && $r['w_prev'] && $r['w_prev'] > 0) {
+            $sum += (($r['w_latest'] - $r['w_prev']) / $r['w_prev']) * 100;
+            $count++;
+        }
+    }
+
+    return $count > 0 ? ($sum / $count) : null;
+}
+
+// ------------------------ XỬ LÝ TỪNG HỒ ------------------------
+$results = [];
+
+foreach ($byPond as $pondId => $rows) {
+    $days = count($rows);
+
+    $t_exp = 0;
+    $t_given = 0;
+
+    $over = 0;
+    $under = 0;
+    $stable = 0;
+
+    foreach ($rows as $r) {
+        $exp = floatval($r['exp_sum']);
+        $giv = floatval($r['given_sum']);
+
+        if ($exp > 0) {
+            $ratio = $giv / $exp;
+            if ($ratio >= 1.10) $over++;
+            elseif ($ratio <= 0.90) $under++;
+            else $stable++;
+        }
+
+        $t_exp += $exp;
+        $t_given += $giv;
+    }
+
+    if ($t_exp <= 0) continue;
+
+    $avgExp   = $t_exp / $days;
+    $avgGiven = $t_given / $days;
+    $avgRatio = $t_given / $t_exp;
+
+    // -------- Growth % --------
+    $growth = calc_growth_pct($conn, $pondId);
+
+    // -------- SuggestedDeltaPct từ Ratio --------
+    $delta = ($avgRatio - 1.0) * 100; // ví dụ ratio 0.88 → -12%
+    $delta = clamp($delta, -15, 15);
+
+    $warningLevel = "ok";
+    $warningCode  = null;
+
+    if ($growth !== null) {
+        if ($avgRatio > 1.10 && $growth < 2) {
+            $delta -= 5;
+            $warningLevel = "warning";
+            $warningCode = "overfeed_no_growth";
+        }
+        elseif ($avgRatio < 0.90 && $growth > 8) {
+            $delta = max($delta, -5);
+            $warningLevel = "info";
+            $warningCode = "underfeed_but_ok_growth";
+        }
+        else {
+            if ($avgRatio >= 0.95 && $avgRatio <= 1.05) {
+                $warningCode = "stable";
+                $warningLevel = "ok";
+            }
+        }
+    } else {
+        if ($avgRatio > 1.10) { $warningLevel = "info"; $warningCode = "overfeed_trend"; }
+        elseif ($avgRatio < 0.90) { $warningLevel = "info"; $warningCode = "underfeed_trend"; }
+    }
+
+    $delta = clamp($delta, -20, 20);
+
+    // -------- AdviceText --------
+    $Advice = "Trong $days ngày gần đây, lượng cho ăn thực tế trung bình đạt "
+            . round($avgRatio*100,1)."% so với lượng đề xuất. ";
+
+    if ($delta > 2) {
+        $Advice .= "AI đề xuất TĂNG nhẹ tỷ lệ cho ăn thêm khoảng ".round($delta,1)."%. ";
+    }
+    elseif ($delta < -2) {
+        $Advice .= "AI đề xuất GIẢM nhẹ tỷ lệ cho ăn khoảng ".abs(round($delta,1))."%. ";
+    }
+    else {
+        $Advice .= "Lượng cho ăn khá ổn định, không cần điều chỉnh mạnh. ";
+    }
+
+    if ($growth !== null) {
+        $Advice .= "Tăng trưởng trung bình ước tính ".round($growth,1)."%. ";
+    }
+
+    if ($warningCode === "overfeed_no_growth") {
+        $Advice .= "Lưu ý: Cá được cho ăn nhiều nhưng tăng trưởng thấp — hãy kiểm tra nước và hệ lọc.";
+    }
+
+    // -------- Lưu FeedingInsight --------
+    $ins = $conn->prepare("
+        INSERT INTO FeedingInsight
+        (PondID, FromDate, ToDate, Days, Samples,
+         AvgExpected, AvgGiven, AvgRatio,
+         OverfeedDays, UnderfeedDays, StableDays,
+         GrowthPct, SuggestedDeltaPct,
+         WarningLevel, WarningCode, AdviceText)
+        VALUES (?, ?, ?, ?, ?,
+                ?, ?, ?,
+                ?, ?, ?,
+                ?, ?, ?, ?, ?)
+    ");
+
+    $samples = array_sum(array_map(fn($x)=>intval($x['events_count']), $rows));
+
+    $fd = $from->format("Y-m-d");
+    $td = $to->format("Y-m-d");
+
+    $ins->bind_param(
+        "issiidddiiid dssss",
+        $pondId, $fd, $td, $days, $samples,
+        $avgExp, $avgGiven, $avgRatio,
+        $over, $under, $stable,
+        $growth, $delta,
+        $warningLevel, $warningCode, $Advice
+    );
+    $ins->execute();
+
+    $results[] = [
+        'pond_id'=>$pondId,
+        'suggested_delta'=>$delta,
+        'growth'=>$growth,
+        'avg_ratio'=>$avgRatio,
+        'warning_code'=>$warningCode
+    ];
+}
+
+echo json_encode([
+    'success'=>true,
+    'message'=>'AI learning completed',
+    'items'=>$results
+], JSON_UNESCAPED_UNICODE);
