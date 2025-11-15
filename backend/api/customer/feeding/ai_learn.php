@@ -1,34 +1,62 @@
 <?php
 // FILE: backend/api/customer/feeding/ai_learn.php
+// Nhiệm vụ: Đọc FeedingEvent 7 ngày gần nhất, học pattern ăn,
+//           cập nhật bảng FeedingInsight để FeedingAdvisor dùng lại.
+
 header('Content-Type: application/json; charset=utf-8');
-if (session_status() === PHP_SESSION_NONE) session_start();
 require_once '../../../../includes/db.php';
 
 function bail($msg, $code = 400) {
     http_response_code($code);
-    echo json_encode(['success'=>false,'error'=>$msg], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['success' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
     exit;
 }
+
 function clamp($v, $min, $max) { return max($min, min($max, $v)); }
 
-// ------------------------ AUTH ------------------------
-if (empty($_SESSION['username'])) bail('Unauthorized', 401);
+// =====================================================
+// 1. MODE: WEB vs CRON (secret key) / CLI
+// =====================================================
+$isCli   = (php_sapi_name() === 'cli');
+$cronKey = $_GET['cron_key'] ?? null;
 
-$st = $conn->prepare("SELECT UserID FROM Users WHERE Username=?");
-$st->bind_param("s", $_SESSION['username']);
-$st->execute();
-$uid = $st->get_result()->fetch_assoc()['UserID'] ?? null;
-if (!$uid) bail('Unauthorized', 401);
+// Nếu gọi từ CLI HOẶC từ HTTP có cron_key đúng → cho phép chạy cho tất cả hồ
+$EXPECTED_CRON_KEY = '@Learn01060501';  // nhớ đổi sang chuỗi random riêng
 
-// Optional: phân tích 1 hồ
+$isCronAll = $isCli || ($cronKey && $cronKey === $EXPECTED_CRON_KEY);
+
+$uid = null;
+
+// -------- Auth khi gọi từ web UI (không có cron_key) --------
+if (!$isCronAll) {
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    if (empty($_SESSION['username'])) bail('Unauthorized', 401);
+
+    $st = $conn->prepare("SELECT UserID FROM Users WHERE Username=?");
+    $st->bind_param("s", $_SESSION['username']);
+    $st->execute();
+    $uid = $st->get_result()->fetch_assoc()['UserID'] ?? null;
+    if (!$uid) bail('Unauthorized', 401);
+}
+
+// Optional: chỉ phân tích 1 hồ (có tác dụng cho cả web & cron)
 $pond_id_filter = isset($_GET['pond_id']) ? intval($_GET['pond_id']) : 0;
 
-// ------------------------ KHUNG THỜI GIAN 7 NGÀY ------------------------
-$to = new DateTime();
+// =====================================================
+// 2. KHUNG THỜI GIAN 7 NGÀY GẦN NHẤT
+// =====================================================
+$to   = new DateTime();               // hôm nay
 $from = (clone $to)->modify("-7 days");
+
 $fromStr = $from->format("Y-m-d") . " 00:00:00";
 
-// ------------------------ LẤY FEEDING EVENT ------------------------
+// =====================================================
+// 3. LẤY FEEDING EVENT GỘP THEO NGÀY / HỒ
+// =====================================================
+//
+// - Nếu gọi từ web: chỉ lấy hồ thuộc user hiện tại
+// - Nếu gọi từ cron/CLI: lấy tất cả hồ (hoặc 1 hồ nếu có pond_id_filter)
+//
 $sql = "
 SELECT
   fp.PondID,
@@ -40,15 +68,28 @@ SELECT
 FROM FeedingEvent fe
 JOIN FeedingPlan fp ON fe.PlanID = fp.PlanID
 JOIN Pond p ON fp.PondID = p.PondID
-WHERE p.UserID = ?
-  AND fe.ScheduledAt >= ?
+WHERE 1=1
 ";
-$types = "is";
-$params = [$uid, $fromStr];
 
+$types  = "";
+$params = [];
+
+// Filter theo user nếu là web-mode
+if (!$isCronAll) {
+    $sql    .= " AND p.UserID = ? ";
+    $types  .= "i";
+    $params[] = $uid;
+}
+
+// Filter theo thời gian 7 ngày gần nhất
+$sql    .= " AND fe.ScheduledAt >= ? ";
+$types  .= "s";
+$params[] = $fromStr;
+
+// Filter 1 hồ nếu có pond_id_filter
 if ($pond_id_filter > 0) {
-    $sql .= " AND fp.PondID = ? ";
-    $types .= "i";
+    $sql    .= " AND fp.PondID = ? ";
+    $types  .= "i";
     $params[] = $pond_id_filter;
 }
 
@@ -67,11 +108,17 @@ while ($r = $res->fetch_assoc()) {
 }
 
 if (!$byPond) {
-    echo json_encode(['success'=>true,'message'=>'Không có dữ liệu FeedingEvent trong 7 ngày'], JSON_UNESCAPED_UNICODE);
+    echo json_encode([
+        'success' => true,
+        'mode'    => $isCronAll ? 'cron' : 'user',
+        'message' => 'Không có dữ liệu FeedingEvent trong 7 ngày'
+    ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-// ------------------------ TÍNH GROWTH ------------------------
+// =====================================================
+// 4. TÍNH GROWTH % (từ KoiGrowthHistory)
+// =====================================================
 function calc_growth_pct(mysqli $conn, int $pondId): ?float {
     $sql = "
     SELECT 
@@ -100,7 +147,7 @@ function calc_growth_pct(mysqli $conn, int $pondId): ?float {
     $st->execute();
     $rs = $st->get_result();
 
-    $sum = 0;
+    $sum   = 0;
     $count = 0;
 
     while ($r = $rs->fetch_assoc()) {
@@ -113,17 +160,19 @@ function calc_growth_pct(mysqli $conn, int $pondId): ?float {
     return $count > 0 ? ($sum / $count) : null;
 }
 
-// ------------------------ XỬ LÝ TỪNG HỒ ------------------------
+// =====================================================
+// 5. XỬ LÝ TỪNG HỒ → GHI FeedingInsight
+// =====================================================
 $results = [];
 
 foreach ($byPond as $pondId => $rows) {
     $days = count($rows);
 
-    $t_exp = 0;
+    $t_exp   = 0;
     $t_given = 0;
 
-    $over = 0;
-    $under = 0;
+    $over   = 0;
+    $under  = 0;
     $stable = 0;
 
     foreach ($rows as $r) {
@@ -132,71 +181,80 @@ foreach ($byPond as $pondId => $rows) {
 
         if ($exp > 0) {
             $ratio = $giv / $exp;
-            if ($ratio >= 1.10) $over++;
+            if ($ratio >= 1.10)      $over++;
             elseif ($ratio <= 0.90) $under++;
-            else $stable++;
+            else                    $stable++;
         }
 
-        $t_exp += $exp;
+        $t_exp   += $exp;
         $t_given += $giv;
     }
 
+    // Không có expected → bỏ qua hồ này
     if ($t_exp <= 0) continue;
 
     $avgExp   = $t_exp / $days;
     $avgGiven = $t_given / $days;
-    $avgRatio = $t_given / $t_exp;
+    $avgRatio = $t_given / $t_exp;  // tổng Given / tổng Expected
 
-    // -------- Growth % --------
+    // -------- Growth % từ KoiGrowthHistory --------
     $growth = calc_growth_pct($conn, $pondId);
 
-    // -------- SuggestedDeltaPct từ Ratio --------
-    $delta = ($avgRatio - 1.0) * 100; // ví dụ ratio 0.88 → -12%
+    // -------- SuggestedDeltaPct cơ bản từ Ratio --------
+    // ratio 0.88 → (0.88 - 1)*100 = -12 (%)
+    $delta = ($avgRatio - 1.0) * 100;
     $delta = clamp($delta, -15, 15);
 
     $warningLevel = "ok";
     $warningCode  = null;
 
     if ($growth !== null) {
+        // Cho ăn nhiều mà tăng trưởng thấp → bớt thêm
         if ($avgRatio > 1.10 && $growth < 2) {
             $delta -= 5;
             $warningLevel = "warning";
-            $warningCode = "overfeed_no_growth";
+            $warningCode  = "overfeed_no_growth";
         }
+        // Cho ăn hơi thiếu nhưng cá vẫn lớn tốt
         elseif ($avgRatio < 0.90 && $growth > 8) {
             $delta = max($delta, -5);
             $warningLevel = "info";
-            $warningCode = "underfeed_but_ok_growth";
+            $warningCode  = "underfeed_but_ok_growth";
         }
         else {
             if ($avgRatio >= 0.95 && $avgRatio <= 1.05) {
-                $warningCode = "stable";
+                $warningCode  = "stable";
                 $warningLevel = "ok";
             }
         }
     } else {
-        if ($avgRatio > 1.10) { $warningLevel = "info"; $warningCode = "overfeed_trend"; }
-        elseif ($avgRatio < 0.90) { $warningLevel = "info"; $warningCode = "underfeed_trend"; }
+        // Không có dữ liệu growth → chỉ cảnh báo xu hướng
+        if ($avgRatio > 1.10) {
+            $warningLevel = "info";
+            $warningCode  = "overfeed_trend";
+        } elseif ($avgRatio < 0.90) {
+            $warningLevel = "info";
+            $warningCode  = "underfeed_trend";
+        }
     }
 
+    // Giới hạn cuối cùng ±20% để không bị nhảy số mạnh
     $delta = clamp($delta, -20, 20);
 
-    // -------- AdviceText --------
+    // -------- AdviceText (text cho user) --------
     $Advice = "Trong $days ngày gần đây, lượng cho ăn thực tế trung bình đạt "
-            . round($avgRatio*100,1)."% so với lượng đề xuất. ";
+            . round($avgRatio * 100, 1) . "% so với lượng đề xuất. ";
 
     if ($delta > 2) {
-        $Advice .= "AI đề xuất TĂNG nhẹ tỷ lệ cho ăn thêm khoảng ".round($delta,1)."%. ";
-    }
-    elseif ($delta < -2) {
-        $Advice .= "AI đề xuất GIẢM nhẹ tỷ lệ cho ăn khoảng ".abs(round($delta,1))."%. ";
-    }
-    else {
+        $Advice .= "AI đề xuất TĂNG nhẹ tỷ lệ cho ăn thêm khoảng " . round($delta, 1) . "%. ";
+    } elseif ($delta < -2) {
+        $Advice .= "AI đề xuất GIẢM nhẹ tỷ lệ cho ăn khoảng " . abs(round($delta, 1)) . "%. ";
+    } else {
         $Advice .= "Lượng cho ăn khá ổn định, không cần điều chỉnh mạnh. ";
     }
 
     if ($growth !== null) {
-        $Advice .= "Tăng trưởng trung bình ước tính ".round($growth,1)."%. ";
+        $Advice .= "Tăng trưởng trung bình ước tính " . round($growth, 1) . "%. ";
     }
 
     if ($warningCode === "overfeed_no_growth") {
@@ -217,13 +275,14 @@ foreach ($byPond as $pondId => $rows) {
                 ?, ?, ?, ?, ?)
     ");
 
-    $samples = array_sum(array_map(fn($x)=>intval($x['events_count']), $rows));
+    $samples = array_sum(array_map(fn($x) => intval($x['events_count']), $rows));
 
     $fd = $from->format("Y-m-d");
     $td = $to->format("Y-m-d");
 
+    // 16 tham số  → type string: i s s i i d d d i i i d d s s s
     $ins->bind_param(
-        "issiidddiiid dssss",
+        "issiidddiiiddsss",
         $pondId, $fd, $td, $days, $samples,
         $avgExp, $avgGiven, $avgRatio,
         $over, $under, $stable,
@@ -233,16 +292,20 @@ foreach ($byPond as $pondId => $rows) {
     $ins->execute();
 
     $results[] = [
-        'pond_id'=>$pondId,
-        'suggested_delta'=>$delta,
-        'growth'=>$growth,
-        'avg_ratio'=>$avgRatio,
-        'warning_code'=>$warningCode
+        'pond_id'        => $pondId,
+        'suggested_delta'=> $delta,
+        'growth'         => $growth,
+        'avg_ratio'      => $avgRatio,
+        'warning_code'   => $warningCode
     ];
 }
 
+// =====================================================
+// 6. OUTPUT
+// =====================================================
 echo json_encode([
-    'success'=>true,
-    'message'=>'AI learning completed',
-    'items'=>$results
+    'success' => true,
+    'mode'    => $isCronAll ? 'cron' : 'user',
+    'message' => 'AI learning completed',
+    'items'   => $results
 ], JSON_UNESCAPED_UNICODE);

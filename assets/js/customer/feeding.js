@@ -1,6 +1,6 @@
 // ==========================================
 // FILE: /assets/js/customer/feeding.js
-// MODULE: Feeding Calculation (full UX, V2 - auto context from hồ)
+// MODULE: Feeding Calculation (full UX, V2 - auto context từ hồ + AI Learning)
 // YÊU CẦU: jQuery 3.7+ phải được load trước file này
 // ==========================================
 
@@ -205,7 +205,7 @@ $(function () {
                            : "-";
       $("#pond-info").text(`Số cá: ${fishCount} • TB: ${avgWeight} • Nhiệt độ: ${waterTemp}`);
 
-      // Ảnh hồ (ưu tiên các field khác nhau, fallback ảnh mặc định)
+      // Ảnh hồ
       const img = (pond && (pond.ImageURL || pond.ImagePath || pond.Image || pond.image_url))
         || "/HeThongChamSocCaKoi/assets/img/no-pond.jpg";
       $("#pond-img").attr("src", img).attr("alt", pond ? pond.PondName : "pond");
@@ -288,7 +288,11 @@ $(function () {
             <div>🍽️ Tổng/ngày: <b>${plan.DailyFeedGrams}</b> g</div>
           </div>
         </div>`;
-      const rows = events.map(e => `
+
+      const rows = events.map(e => {
+        const obs  = e.Observation || "";
+        const left = e.LeftoverFlag == 1 ? "checked" : "";
+        return `
         <tr>
           <td>${e.FeedIndex}</td>
           <td>${e.ScheduledAt}</td>
@@ -298,15 +302,28 @@ $(function () {
                    value="${e.AmountGiven ?? ""}" placeholder="g">
           </td>
           <td>
-            <input type="text" class="obsNote" data-id="${e.EventID}"
-                   value="${e.Observation ?? ""}" placeholder="Ghi chú">
+            <select class="obsSelect" data-id="${e.EventID}">
+              <option value="">-- Chọn --</option>
+              <option value="normal" ${obs === "normal" ? "selected" : ""}>Bình thường</option>
+              <option value="fast"   ${obs === "fast"   ? "selected" : ""}>Ăn rất nhanh</option>
+              <option value="slow"   ${obs === "slow"   ? "selected" : ""}>Ăn chậm</option>
+              <option value="skip"   ${obs === "skip"   ? "selected" : ""}>Bỏ cữ / ăn rất ít</option>
+            </select>
+          </td>
+          <td>
+            <label class="leftover-flag-label">
+              <input type="checkbox" class="leftoverFlag" data-id="${e.EventID}" ${left}>
+              Dư cám
+            </label>
           </td>
           <td>
             <button class="btn btn-primary btn-xs act-save-event" data-id="${e.EventID}">
               ${e.ExecutedAt ? "✅" : "Lưu"}
             </button>
           </td>
-        </tr>`).join("");
+        </tr>`;
+      }).join("");
+
       const table = `
         <table class="event-table" style="margin-top:10px">
           <tr>
@@ -314,11 +331,13 @@ $(function () {
             <th>Giờ</th>
             <th>Đề xuất (g)</th>
             <th>Thực tế (g)</th>
-            <th>Ghi chú</th>
+            <th>Tình trạng ăn</th>
+            <th>Dư cám?</th>
             <th></th>
           </tr>
           ${rows}
         </table>`;
+
       $("#feed-detail-body").html(meta + table);
     });
   }
@@ -334,13 +353,34 @@ $(function () {
   }
 
   function renderCalcResult(r) {
-    const grams = r.daily_feed_g;
-    const split = r.split || [0.4, 0.3, 0.3];
-    const parts = [
-      { label: "Sáng",  pct: split[0], time: "08:00" },
-      { label: "Trưa",  pct: split[1], time: "13:00" },
-      { label: "Chiều", pct: split[2], time: "17:00" },
+    const asNum = (v) => {
+      const n = Number(v);
+      return isNaN(n) ? null : n;
+    };
+
+    const mode      = r.mode || "ai";
+    const provider  = r.provider || (mode === "manual" ? "local-rule" : "gemini");
+    const cached    = !!r.cached;
+
+    const finalRate     = asNum(r.feed_rate_pct)          ?? 0;
+    const finalDaily    = asNum(r.daily_feed_g)           ?? 0;
+
+    const baselineRate  = asNum(r.baseline_rate_pct)      ?? finalRate;
+    const baselineDaily = asNum(r.baseline_daily_feed_g)  ?? finalDaily;
+
+    const learningRate  = asNum(r.learning_rate_pct)      ?? baselineRate;
+    const learningDaily = asNum(r.learning_daily_feed_g)  ?? baselineDaily;
+    const learningDelta = asNum(r.learning_delta_pct)     ?? 0;
+    const learningSource= r.learning_source || "none";
+
+    const grams  = finalDaily || 0;
+    const split  = (Array.isArray(r.split) && r.split.length === 3) ? r.split : [0.4, 0.3, 0.3];
+    const parts  = [
+      { label: "Sáng",  pct: split[0] ?? 0.4, time: "08:00" },
+      { label: "Trưa",  pct: split[1] ?? 0.3, time: "13:00" },
+      { label: "Chiều", pct: split[2] ?? 0.3, time: "17:00" },
     ];
+
     const tbl = parts.map((p, i) =>
       `<tr>
         <td>${i + 1} (${p.label})</td>
@@ -348,33 +388,155 @@ $(function () {
         <td class="num">${(grams * p.pct).toFixed(1)}</td>
       </tr>`
     ).join("");
-    $("#feed-result-body").html(`
-      <div class="result-box">
-        <div class="result-head">Kết quả tính toán</div>
-        <div class="grid-2">
-          <div>🔢 Tỷ lệ ăn: <span class="num">${r.feed_rate_pct} % trọng lượng/ngày</span></div>
-          <div>🍽️ Tổng/ngày: <span class="num">${grams} g</span></div>
+
+    // Meta: BCS + nước
+    const bodyState    = r.body_state || "";
+    const waterQuality = r.water_quality || "";
+    const waterTemp    = (typeof r.water_temp !== "undefined" && r.water_temp !== null)
+                           ? r.water_temp
+                           : null;
+    const groups       = r.groups || {};
+    const thin         = groups.thin   || 0;
+    const normal       = groups.normal || 0;
+    const fat          = groups.fat    || 0;
+
+    let metaSecondRow = "";
+    const hasBodyOrWater = bodyState || waterQuality || waterTemp !== null;
+    if (hasBodyOrWater) {
+      const tempStr = waterTemp !== null ? (waterTemp + "°C") : "-";
+      const bcsStr  = bodyState || "-";
+      const wqStr   = waterQuality || "-";
+      metaSecondRow = `
+        <div class="feed-meta" style="margin-top:6px;">
+          <div>⚖️ Thể trạng đàn cá: <b>${bcsStr}</b> (gầy: ${thin}, bình thường: ${normal}, béo: ${fat})</div>
+          <div>🌊 Nước: <b>${wqStr}</b>${tempStr !== "-" ? " • " + tempStr : ""}</div>
         </div>
-        <table>
+      `;
+    }
+
+    // Nhãn mode
+    let modeLabel = "AI (hybrid)";
+    if (mode === "manual") modeLabel = "Thủ công (rule nội bộ)";
+    else if (mode === "ai-fallback") modeLabel = "AI fallback (rule nội bộ)";
+
+    // So sánh Baseline / Learning / Final
+    let compareHtml = "";
+    if (baselineRate !== null && baselineDaily !== null) {
+      compareHtml += `
+        <div class="feed-compare">
+          <div class="feed-compare__row">
+            <span>Tham chiếu (rule nội bộ)</span>
+            <span>${baselineRate.toFixed(2)}% • ${baselineDaily.toFixed(1)} g/ngày</span>
+          </div>
+      `;
+      const hasLearning = learningSource !== "none" && learningRate !== null && learningDaily !== null;
+      if (hasLearning) {
+        const deltaBadge = (!isNaN(learningDelta) && learningDelta !== 0)
+          ? '<span class="insight-tag" style="margin-left:6px;">' +
+              (learningDelta > 0 ? "↑ +" : "↓ ") + learningDelta.toFixed(1) + "%</span>"
+          : "";
+        compareHtml += `
+          <div class="feed-compare__row">
+            <span>Điều chỉnh từ lịch sử</span>
+            <span>${learningRate.toFixed(2)}% • ${learningDaily.toFixed(1)} g/ngày
+              ${deltaBadge}
+            </span>
+          </div>
+        `;
+      }
+      compareHtml += `
+          <div class="feed-compare__row">
+            <span>Kết quả áp dụng</span>
+            <span><b>${finalRate.toFixed(2)}%</b> • <b>${finalDaily.toFixed(1)} g/ngày</b></span>
+          </div>
+        </div>
+      `;
+    }
+
+    // Box AI Learning (nếu backend trả insight)
+    let insightBlock = "";
+    if (r.insight && typeof r.insight === "object") {
+      const ins = r.insight;
+      const ratioPct = (ins.AvgRatio != null) ? (Number(ins.AvgRatio) * 100).toFixed(1) : null;
+      const growth   = (ins.GrowthPct != null) ? Number(ins.GrowthPct).toFixed(1) : null;
+
+      let inner = "";
+      if (ins.FromDate && ins.ToDate) {
+        inner += `<div>Khoảng phân tích: <b>${ins.FromDate}</b> → <b>${ins.ToDate}</b> (${ins.Days || "-"} ngày, ${ins.Samples || "-"} cữ ăn)</div>`;
+      }
+      if (ratioPct) {
+        inner += `<div>Trung bình thực tế / đề xuất ≈ <b>${ratioPct}%</b></div>`;
+      }
+      if (growth !== null) {
+        inner += `<div>Tăng trưởng ước tính ≈ <b>${growth}%</b></div>`;
+      }
+      if (ins.AdviceText) {
+        inner += `<div style="margin-top:4px;">${ins.AdviceText}</div>`;
+      }
+
+      insightBlock = `
+        <div class="insight-box">
+          <div class="insight-box__head">
+            <span class="material-icons">analytics</span>
+            <span>AI học từ FeedingEvent &amp; KoiGrowthHistory</span>
+          </div>
+          <div class="insight-box__body">
+            ${inner}
+          </div>
+        </div>
+      `;
+    }
+
+    // Cảnh báo + nút "Tính lại (bỏ cache)"
+    let warningBlock = "";
+    if (r.ai_warning || cached) {
+      const raw = r.ai_warning || "";
+      const warnSafe = String(raw).replace(/[<>&]/g, function (s) {
+        return { "<": "&lt;", ">": "&gt;", "&": "&amp;" }[s];
+      });
+      const msg = warnSafe || "Kết quả được lấy từ cache trong 5 phút để tránh dao động do AI.";
+      warningBlock = `
+        <div class="hint" style="color:#b33;margin-top:8px">
+          ⚠ ${msg}
+          ${cached ? ' <span class="insight-tag">Cache</span>' : ''}
+        </div>
+        <div style="margin-top:10px;text-align:center">
+          <button id="btn-recalc-no-cache" class="btn btn-outline">
+            <span class="material-icons" style="vertical-align:middle">refresh</span>
+            Tính lại (bỏ cache)
+          </button>
+        </div>
+      `;
+    }
+
+    const recText = r.recommendation || "";
+
+    const html = `
+      <div class="result-box">
+        <div class="result-head">
+          <span>Kết quả tính toán</span>
+          <span style="float:right">
+            <span class="mode-pill-tag" data-mode="${mode}">${modeLabel}</span>
+            ${cached ? '<span class="insight-tag" style="margin-left:6px;">Cache</span>' : ''}
+          </span>
+        </div>
+        <div class="feed-meta">
+          <div>🔢 Tỷ lệ ăn: <span class="num">${finalRate.toFixed(2)} % trọng lượng/ngày</span></div>
+          <div>🍽️ Tổng/ngày: <span class="num">${finalDaily.toFixed(1)} g</span></div>
+        </div>
+        ${metaSecondRow}
+        ${compareHtml}
+        <table style="margin-top:10px;">
           <tr><th>Cữ</th><th>Khung giờ</th><th>Lượng (g)</th></tr>
           ${tbl}
         </table>
-        <div class="hint" style="margin-top:8px">${r.recommendation || ""}</div>
-      </div>`);
-    if (r.ai_warning) {
-      const warnSafe = String(r.ai_warning).replace(/[<>&]/g, s => ({ '<':'&lt;','>':'&gt;','&':'&amp;' }[s]));
-      $("#feed-result-body").append(
-        `<div class="hint" style="color:#b33;margin-top:8px">
-           ⚠ ${warnSafe}
-         </div>
-         <div style="margin-top:12px;text-align:center">
-           <button id="btn-recalc-no-cache" class="btn btn-outline">
-             <span class="material-icons" style="vertical-align:middle">refresh</span>
-             Tính lại (bỏ cache)
-           </button>
-         </div>`
-      );
-    }
+        ${recText ? `<div class="hint" style="margin-top:8px">${recText}</div>` : ""}
+      </div>
+      ${insightBlock}
+      ${warningBlock}
+    `;
+
+    $("#feed-result-body").html(html);
   }
 
   // cho phép truyền forceRefresh để ép backend xóa cache
@@ -544,24 +706,41 @@ $(function () {
   }
 
   function saveEventRow(eventId) {
-    const given = Number($(`.amountGiven[data-id='${eventId}']`).val() || 0);
-    const note  = $(`.obsNote[data-id='${eventId}']`).val() || "";
-    $.ajax({
-      url: apiBase + "update_event.php",
-      method: "POST",
-      contentType: "application/json",
-      data: JSON.stringify({ event_id: eventId, amount_given: given, observation: note }),
-      success: function (res) {
-        if (!res.success) {
-          pushToast(res.error || "Cập nhật thất bại", "error");
-          return;
-        }
-        pushToast("Đã cập nhật cữ ăn.", "success");
-        const btn = document.querySelector(`.act-save-event[data-id='${eventId}']`);
-        if (btn) btn.textContent = "✅";
+  const given    = Number($(`.amountGiven[data-id='${eventId}']`).val() || 0);
+  const obs      = $(`.obsSelect[data-id='${eventId}']`).val() || "";
+  const leftover = $(`.leftoverFlag[data-id='${eventId}']`).is(":checked") ? 1 : 0;
+
+  $.ajax({
+    url: apiBase + "update_event.php",
+    method: "POST",
+    contentType: "application/json",
+    data: JSON.stringify({
+      event_id: eventId,
+      amount_given: given,
+      observation: obs,
+      leftover_flag: leftover
+    }),
+    success: function (res) {
+      if (!res.success) {
+        pushToast(res.error || "Cập nhật thất bại", "error");
+        return;
       }
-    });
-  }
+
+      const btn = document.querySelector(`.act-save-event[data-id='${eventId}']`);
+      if (btn) btn.textContent = "✅";
+
+      if (res.all_done) {
+        // Đây là cữ cuối cùng trong ngày → plan đã được đánh dấu done + AI learn
+        pushToast("Đã lưu toàn bộ cữ ăn. Kế hoạch được đánh dấu hoàn thành & AI đang học lại.", "success");
+        loadPlans(true);
+        closeModal("#feed-detail-modal");
+      } else {
+        pushToast("Đã cập nhật cữ ăn.", "success");
+      }
+    }
+  });
+}
+
 
   // =============== Bind UI ===============
 
@@ -619,7 +798,7 @@ $(function () {
     saveEventRow($(this).data("id"));
   });
 
-  // Nút "Tính lại (bỏ cache)" khi AI lỗi / fallback
+  // Nút "Tính lại (bỏ cache)" khi AI lỗi / cache
   $(document).on("click", "#btn-recalc-no-cache", function () {
     $("#feed-result-body").html(`
       <div style="text-align:center">
@@ -630,8 +809,7 @@ $(function () {
     calculateFeeding(true);
   });
 
-  // ====== ẨN 2 Ô NHẬP SỐ CÁ / TRỌNG LƯỢNG (PHƯƠNG ÁN B) ======
-  // -> dữ liệu được lấy tự động từ get_feeding_context.php
+  // ====== Ẩn 2 Ô NHẬP SỐ CÁ / TRỌNG LƯỢNG (PHƯƠNG ÁN B) ======
   const $avgLabel  = $("#avg-weight").closest("label");
   const $countLabel = $("#fish-count").closest("label");
   $avgLabel.hide();
@@ -653,7 +831,6 @@ $(function () {
   loadPonds();
   loadPlans(true);
 
-  // Auto open planner nếu người dùng chọn "Có"
   const shouldAuto = (localStorage.getItem(SKEY.autoOpen) || "no") === "yes";
   if (shouldAuto) {
     const waitPond = setInterval(() => {
@@ -672,7 +849,6 @@ $(function () {
     }, 1500);
   }
 
-  // Auto refresh mini plans mỗi 60s
   setInterval(() => {
     if (rightOpen) loadPlans(true);
   }, 60000);

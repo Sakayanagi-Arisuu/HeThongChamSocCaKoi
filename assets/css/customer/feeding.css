@@ -808,3 +808,91 @@ body {
   font-weight: 600;
   line-height: 1.5;
 }
+/* ========= Hint nhỏ trong form ========= */
+.small-hint{
+  font-size:12px;
+  color:var(--muted);
+  margin-top:4px;
+}
+
+/* ========= Mode pill (AI / manual / fallback) ========= */
+.mode-pill-tag{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:12px;
+  font-weight:500;
+  background:rgba(0,159,227,.06);
+  color:var(--primary);
+}
+.mode-pill-tag[data-mode="manual"]{
+  background:rgba(34,34,51,.05);
+  color:#555;
+}
+.mode-pill-tag[data-mode="ai-fallback"]{
+  background:rgba(241,196,15,.12);
+  color:#b37b00;
+}
+
+/* ========= Meta & so sánh baseline / AI / learning ========= */
+.feed-meta{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+  margin-top:6px;
+  font-size:14px;
+}
+@media (max-width:680px){
+  .feed-meta{ grid-template-columns:1fr; }
+}
+
+.feed-compare{
+  margin-top:10px;
+  padding:10px 12px;
+  border-radius:10px;
+  background:rgba(0,159,227,.02);
+  border:1px dashed var(--line);
+  font-size:13px;
+}
+.feed-compare__row{
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:4px;
+}
+.feed-compare__row span:first-child{
+  color:var(--muted);
+}
+
+/* ========= AI Learning box ========= */
+.insight-box{
+  margin-top:10px;
+  padding:10px 12px;
+  border-radius:10px;
+  background:#fff;
+  border:1px solid var(--line);
+  box-shadow:var(--shadow-sm);
+  font-size:13px;
+}
+.insight-box__head{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-weight:600;
+  color:var(--ink);
+  margin-bottom:4px;
+}
+.insight-box__body > div{
+  margin-bottom:2px;
+}
+.insight-tag{
+  display:inline-block;
+  padding:2px 8px;
+  border-radius:999px;
+  background:rgba(0,159,227,.06);
+  color:var(--primary);
+  font-size:11px;
+  font-weight:500;
+}

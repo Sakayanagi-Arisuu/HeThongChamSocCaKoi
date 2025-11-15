@@ -431,3 +431,6 @@ CREATE TABLE IF NOT EXISTS FeedingInsight (
   INDEX (PondID, CreatedAt),
   INDEX (PondID, ToDate)
 );
+
+ALTER TABLE FeedingEvent
+ADD COLUMN LeftoverFlag TINYINT(1) DEFAULT 0 AFTER Observation;

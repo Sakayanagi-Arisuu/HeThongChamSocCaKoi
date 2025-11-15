@@ -1,9 +1,9 @@
 <?php
 // ===============================================================
-// Feeding Advisor V10 — HYBRID AI (OPTION B)
-// - Manual: PHP tự tính hoàn toàn (deterministic), không dùng AI
-// - AI: PHP tính baseline trước, Gemini chỉ đề xuất feed_rate_pct
-//   rồi PHP clamp lại trong khoảng ±15% quanh baseline, max 3%
+// Feeding Advisor V11 — HYBRID AI + LEARNING
+// - Manual: PHP tự tính hoàn toàn (deterministic), KHÔNG dùng AI
+// - AI: PHP tính baseline + áp dụng FeedingInsight (học từ lịch sử)
+//       rồi mới gọi Gemini tinh chỉnh nhẹ quanh mức đó
 // - Tất cả gram/ngày do PHP tính, AI KHÔNG được tự bịa gram
 // - 3 cữ mặc định: 40% – 30% – 30%
 // - Có cache + force_refresh để bấm “Tính lại (bỏ cache)”
@@ -134,7 +134,7 @@ function compute_feed_rate($water_temp, $body_state, $water_quality, $objective,
 }
 
 /**
- * Fallback khi AI / HTTP lỗi, vẫn trả về kết quả an toàn dựa trên baseline.
+ * Fallback khi AI / HTTP lỗi, vẫn trả về kết quả an toàn (baseline).
  */
 function build_fallback_output(
     $body_state,
@@ -148,9 +148,7 @@ function build_fallback_output(
     $baseline_rate,
     $baseline_daily_g
 ) {
-    $feed_rate = $baseline_rate;
-    $total_g   = $baseline_daily_g;
-    $split     = [0.4, 0.3, 0.3];
+    $split = [0.4, 0.3, 0.3];
 
     $rec = "Hệ thống tạm dùng chế độ tính nội bộ do AI không phản hồi ổn định. ";
     $rec .= "Tỷ lệ cho ăn được tính theo nhiệt độ nước, thể trạng tổng thể của đàn cá và chất lượng nước hiện tại, trong khung an toàn 1–3% trọng lượng/ngày cho koi khoẻ. ";
@@ -169,8 +167,8 @@ function build_fallback_output(
         "groups"                 => $groups,
         "body_state"             => $body_state,
         "water_quality"          => $water_quality,
-        "feed_rate_pct"          => $feed_rate,
-        "daily_feed_g"           => $total_g,
+        "feed_rate_pct"          => $baseline_rate,
+        "daily_feed_g"           => $baseline_daily_g,
         "split"                  => $split,
         "baseline_rate_pct"      => $baseline_rate,
         "baseline_daily_feed_g"  => $baseline_daily_g,
@@ -289,7 +287,7 @@ if ($water_item) {
 // 6. CORE DETERMINISTIC — DÙNG CHUNG CHO MANUAL & BASELINE AI
 // ===============================================================
 $baseline_rate      = compute_feed_rate($water_temp, $body_state, $water_quality, $objective, $avg_weight);
-$baseline_total_g   = $total_weight * ($baseline_rate / 100) * 1000;
+$baseline_total_g   = $total_weight * ($baseline_rate / 100.0) * 1000.0;
 $baseline_daily_g   = round($baseline_total_g, 2);
 $default_split      = [0.4, 0.3, 0.3]; // 3 cữ: 40% – 30% – 30%
 
@@ -319,24 +317,101 @@ if ($mode === "manual") {
 }
 
 // ===============================================================
-// 8. AI MODE — HYBRID: baseline PHP + Gemini tinh chỉnh ±15%
+// 8. AI MODE — HYBRID: baseline + FeedingInsight + Gemini
+// ===============================================================
+
+// 8.1. Lấy FeedingInsight mới nhất (nếu có)
+$insight             = null;
+$learning_delta_pct  = 0.0;      // đề xuất chỉnh % từ Feedi ngInsight (vd +5, -8)
+$learning_source     = "none";
+$learning_rate       = $baseline_rate;
+$learning_daily_g    = $baseline_daily_g;
+
+$insStmt = $conn->prepare("
+    SELECT InsightID, FromDate, ToDate, Days, Samples,
+           AvgExpected, AvgGiven, AvgRatio,
+           OverfeedDays, UnderfeedDays, StableDays,
+           GrowthPct, SuggestedDeltaPct,
+           WarningLevel, WarningCode, AdviceText
+    FROM FeedingInsight
+    WHERE PondID=?
+    ORDER BY ToDate DESC, CreatedAt DESC
+    LIMIT 1
+");
+$insStmt->bind_param("i", $pond_id);
+$insStmt->execute();
+$insRow = $insStmt->get_result()->fetch_assoc();
+
+if ($insRow) {
+    // Kiểm tra còn "mới" không (ToDate trong vòng 14 ngày)
+    $toDate = DateTime::createFromFormat('Y-m-d', $insRow['ToDate']);
+    if ($toDate) {
+        $now = new DateTime();
+        $diffDays = (int)$now->diff($toDate)->format('%a');
+        if ($diffDays <= 14) {
+            $insight = $insRow;
+            if ($insRow['SuggestedDeltaPct'] !== null) {
+                $learning_delta_pct = (float)$insRow['SuggestedDeltaPct'];
+                $learning_delta_pct = clamp($learning_delta_pct, -15.0, 15.0); // giới hạn học ±15%
+                $learning_source    = "insight";
+            }
+        }
+    }
+}
+
+// Tính learning_rate từ baseline + SuggestedDeltaPct
+if ($baseline_rate > 0 && $learning_delta_pct != 0.0) {
+    $learning_rate = $baseline_rate * (1.0 + $learning_delta_pct / 100.0);
+    // không cho lệch quá 30% quanh baseline
+    $minLR = max(0.0, $baseline_rate * 0.7);
+    $maxLR = min(3.0, $baseline_rate * 1.3);
+    $learning_rate = clamp($learning_rate, $minLR, $maxLR);
+} else {
+    $learning_rate = $baseline_rate;
+}
+$learning_total_g = $total_weight * ($learning_rate / 100.0) * 1000.0;
+$learning_daily_g = round($learning_total_g, 2);
+
+// Chuẩn bị insightSummary cho prompt
+if ($insight) {
+    $avgRatio = isset($insight['AvgRatio']) ? (float)$insight['AvgRatio'] : null;
+    $ratioPct = $avgRatio !== null ? round($avgRatio * 100.0, 1) : null;
+    $insightSummary = "DỮ LIỆU HỌC TRONG 7 NGÀY GẦN NHẤT (FeedingInsight):\n";
+    $insightSummary .= "- Khoảng thời gian: {$insight['FromDate']} đến {$insight['ToDate']} ({$insight['Days']} ngày, {$insight['Samples']} cữ ăn).\n";
+    if ($ratioPct !== null) {
+        $insightSummary .= "- Trung bình lượng thực tế / lượng đề xuất: khoảng {$ratioPct}%.\n";
+    }
+    $insightSummary .= "- AI learning gợi ý điều chỉnh: {$learning_delta_pct}% so với mức tham chiếu.\n";
+    if (!empty($insight['WarningCode'])) {
+        $insightSummary .= "- Cảnh báo: {$insight['WarningLevel']} / {$insight['WarningCode']}.\n";
+    }
+} else {
+    $insightSummary = "Hiện chưa có FeedingInsight gần đây (hoặc chưa đủ dữ liệu 7 ngày), tạm thời dùng mức tham chiếu từ công thức nhiệt độ–thể trạng–chất lượng nước.\n";
+}
+
+// ===============================================================
+// 8.2. CACHE CHO CHẾ ĐỘ AI
 // ===============================================================
 $cacheDir = __DIR__ . "/../../../../cache/feeding/";
 if (!is_dir($cacheDir)) {
     @mkdir($cacheDir, 0777, true);
 }
 
-// Cache key dựa trên trạng thái hồ + baseline
+// Cache key dựa trên trạng thái hồ + baseline + learning
 $cacheKeyData = [
-    "pond"          => $pond_id,
-    "obj"           => $objective,
-    "fish_count"    => $fish_count,
-    "total_weight"  => $total_weight,
-    "avg_weight"    => $avg_weight,
-    "groups"        => $groups,
-    "water_temp"    => $water_temp,
-    "water_quality" => $water_quality,
-    "baseline_rate" => $baseline_rate
+    "pond"               => $pond_id,
+    "obj"                => $objective,
+    "fish_count"         => $fish_count,
+    "total_weight"       => $total_weight,
+    "avg_weight"         => $avg_weight,
+    "groups"             => $groups,
+    "water_temp"         => $water_temp,
+    "water_quality"      => $water_quality,
+    "body_state"         => $body_state,
+    "baseline_rate"      => $baseline_rate,
+    "learning_delta_pct" => $learning_delta_pct,
+    "learning_rate"      => $learning_rate,
+    "insight_id"         => $insight['InsightID'] ?? null,
 ];
 
 $cacheKey  = md5(json_encode($cacheKeyData));
@@ -358,16 +433,23 @@ if (!$forceRefresh && file_exists($cacheFile) && (time() - filemtime($cacheFile)
     }
 }
 
-// ---------------------------------------------------------------
-// 8.1 Gọi Gemini để sinh feed_rate_pct + recommendation
-// ---------------------------------------------------------------
+// ===============================================================
+// 8.3. Gọi Gemini để sinh feed_rate_pct + recommendation
+// ===============================================================
 
-// TODO: thay bằng API key thực tế của bạn (hoặc đưa vào ENV)
-$apiKey = "AIzaSyCqpAh7SZTE8tS3ZhS51-kvmda80PPU-C4";
+// Lưu ý: nên để API key trong ENV thay vì hard-code
+$apiKey = getenv('GEMINI_API_KEY') ?: 'AIzaSyCqpAh7SZTE8tS3ZhS51-kvmda80PPU-C4';
 $model  = "gemini-2.5-flash";
+
+$baseline_rate_rounded  = round($baseline_rate, 2);
+$learning_rate_rounded  = round($learning_rate, 2);
+$baseline_daily_rounded = round($baseline_daily_g, 2);
+$learning_daily_rounded = round($learning_daily_g, 2);
 
 $prompt = "
 Bạn là chuyên gia dinh dưỡng cá Koi.
+
+{$insightSummary}
 
 DỮ LIỆU HỒ:
 - Số lượng cá: {$fish_count}
@@ -378,20 +460,23 @@ DỮ LIỆU HỒ:
 - Chất lượng nước: {$water_quality}, nhiệt độ: {$water_temp}°C
 - Mục tiêu nuôi: {$objective}
 
-HỆ THỐNG ĐÃ TÍNH SẴN (BASELINE, KHÔNG ĐƯỢC BỎ QUA):
-- Tỷ lệ cho ăn tham chiếu: {$baseline_rate}% tổng trọng lượng cá mỗi ngày.
-- Tổng lượng thức ăn/ngày tham chiếu: {$baseline_daily_g} g.
+HỆ THỐNG ĐÃ TÍNH SẴN:
+- Tỷ lệ cho ăn tham chiếu ban đầu (baseline): {$baseline_rate_rounded}% trọng lượng/ngày (từ công thức nhiệt độ–thể trạng–nước).
+- Tỷ lệ đã hiệu chỉnh theo lịch sử ăn (learning_rate): {$learning_rate_rounded}% trọng lượng/ngày.
+- Lượng thức ăn/ngày tương ứng: baseline ≈ {$baseline_daily_rounded} g, learning_rate ≈ {$learning_daily_rounded} g.
 - Chia thành 3 bữa với tỉ lệ lần lượt 40%, 30%, 30%.
 
 YÊU CẦU:
-1. Bạn hãy đề xuất một tỷ lệ cho ăn (feed_rate_pct) DỰA TRÊN BASELINE Ở TRÊN.
-2. Tỷ lệ bạn đề xuất PHẢI nằm trong khoảng từ 0.85×baseline đến 1.15×baseline.
-   - Không được nhỏ hơn 0.1%.
+1. Bạn hãy đề xuất một tỷ lệ cho ăn (feed_rate_pct) DỰA TRÊN learning_rate ở trên.
+2. Tỷ lệ bạn đề xuất PHẢI nằm trong khoảng từ 0.9×learning_rate đến 1.1×learning_rate,
+   và luôn nằm trong khoảng an toàn tổng thể khoảng 0.8×baseline đến 1.2×baseline.
+   - Không được nhỏ hơn 0.1% (trừ trường hợp nhiệt độ quá thấp thì có thể về gần 0).
    - Không được lớn hơn 3.0%.
 3. Viết thêm một đoạn khuyến nghị (recommendation) bằng tiếng Việt dài khoảng 4–6 câu:
-   - Giải thích vì sao tỷ lệ đề xuất là phù hợp với nhiệt độ, thể trạng và chất lượng nước.
+   - Giải thích vì sao tỷ lệ đề xuất là phù hợp với nhiệt độ, thể trạng, chất lượng nước và lịch sử ăn gần đây.
    - Nhấn mạnh lợi ích của việc chia khẩu phần thành ba bữa nhỏ.
-   - Gợi ý người nuôi nên theo dõi hành vi ăn, màu nước và điều chỉnh tăng/giảm 5–10% nếu cần.
+   - Gợi ý người nuôi nên theo dõi hành vi ăn, màu nước và điều chỉnh tăng/giảm nhẹ (khoảng 5–10%) nếu cần.
+   - Nếu FeedingInsight gần đây cho thấy ăn quá nhiều nhưng không tăng trưởng, hãy khuyên kiểm tra nước và hệ lọc.
 
 KẾT QUẢ TRẢ VỀ PHẢI LÀ JSON ĐÚNG CẤU TRÚC:
 {
@@ -473,7 +558,7 @@ if (!is_array($ai) || !isset($ai['feed_rate_pct'])) {
 }
 
 // ===============================================================
-// 9. HẬU XỬ LÝ: CLAMP TỶ LỆ AI THEO BASELINE ±15%
+// 9. HẬU XỬ LÝ: CLAMP TỶ LỆ AI THEO baseline & learning_rate
 // ===============================================================
 $ai_rate_raw = floatval($ai['feed_rate_pct']);
 if (!is_finite($ai_rate_raw) || $ai_rate_raw < 0 || $ai_rate_raw > 5) {
@@ -495,44 +580,88 @@ if (!is_finite($ai_rate_raw) || $ai_rate_raw < 0 || $ai_rate_raw > 5) {
     exit;
 }
 
-// Khoảng cho phép quanh baseline
-$minAllowed = max(0.0, $baseline_rate * 0.85);
-$maxAllowed = min(3.0, $baseline_rate * 1.15);
+// Khoảng tổng thể quanh baseline
+$minAroundBaseline = $baseline_rate > 0 ? $baseline_rate * 0.8 : 0.0;
+$maxAroundBaseline = $baseline_rate > 0 ? $baseline_rate * 1.2 : 0.0;
+$minAroundBaseline = max(0.0, $minAroundBaseline);
+$maxAroundBaseline = min(3.0, $maxAroundBaseline ?: 3.0);
 
-// Clamp về khoảng an toàn
-$final_rate = clamp($ai_rate_raw, $minAllowed, $maxAllowed);
+// Khoảng quanh learning_rate
+$minAroundLearning = $learning_rate > 0 ? $learning_rate * 0.9 : 0.0;
+$maxAroundLearning = $learning_rate > 0 ? $learning_rate * 1.1 : 0.0;
+$minAroundLearning = max(0.0, $minAroundLearning);
+$maxAroundLearning = min(3.0, $maxAroundLearning ?: 3.0);
+
+// Khoảng cuối cùng là giao 2 khoảng trên, vẫn trong [0,3]
+$minFinal = max(0.0, $minAroundBaseline, $minAroundLearning);
+$maxFinal = min(3.0, $maxAroundBaseline, $maxAroundLearning);
+
+if ($maxFinal < $minFinal) {
+    // Trường hợp hiếm khi baseline rất nhỏ → fallback về baseline
+    $minFinal = 0.0;
+    $maxFinal = min(3.0, max($baseline_rate, $learning_rate));
+}
+
+$final_rate = clamp($ai_rate_raw, $minFinal, $maxFinal);
 $final_rate = round($final_rate, 2);
 
-$final_total_g = $total_weight * ($final_rate / 100) * 1000;
+$final_total_g = $total_weight * ($final_rate / 100.0) * 1000.0;
 $final_daily_g = round($final_total_g, 2);
 $recommendation = trim($ai["recommendation"] ?? "");
 
-// Nếu có clamp mạnh → báo warning nhẹ cho dev / user
+// Chuẩn bị insight meta cho client
+$insightMeta = null;
+if ($insight) {
+    $insightMeta = [
+        "InsightID"         => (int)$insight['InsightID'],
+        "FromDate"          => $insight['FromDate'],
+        "ToDate"            => $insight['ToDate'],
+        "Days"              => (int)$insight['Days'],
+        "Samples"           => (int)$insight['Samples'],
+        "AvgRatio"          => isset($insight['AvgRatio']) ? (float)$insight['AvgRatio'] : null,
+        "GrowthPct"         => $insight['GrowthPct'] !== null ? (float)$insight['GrowthPct'] : null,
+        "SuggestedDeltaPct" => $learning_delta_pct,
+        "WarningLevel"      => $insight['WarningLevel'],
+        "WarningCode"       => $insight['WarningCode'],
+    ];
+}
+
+// Nếu có clamp mạnh → báo warning
 $ai_warning = null;
 if (abs($final_rate - $ai_rate_raw) >= 0.05) {
-    $ai_warning = "Tỷ lệ AI đề xuất đã được giới hạn trong khoảng an toàn (±15% quanh mức tham chiếu {$baseline_rate}%).";
+    $ai_warning = "Tỷ lệ AI đề xuất đã được giới hạn trong khoảng an toàn quanh mức tham chiếu (baseline {$baseline_rate_rounded}% và learning_rate {$learning_rate_rounded}%).";
+} elseif ($learning_delta_pct != 0.0) {
+    $ai_warning = "Đã áp dụng điều chỉnh nhẹ theo hành vi ăn 7 ngày gần đây (FeedingInsight: {$learning_delta_pct}%).";
 }
 
 // ===============================================================
-// 10. Output chuẩn AI (Hybrid)
+// 10. Output chuẩn AI (Hybrid + Learning)
 // ===============================================================
 $output = [
-    "success"               => true,
-    "mode"                  => "ai",
-    "cached"                => false,
-    "provider"              => "gemini",
-    "model"                 => $model,
-    "fish_count"            => $fish_count,
-    "avg_weight"            => $avg_weight,
-    "groups"                => $groups,
-    "body_state"            => $body_state,
-    "water_quality"         => $water_quality,
-    "feed_rate_pct"         => $final_rate,
-    "daily_feed_g"          => $final_daily_g,
-    "split"                 => $default_split,
-    "baseline_rate_pct"     => $baseline_rate,
-    "baseline_daily_feed_g" => $baseline_daily_g,
-    "recommendation"        => $recommendation
+    "success"                => true,
+    "mode"                   => "ai",
+    "cached"                 => false,
+    "provider"               => "gemini",
+    "model"                  => $model,
+    "fish_count"             => $fish_count,
+    "avg_weight"             => $avg_weight,
+    "groups"                 => $groups,
+    "body_state"             => $body_state,
+    "water_quality"          => $water_quality,
+
+    "feed_rate_pct"          => $final_rate,
+    "daily_feed_g"           => $final_daily_g,
+    "split"                  => $default_split,
+
+    "baseline_rate_pct"      => $baseline_rate,
+    "baseline_daily_feed_g"  => $baseline_daily_g,
+    "learning_delta_pct"     => $learning_delta_pct,
+    "learning_rate_pct"      => $learning_rate,
+    "learning_daily_feed_g"  => $learning_daily_g,
+    "learning_source"        => $learning_source,
+
+    "insight"                => $insightMeta,
+    "recommendation"         => $recommendation
 ];
 
 if ($ai_warning) {

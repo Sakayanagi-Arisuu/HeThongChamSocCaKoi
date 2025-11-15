@@ -9,7 +9,7 @@
 </audio>
 <script>
   const music = document.getElementById('bg-music');
-  music.volume = 0.3;
+  music.volume = 0.2;
 
   // 💾 Ghi nhớ thời gian phát nhạc
   window.addEventListener('beforeunload', () => {
