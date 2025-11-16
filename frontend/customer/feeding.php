@@ -1,9 +1,12 @@
 <?php
 require_once '../../includes/check_login.php';
 session_start();
-if (!isset($_SESSION['username'])) { header("Location: /HeThongChamSocCaKoi/frontend/auth/login.php"); exit; }
-$page_title = "Tính thức ăn";
-$active_menu = 'feeding';
+if (!isset($_SESSION['username'])) {
+  header("Location: /HeThongChamSocCaKoi/frontend/auth/login.php");
+  exit;
+}
+$page_title   = "Tính thức ăn";
+$active_menu  = 'feeding';
 include '../../includes/header.php';
 include '../../includes/navbar.php';
 ?>
@@ -87,23 +90,59 @@ include '../../includes/navbar.php';
           </select>
         </label>
 
-        <!-- === CHẾ ĐỘ TÍNH: AI / THỦ CÔNG === -->
+        <!-- === CHẾ ĐỘ TÍNH: AI / MANUAL PRO === -->
         <label style="grid-column:1/-1">Chế độ tính
           <div class="mode-row">
             <label class="mode-pill">
               <input type="radio" name="calc-mode" value="ai" checked> AI
             </label>
             <label class="mode-pill">
-              <input type="radio" name="calc-mode" value="manual"> Thủ công
+              <input type="radio" name="calc-mode" value="manual"> Manual Pro
             </label>
           </div>
         </label>
 
-        <!-- === % TỶ LỆ THỦ CÔNG (ẨN/HIỆN THEO RADIO) === -->
-        <label id="manual-rate-wrap" class="hidden">% tỷ lệ cho ăn (/ngày)
-          <input id="manual-rate" type="number" step="0.1" placeholder="2.0">
-          <div class="small-hint">Giới hạn an toàn ≤ 3% trọng lượng/ngày</div>
-        </label>
+        <!-- === PANEL MANUAL PRO (ẨN/HIỆN THEO RADIO) === -->
+        <div id="manual-rate-wrap" class="hidden" style="grid-column:1/-1;border-radius:10px;padding:10px;margin-top:4px;background:#f8fafc;border:1px dashed var(--line-soft);">
+          <div style="font-weight:500;margin-bottom:6px;">Manual Pro – bạn tự định nghĩa khẩu phần</div>
+
+          <div class="feed-row" style="margin-bottom:6px;">
+            <div class="feed-field" style="margin:0;">
+              <label>Kiểu nhập khẩu phần</label>
+              <select id="manual-source">
+                <option value="percent">% trọng lượng / ngày</option>
+                <option value="per_fish">Gram / con / ngày</option>
+                <option value="total_grams">Tổng gram / ngày</option>
+              </select>
+            </div>
+            <div class="feed-field" style="margin:0;">
+              <label id="manual-input-label">% tỷ lệ cho ăn (/ngày)</label>
+              <input id="manual-value" type="number" step="0.1" placeholder="2.0">
+              <div id="manual-input-hint" class="small-hint">
+                Ví dụ 1.5–2.5% trọng lượng/ngày cho koi khoẻ. Hệ thống sẽ clamp trong khoảng an toàn 0–3%.
+              </div>
+            </div>
+          </div>
+
+          <div class="feed-field" style="margin-top:4px;">
+            <label>Chia số cữ trong ngày</label>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <select id="manual-meals-count" style="max-width:90px;">
+                <option value="2">2 cữ</option>
+                <option value="3" selected>3 cữ</option>
+                <option value="4">4 cữ</option>
+              </select>
+              <select id="manual-meals-preset">
+                <option value="grow">Preset: tăng trưởng (40–30–30)</option>
+                <option value="color">Preset: lên màu (35–25–40)</option>
+                <option value="even">Preset: chia đều</option>
+                <option value="custom">Tự chỉnh tỉ lệ</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="manual-meals-config" style="margin-top:6px;"></div>
+        </div>
 
         <label>% Protein trong thức ăn
           <input id="protein-pct" type="number" step="0.1" placeholder="35">
@@ -204,5 +243,5 @@ include '../../includes/navbar.php';
 
 <!-- jQuery phải đứng trước feeding.js -->
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="/HeThongChamSocCaKoi/assets/js/customer/feeding.js?v=2"></script>
+<script src="/HeThongChamSocCaKoi/assets/js/customer/feeding.js?v=3"></script>
 <?php include '../../includes/footer.php'; ?>

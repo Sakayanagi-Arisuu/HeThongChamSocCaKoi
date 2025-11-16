@@ -1,12 +1,13 @@
 <?php
 // ===============================================================
 // Feeding Advisor V11 — HYBRID AI + LEARNING
-// - Manual: PHP tự tính hoàn toàn (deterministic), KHÔNG dùng AI
+// - Manual: Manual Pro, user tự đặt khẩu phần, PHP chỉ tính toán,
+//           KHÔNG gọi AI, KHÔNG áp dụng FeedingInsight
 // - AI: PHP tính baseline + áp dụng FeedingInsight (học từ lịch sử)
 //       rồi mới gọi Gemini tinh chỉnh nhẹ quanh mức đó
 // - Tất cả gram/ngày do PHP tính, AI KHÔNG được tự bịa gram
-// - 3 cữ mặc định: 40% – 30% – 30%
-// - Có cache + force_refresh để bấm “Tính lại (bỏ cache)”
+// - 3 cữ mặc định: 40% – 30% – 30% (trừ khi Manual Pro gửi chia cữ riêng)
+// - Có cache + force_refresh để bấm “Tính lại (bỏ cache)” cho chế độ AI
 // ===============================================================
 
 error_reporting(E_ALL);
@@ -185,7 +186,7 @@ if (!$input) bail("Invalid JSON");
 
 $pond_id      = intval($input['pond_id'] ?? 0);
 $objective    = $input['objective'] ?? 'growth';
-$mode         = $input['mode'] ?? 'ai';       // "ai" hoặc "manual"
+$mode         = $input['mode'] ?? 'ai';       // "ai" hoặc "manual" (Manual Pro)
 $forceRefresh = !empty($input['force_refresh']); // true nếu user bấm “Tính lại (bỏ cache)”
 
 if ($pond_id <= 0) bail("pond_id invalid");
@@ -292,27 +293,125 @@ $baseline_daily_g   = round($baseline_total_g, 2);
 $default_split      = [0.4, 0.3, 0.3]; // 3 cữ: 40% – 30% – 30%
 
 // ===============================================================
-// 7. MANUAL MODE — chỉ dùng core PHP, KHÔNG gọi AI
+// 7. MANUAL MODE (Manual Pro) — user tự đặt khẩu phần, KHÔNG dùng AI
 // ===============================================================
 if ($mode === "manual") {
-    echo json_encode([
+
+    // ----- 7.1. Đọc cấu hình Manual Pro từ input -----
+    $manual_source = $input['manual_source'] ?? 'percent'; // percent | per_fish | total_grams
+    $manual_value  = isset($input['manual_value']) ? floatval($input['manual_value']) : null;
+
+    if ($manual_value === null || $manual_value <= 0) {
+        bail("Giá trị khẩu phần thủ công không hợp lệ. Hãy nhập số dương lớn hơn 0.");
+    }
+
+    // ----- 7.2. Tính % và gram/ngày từ nguồn thủ công -----
+    $manual_rate_pct = null;
+    $manual_total_g  = null;
+
+    if ($total_weight <= 0) {
+        bail("Tổng trọng lượng đàn cá không hợp lệ, vui lòng kiểm tra lại danh sách cá trong hồ.");
+    }
+
+    switch ($manual_source) {
+        case 'percent':
+        default:
+            $manual_source = 'percent';
+            $manual_rate_pct = clamp($manual_value, 0.0, 3.0);          // %/ngày
+            $manual_total_g  = $total_weight * ($manual_rate_pct / 100.0) * 1000.0;
+            break;
+
+        case 'per_fish':
+            // manual_value = gram / con / ngày
+            if ($fish_count <= 0) {
+                bail("Không xác định được số lượng cá để tính theo gram/con.");
+            }
+            $manual_total_g  = $manual_value * $fish_count;
+            $manual_rate_pct = ($manual_total_g / ($total_weight * 1000.0)) * 100.0;
+            $manual_rate_pct = clamp($manual_rate_pct, 0.0, 3.0);
+            break;
+
+        case 'total_grams':
+            // manual_value = tổng gram / ngày
+            $manual_total_g  = $manual_value;
+            $manual_rate_pct = ($manual_total_g / ($total_weight * 1000.0)) * 100.0;
+            $manual_rate_pct = clamp($manual_rate_pct, 0.0, 3.0);
+            break;
+    }
+
+    $manual_total_g  = round($manual_total_g, 2);
+    $manual_rate_pct = round($manual_rate_pct, 2);
+
+    // ----- 7.3. Chia cữ theo Manual Pro (manual_meals) nếu có -----
+    $manual_split      = $default_split;
+    $manual_meals_meta = null;
+
+    if (!empty($input['manual_meals']) && is_array($input['manual_meals'])) {
+        $meals  = $input['manual_meals'];
+        $ratios = [];
+        foreach ($meals as $m) {
+            $ratios[] = isset($m['ratio']) ? floatval($m['ratio']) : 0.0;
+        }
+        $sum = array_sum($ratios);
+        if ($sum > 0) {
+            $normalized = [];
+            foreach ($ratios as $r) {
+                $normalized[] = $r / $sum; // ra tỉ lệ 0–1
+            }
+            $manual_split = $normalized;
+        }
+        $manual_meals_meta = $meals;
+    }
+
+    // ----- 7.4. Recommendation cho Manual Pro -----
+    $rec = "Bạn đang sử dụng chế độ Manual Pro: khẩu phần được đặt thủ công, hệ thống chỉ tính tổng lượng ăn và phân bổ theo các cữ trong ngày. ";
+
+    if ($manual_source === 'percent') {
+        $rec .= "Bạn chọn mức khoảng {$manual_rate_pct}% trọng lượng đàn cá mỗi ngày. ";
+    } elseif ($manual_source === 'per_fish') {
+        $rec .= "Bạn chọn khoảng " . round($manual_value, 2) . " g cho mỗi con mỗi ngày (tổng ≈ {$manual_total_g} g/ngày). ";
+    } elseif ($manual_source === 'total_grams') {
+        $rec .= "Bạn chọn tổng khoảng " . round($manual_total_g, 1) . " g/ngày cho cả hồ. ";
+    }
+
+    if ($baseline_rate > 0) {
+        $deltaPct = (($manual_rate_pct - $baseline_rate) / $baseline_rate) * 100.0;
+        $deltaAbs = round(abs($deltaPct), 1);
+        if (abs($deltaPct) >= 5) {
+            $rec .= "So với mức tham chiếu nội bộ ({$baseline_rate}%/ngày), lựa chọn này "
+                 .  ($deltaPct > 0 ? "cao hơn" : "thấp hơn") . " khoảng {$deltaAbs}%. ";
+            $rec .= "Hãy theo dõi hành vi ăn, lượng cám còn dư và màu nước để điều chỉnh tăng/giảm nhẹ (5–10%) nếu cần.";
+        } else {
+            $rec .= "Mức này khá gần với tham chiếu nội bộ nên có thể sử dụng an toàn và tinh chỉnh dần theo thực tế hồ nuôi.";
+        }
+    }
+
+    $output = [
         "success"               => true,
         "mode"                  => "manual",
-        "provider"              => "local-rule",
+        "provider"              => "user-manual",
         "model"                 => null,
         "fish_count"            => $fish_count,
         "avg_weight"            => $avg_weight,
         "groups"                => $groups,
         "body_state"            => $body_state,
         "water_quality"         => $water_quality,
-        "feed_rate_pct"         => $baseline_rate,
-        "daily_feed_g"          => $baseline_daily_g,
-        "split"                 => $default_split,
+
+        "feed_rate_pct"         => $manual_rate_pct,
+        "daily_feed_g"          => $manual_total_g,
+        "split"                 => $manual_split,
+
         "baseline_rate_pct"     => $baseline_rate,
         "baseline_daily_feed_g" => $baseline_daily_g,
-        "recommendation"        =>
-            "Hệ thống đang dùng chế độ tính nội bộ dựa trên nhiệt độ, thể trạng đàn cá và chất lượng nước, chia khẩu phần thành ba bữa 40%–30%–30%. Bạn có thể dùng chế độ AI để nhận thêm gợi ý chi tiết và điều chỉnh nhẹ quanh mức này."
-    ], JSON_UNESCAPED_UNICODE);
+
+        "manual_source"         => $manual_source,
+        "manual_value"          => $manual_value,
+        "manual_meals"          => $manual_meals_meta,
+
+        "recommendation"        => $rec
+    ];
+
+    echo json_encode($output, JSON_UNESCAPED_UNICODE);
     exit;
 }
 

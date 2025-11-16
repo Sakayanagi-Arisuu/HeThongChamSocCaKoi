@@ -1,6 +1,6 @@
 // ==========================================
 // FILE: /assets/js/customer/feeding.js
-// MODULE: Feeding Calculation (full UX, V2 - auto context từ hồ + AI Learning)
+// MODULE: Feeding Calculation (full UX, V2 + Manual Pro)
 // YÊU CẦU: jQuery 3.7+ phải được load trước file này
 // ==========================================
 
@@ -418,6 +418,102 @@ $(function () {
     });
   }
 
+  // =============== Planner / Manual Pro helpers ===============
+
+  function updateManualSourceUI() {
+    const source = $("#manual-source").val() || "percent";
+    const label  = $("#manual-input-label");
+    const hint   = $("#manual-input-hint");
+
+    if (source === "percent") {
+      label.text("% tỷ lệ cho ăn (/ngày)");
+      hint.text("Ví dụ 1.5–2.5% trọng lượng/ngày cho koi khoẻ. Hệ thống sẽ clamp trong khoảng an toàn 0–3%.");
+    } else if (source === "per_fish") {
+      label.text("Gram / con / ngày");
+      hint.text("Ví dụ 1–3 g cho mỗi con mỗi ngày, tuỳ kích thước. Hệ thống sẽ tự đổi sang % trọng lượng.");
+    } else {
+      label.text("Tổng gram/ngày cho cả hồ");
+      hint.text("Ví dụ 250 g/ngày cho toàn bộ đàn. Hệ thống sẽ tự tính % so với tổng trọng lượng.");
+    }
+  }
+
+  function getManualMealsPreset(count, preset) {
+    const even = Array(count).fill(100 / count);
+    if (preset === "even") return even;
+
+    if (count === 3) {
+      if (preset === "grow")  return [40, 30, 30];
+      if (preset === "color") return [35, 25, 40];
+    }
+    return even;
+  }
+
+  function validateManualMeals() {
+    const container = $("#manual-meals-config");
+    let sum = 0;
+    const ratios = [];
+    $(".manual-meal-ratio").each(function () {
+      const v = parseFloat(this.value || "0");
+      const safe = isNaN(v) ? 0 : v;
+      ratios.push(safe);
+      sum += safe;
+    });
+    container.data("customRatios", ratios);
+    const warn = $("#manual-meals-warning");
+    if (!warn.length) return;
+    if (!ratios.length) {
+      warn.text("");
+      return;
+    }
+    if (Math.abs(sum - 100) > 0.5) {
+      warn.text(`Tổng hiện tại ${sum.toFixed(1)}%. Khi tính toán hệ thống sẽ tự chuẩn hóa về 100%.`);
+      warn.css("color", "#b33");
+    } else {
+      warn.text(`Tổng ≈ ${sum.toFixed(1)}%.`);
+      warn.css("color", "#777");
+    }
+  }
+
+  function renderManualMeals() {
+    const count   = parseInt($("#manual-meals-count").val() || "3", 10);
+    const preset  = $("#manual-meals-preset").val() || "grow";
+    const container = $("#manual-meals-config");
+    const labels  = ["Sáng", "Trưa", "Chiều", "Tối"];
+    const defaultTimes = ["08:00", "13:00", "17:00", "21:00"];
+
+    let ratios;
+    const saved = container.data("customRatios");
+    if (preset === "custom" && Array.isArray(saved) && saved.length === count) {
+      ratios = saved.slice();
+    } else {
+      ratios = getManualMealsPreset(count, preset);
+    }
+
+    let html = '<div>Chia khẩu phần theo từng cữ (tổng ≈ 100%):</div>';
+    html += '<div style="margin-top:4px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">';
+
+    for (let i = 0; i < count; i++) {
+      const label = labels[i] || `Cữ ${i + 1}`;
+      const time  = defaultTimes[i] || "08:00";
+      const ratio = ratios[i] != null ? ratios[i] : (100 / count);
+      html += `
+        <div class="feed-field" style="margin:0;">
+          <label>${label}</label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="time" class="manual-meal-time" data-idx="${i}" value="${time}" style="flex:0 0 90px;">
+            <input type="number" class="manual-meal-ratio" data-idx="${i}" value="${ratio.toFixed ? ratio.toFixed(1) : ratio}" step="0.1" style="flex:1;">
+            <span>%</span>
+          </div>
+        </div>`;
+    }
+    html += '</div><div id="manual-meals-warning" style="margin-top:4px;"></div>';
+
+    container.off("input", ".manual-meal-ratio");
+    container.html(html);
+    container.on("input", ".manual-meal-ratio", validateManualMeals);
+    validateManualMeals();
+  }
+
   // =============== Planner / Calculate ===============
 
   function openPlanner() {
@@ -435,7 +531,7 @@ $(function () {
     };
 
     const mode      = r.mode || "ai";
-    const provider  = r.provider || (mode === "manual" ? "local-rule" : "gemini");
+    const provider  = r.provider || (mode === "manual" ? "user-manual" : "gemini");
     // cached có thể là true/false, 1/0, "1"/"0" → chuẩn hoá lại
     const cached    = (r.cached === true || r.cached === 1 || r.cached === "1");
 
@@ -451,14 +547,40 @@ $(function () {
     const learningSource= r.learning_source || "none";
 
     const grams  = finalDaily || 0;
-    const split  = (Array.isArray(r.split) && r.split.length === 3) ? r.split : [0.4, 0.3, 0.3];
-    const parts  = [
-      { label: "Sáng",  pct: split[0] ?? 0.4, time: "08:00" },
-      { label: "Trưa",  pct: split[1] ?? 0.3, time: "13:00" },
-      { label: "Chiều", pct: split[2] ?? 0.3, time: "17:00" },
-    ];
 
-    // Bảng kế hoạch: căn giữa cột Khung giờ & Lượng
+    // ==== Meals / split ====
+    let splitArr = Array.isArray(r.split) && r.split.length ? r.split.slice() : [0.4, 0.3, 0.3];
+    let parts = [];
+    const defaultLabels = ["Sáng","Trưa","Chiều","Tối"];
+    const defaultTimes  = ["08:00","13:00","17:00","21:00"];
+
+    if (Array.isArray(r.manual_meals) && r.manual_meals.length && mode === "manual") {
+      const meals = r.manual_meals;
+      // nếu split cùng length thì dùng, else chuẩn hoá từ ratio trong manual_meals
+      if (!splitArr || splitArr.length !== meals.length) {
+        const ratios = meals.map(m => {
+          const v = parseFloat(m.ratio);
+          return isNaN(v) ? 0 : v;
+        });
+        let sum = ratios.reduce((a,b) => a + b, 0);
+        if (sum <= 0) sum = 1;
+        splitArr = ratios.map(v => v / sum);
+      }
+      parts = meals.map((m, idx) => ({
+        label: m.label || defaultLabels[idx] || ("Cữ " + (idx + 1)),
+        time:  m.time  || defaultTimes[idx] || "08:00",
+        pct:   splitArr[idx] ?? (1 / meals.length)
+      }));
+    } else {
+      // AI / fallback: 3 cữ mặc định
+      parts = splitArr.map((p, idx) => ({
+        label: defaultLabels[idx] || ("Cữ " + (idx + 1)),
+        time:  defaultTimes[idx]  || "08:00",
+        pct:   p
+      }));
+    }
+
+    // Bảng kế hoạch
     const tbl = parts.map((p, i) =>
       `<tr>
         <td>${i + 1} (${p.label})</td>
@@ -494,7 +616,7 @@ $(function () {
 
     // Nhãn mode
     let modeLabel = "AI (hybrid)";
-    if (mode === "manual") modeLabel = "Thủ công (rule nội bộ)";
+    if (mode === "manual") modeLabel = "Manual Pro (tự định nghĩa)";
     else if (mode === "ai-fallback") modeLabel = "AI fallback (rule nội bộ)";
 
     // helper để căn thẳng cột số bên phải
@@ -516,7 +638,7 @@ $(function () {
             ${buildCompareVal(baselineRate, baselineDaily)}
           </div>
       `;
-      const hasLearning = learningSource !== "none" && learningRate !== null && learningDaily !== null;
+      const hasLearning = learningSource !== "none" && learningRate !== null && learningDaily !== null && mode === "ai";
       if (hasLearning) {
         const deltaBadge = (!isNaN(learningDelta) && learningDelta !== 0)
           ? `<span class="insight-tag" style="margin-left:4px;">
@@ -541,7 +663,7 @@ $(function () {
 
     // Box AI Learning (nếu backend trả insight) – text thân thiện cho người dùng
     let insightBlock = "";
-    if (r.insight && typeof r.insight === "object") {
+    if (r.insight && typeof r.insight === "object" && mode === "ai") {
       const ins = r.insight;
       const ratioPct = (ins.AvgRatio != null) ? (Number(ins.AvgRatio) * 100).toFixed(1) : null;
       const growth   = (ins.GrowthPct != null) ? Number(ins.GrowthPct).toFixed(1) : null;
@@ -575,7 +697,6 @@ $(function () {
         inner += `<div style="margin-top:4px;">${ins.AdviceText}</div>`;
       }
 
-
       insightBlock = `
         <div class="insight-box">
           <div class="insight-box__head">
@@ -592,7 +713,7 @@ $(function () {
     // Cảnh báo + nút "Tính lại (bỏ cache)"
     // Chỉ hiện khi có cảnh báo từ AI HOẶC kết quả đang dùng cache
     let warningBlock = "";
-    if (r.ai_warning || cached) {
+    if ((r.ai_warning || cached) && mode === "ai") {
       const raw = r.ai_warning || "";
       const warnSafe = String(raw).replace(/[<>&]/g, function (s) {
         return { "<": "&lt;", ">": "&gt;", "&": "&amp;" }[s];
@@ -620,7 +741,7 @@ $(function () {
           <span>Kết quả tính toán</span>
           <span style="float:right">
             <span class="mode-pill-tag" data-mode="${mode}">${modeLabel}</span>
-            ${cached ? '<span class="insight-tag" style="margin-left:6px;">Cache</span>' : ''}
+            ${cached && mode === "ai" ? '<span class="insight-tag" style="margin-left:6px;">Cache</span>' : ''}
           </span>
         </div>
         <div class="feed-meta">
@@ -653,7 +774,9 @@ $(function () {
       return;
     }
     const mode       = $('input[name="calc-mode"]:checked').val() || "ai";
-    const manualRate = parseFloat($("#manual-rate").val() || "0");
+
+    const manualSource = $("#manual-source").val() || "percent";
+    const manualValue  = parseFloat($("#manual-value").val() || "0");
 
     // Dữ liệu cá: ƯU TIÊN lấy từ context (tự động), fallback về ô input (nếu có)
     const ctxFishCount = (context && context.fish_count != null) ? Number(context.fish_count) : null;
@@ -673,8 +796,31 @@ $(function () {
       mode: mode,
     };
 
-    if (mode === "manual" && manualRate > 0) {
-      payload.manual_rate_pct = manualRate;
+    if (mode === "manual") {
+      if (!manualValue || isNaN(manualValue) || manualValue <= 0) {
+        pushToast("Hãy nhập giá trị khẩu phần cho chế độ Manual Pro.", "error");
+        return;
+      }
+      payload.manual_source = manualSource;
+      payload.manual_value  = manualValue;
+
+      const meals = [];
+      $(".manual-meal-time").each(function () {
+        const idx = Number($(this).data("idx"));
+        const time = this.value || "";
+        const ratioInput = $(`.manual-meal-ratio[data-idx='${idx}']`)[0];
+        const rVal = ratioInput ? parseFloat(ratioInput.value || "0") : 0;
+        const label = $(this).closest(".feed-field").find("label").first().text() || `Cữ ${idx + 1}`;
+        meals.push({
+          index: idx + 1,
+          label: label,
+          time: time,
+          ratio: isNaN(rVal) ? 0 : rVal
+        });
+      });
+      if (meals.length) {
+        payload.manual_meals = meals;
+      }
     }
 
     if (forceRefresh) {
@@ -693,7 +839,7 @@ $(function () {
     $("#feed-result-body").html(`
       <div style="text-align:center">
         <div class="spinner"></div>
-        <div class="hint">Đang tính toán${mode==="ai" ? " bằng AI" : " (chế độ thủ công)"}...</div>
+        <div class="hint">Đang tính toán${mode==="ai" ? " bằng AI" : " (Manual Pro)"}...</div>
       </div>`);
     // Đang tính toán thì ẩn nút lưu kế hoạch
     $("#btn-save-plan").hide();
@@ -887,11 +1033,20 @@ $(function () {
   });
   $("#btn-save-plan").on("click", savePlan);
 
-  // Hiện/ẩn input % thủ công khi đổi chế độ
+  // Hiện/ẩn panel Manual Pro khi đổi chế độ
   $(document).on("change", 'input[name="calc-mode"]', function () {
     const mode = $('input[name="calc-mode"]:checked').val() || "ai";
-    $("#manual-rate-wrap").toggleClass("hidden", mode !== "manual");
+    const showManual = mode === "manual";
+    $("#manual-rate-wrap").toggleClass("hidden", !showManual);
+    if (showManual) {
+      updateManualSourceUI();
+      renderManualMeals();
+    }
   });
+
+  // Manual Pro chọn nguồn & preset
+  $(document).on("change", "#manual-source", updateManualSourceUI);
+  $(document).on("change", "#manual-meals-count, #manual-meals-preset", renderManualMeals);
 
   // “Hoàn thành tất cả” – confirm rồi gọi API
   $("#btn-done-all").on("click", function () {
@@ -960,6 +1115,10 @@ $(function () {
 
   loadPonds();
   loadPlans(true);
+
+  // Khởi tạo UI Manual Pro (để nếu user switch sang manual là có sẵn)
+  updateManualSourceUI();
+  renderManualMeals();
 
   const shouldAuto = (localStorage.getItem(SKEY.autoOpen) || "no") === "yes";
   if (shouldAuto) {
