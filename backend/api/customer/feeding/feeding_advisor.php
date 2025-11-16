@@ -322,7 +322,7 @@ if ($mode === "manual") {
 
 // 8.1. Lấy FeedingInsight mới nhất (nếu có)
 $insight             = null;
-$learning_delta_pct  = 0.0;      // đề xuất chỉnh % từ Feedi ngInsight (vd +5, -8)
+$learning_delta_pct  = 0.0;      // đề xuất chỉnh % từ FeedingInsight (vd +5, -8)
 $learning_source     = "none";
 $learning_rate       = $baseline_rate;
 $learning_daily_g    = $baseline_daily_g;
@@ -372,7 +372,7 @@ if ($baseline_rate > 0 && $learning_delta_pct != 0.0) {
 $learning_total_g = $total_weight * ($learning_rate / 100.0) * 1000.0;
 $learning_daily_g = round($learning_total_g, 2);
 
-// Chuẩn bị insightSummary cho prompt
+// Chuẩn bị insightSummary cho prompt (dùng cho AI, không hiển thị user)
 if ($insight) {
     $avgRatio = isset($insight['AvgRatio']) ? (float)$insight['AvgRatio'] : null;
     $ratioPct = $avgRatio !== null ? round($avgRatio * 100.0, 1) : null;
@@ -472,7 +472,7 @@ YÊU CẦU:
    và luôn nằm trong khoảng an toàn tổng thể khoảng 0.8×baseline đến 1.2×baseline.
    - Không được nhỏ hơn 0.1% (trừ trường hợp nhiệt độ quá thấp thì có thể về gần 0).
    - Không được lớn hơn 3.0%.
-3. Viết thêm một đoạn khuyến nghị (recommendation) bằng tiếng Việt dài khoảng 4–6 câu:
+3. Viết thêm một đoạn khuyến nghị (recommendation) bằng tiếng Việt dài khoảng 3–4 câu:
    - Giải thích vì sao tỷ lệ đề xuất là phù hợp với nhiệt độ, thể trạng, chất lượng nước và lịch sử ăn gần đây.
    - Nhấn mạnh lợi ích của việc chia khẩu phần thành ba bữa nhỏ.
    - Gợi ý người nuôi nên theo dõi hành vi ăn, màu nước và điều chỉnh tăng/giảm nhẹ (khoảng 5–10%) nếu cần.
@@ -612,10 +612,23 @@ $recommendation = trim($ai["recommendation"] ?? "");
 // Chuẩn bị insight meta cho client
 $insightMeta = null;
 if ($insight) {
+    // format dd/mm/yyyy cho UI
+    $fromDisplay = $insight['FromDate'];
+    $toDisplay   = $insight['ToDate'];
+
+    if (!empty($fromDisplay)) {
+        $dt = DateTime::createFromFormat('Y-m-d', $fromDisplay);
+        if ($dt) $fromDisplay = $dt->format('d/m/Y');
+    }
+    if (!empty($toDisplay)) {
+        $dt = DateTime::createFromFormat('Y-m-d', $toDisplay);
+        if ($dt) $toDisplay = $dt->format('d/m/Y');
+    }
+
     $insightMeta = [
         "InsightID"         => (int)$insight['InsightID'],
-        "FromDate"          => $insight['FromDate'],
-        "ToDate"            => $insight['ToDate'],
+        "FromDate"          => $fromDisplay,
+        "ToDate"            => $toDisplay,
         "Days"              => (int)$insight['Days'],
         "Samples"           => (int)$insight['Samples'],
         "AvgRatio"          => isset($insight['AvgRatio']) ? (float)$insight['AvgRatio'] : null,
@@ -623,15 +636,21 @@ if ($insight) {
         "SuggestedDeltaPct" => $learning_delta_pct,
         "WarningLevel"      => $insight['WarningLevel'],
         "WarningCode"       => $insight['WarningCode'],
+        "AdviceText"        => $insight['AdviceText'] ?? null,
     ];
 }
 
-// Nếu có clamp mạnh → báo warning
-$ai_warning = null;
+// Nếu có clamp mạnh → báo warning; NOTE: không dùng warning cho điều chỉnh nhẹ từ lịch sử
+$ai_warning    = null;
+$learning_note = null;
+
 if (abs($final_rate - $ai_rate_raw) >= 0.05) {
     $ai_warning = "Tỷ lệ AI đề xuất đã được giới hạn trong khoảng an toàn quanh mức tham chiếu (baseline {$baseline_rate_rounded}% và learning_rate {$learning_rate_rounded}%).";
-} elseif ($learning_delta_pct != 0.0) {
-    $ai_warning = "Đã áp dụng điều chỉnh nhẹ theo hành vi ăn 7 ngày gần đây (FeedingInsight: {$learning_delta_pct}%).";
+}
+
+// điều chỉnh nhẹ từ FeedingInsight chỉ là note, không phải warning
+if ($learning_delta_pct != 0.0) {
+    $learning_note = "Đã áp dụng điều chỉnh nhẹ theo hành vi ăn 7 ngày gần đây (FeedingInsight: {$learning_delta_pct}%).";
 }
 
 // ===============================================================
@@ -664,8 +683,11 @@ $output = [
     "recommendation"         => $recommendation
 ];
 
-if ($ai_warning) {
+if ($ai_warning !== null) {
     $output["ai_warning"] = $ai_warning;
+}
+if ($learning_note !== null) {
+    $output["learning_note"] = $learning_note;
 }
 
 // Lưu cache cho lần sau

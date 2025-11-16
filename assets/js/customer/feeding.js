@@ -26,6 +26,32 @@ $(function () {
 
   function qs(id) { return document.querySelector(id); }
 
+  // format "YYYY-MM-DD" -> "dd/mm/yyyy"
+  function formatDateDMY(value) {
+    if (!value) return "";
+    const s = String(value).trim();
+    if (!s) return "";
+    const datePart = s.split(" ")[0]; // bỏ phần giờ nếu có
+    const parts = datePart.split("-");
+    if (parts.length !== 3) return s; // nếu không phải dạng YYYY-MM-DD thì giữ nguyên
+    const [y, m, d] = parts;
+    const dd = d.padStart(2, "0");
+    const mm = m.padStart(2, "0");
+    return `${dd}/${mm}/${y}`;
+  }
+
+  // format "YYYY-MM-DD HH:MM:SS" -> "dd/mm/yyyy HH:MM"
+  function formatDateTimeDMY(value) {
+    if (!value) return "";
+    const s = String(value).trim();
+    if (!s) return "";
+    const [datePart, timePartRaw] = s.split(" ");
+    const base = formatDateDMY(datePart);
+    if (!timePartRaw) return base;
+    const hhmm = timePartRaw.slice(0, 5); // HH:MM
+    return `${base} ${hhmm}`;
+  }
+
   function pushToast(msg, type = "info", timeout = 3000) {
     let wrap = document.getElementById("feed-toast");
     if (!wrap) {
@@ -269,17 +295,29 @@ $(function () {
     `).join("");
   }
 
-  function openPlanDetail(planId) {
+  // readOnly = true khi mở từ lịch sử (chỉ xem, không cho sửa)
+  function openPlanDetail(planId, readOnly = false) {
     viewingPlanId = planId;
     $("#feed-detail-body").html(`<div class="hint">Đang tải chi tiết...</div>`);
     openModal("#feed-detail-modal");
+
     $.get(apiBase + "get_plan.php", { plan_id: planId }, function (res) {
       if (!res.success) {
         pushToast(res.error || "Không tải được kế hoạch", "error");
         return;
       }
+
       const plan   = res.plan;
       const events = res.events || [];
+      const isReadOnly = readOnly || plan.Status !== "active";
+
+      // Ẩn nút "Đánh dấu hoàn thành tất cả" nếu plan không phải active
+      if (isReadOnly) {
+        $("#btn-done-all").hide();
+      } else {
+        $("#btn-done-all").show();
+      }
+
       const meta = `
         <div class="result-box">
           <div class="result-head">Kế hoạch: ${plan.Objective} • ${statusPill(plan.Status)}</div>
@@ -289,48 +327,75 @@ $(function () {
           </div>
         </div>`;
 
+      const obsMap = {
+        normal: "Bình thường",
+        fast:   "Ăn rất nhanh",
+        slow:   "Ăn chậm",
+        skip:   "Bỏ cữ / ăn rất ít"
+      };
+
       const rows = events.map(e => {
         const obs  = e.Observation || "";
-        const left = e.LeftoverFlag == 1 ? "checked" : "";
+        const leftChecked = e.LeftoverFlag == 1 ? "checked" : "";
+        const obsLabel = obsMap[obs] || "";
+        const timeStr = formatDateTimeDMY(e.ScheduledAt); // dd/mm/yyyy HH:MM
+
+        if (isReadOnly) {
+          // Chế độ chỉ xem cho lịch sử
+          return `
+            <tr>
+              <td>${e.FeedIndex}</td>
+              <td>${timeStr}</td>
+              <td class="num">${e.AmountExpected}</td>
+              <td class="actual-cell" style="text-align:center">
+                ${e.AmountGiven != null ? e.AmountGiven : "-"}
+              </td>
+              <td>${obsLabel || "-"}</td>
+              <td>${e.LeftoverFlag == 1 ? "Có" : "Không"}</td>
+              <td></td>
+            </tr>`;
+        }
+
+        // Chế độ bình thường (cho phép chỉnh)
         return `
-        <tr>
-          <td>${e.FeedIndex}</td>
-          <td>${e.ScheduledAt}</td>
-          <td class="num">${e.AmountExpected}</td>
-          <td>
-            <input type="number" class="amountGiven" data-id="${e.EventID}"
-                   value="${e.AmountGiven ?? ""}" placeholder="g">
-          </td>
-          <td>
-            <select class="obsSelect" data-id="${e.EventID}">
-              <option value="">-- Chọn --</option>
-              <option value="normal" ${obs === "normal" ? "selected" : ""}>Bình thường</option>
-              <option value="fast"   ${obs === "fast"   ? "selected" : ""}>Ăn rất nhanh</option>
-              <option value="slow"   ${obs === "slow"   ? "selected" : ""}>Ăn chậm</option>
-              <option value="skip"   ${obs === "skip"   ? "selected" : ""}>Bỏ cữ / ăn rất ít</option>
-            </select>
-          </td>
-          <td>
-            <label class="leftover-flag-label">
-              <input type="checkbox" class="leftoverFlag" data-id="${e.EventID}" ${left}>
-              Dư cám
-            </label>
-          </td>
-          <td>
-            <button class="btn btn-primary btn-xs act-save-event" data-id="${e.EventID}">
-              ${e.ExecutedAt ? "✅" : "Lưu"}
-            </button>
-          </td>
-        </tr>`;
+          <tr>
+            <td>${e.FeedIndex}</td>
+            <td>${timeStr}</td>
+            <td class="num">${e.AmountExpected}</td>
+            <td class="actual-cell" style="text-align:center">
+              <input type="number" class="amountGiven" data-id="${e.EventID}"
+                     value="${e.AmountGiven ?? ""}" placeholder="g">
+            </td>
+            <td>
+              <select class="obsSelect" data-id="${e.EventID}">
+                <option value="">-- Chọn --</option>
+                <option value="normal" ${obs === "normal" ? "selected" : ""}>Bình thường</option>
+                <option value="fast"   ${obs === "fast"   ? "selected" : ""}>Ăn rất nhanh</option>
+                <option value="slow"   ${obs === "slow"   ? "selected" : ""}>Ăn chậm</option>
+                <option value="skip"   ${obs === "skip"   ? "selected" : ""}>Bỏ cữ / ăn rất ít</option>
+              </select>
+            </td>
+            <td>
+              <label class="leftover-flag-label">
+                <input type="checkbox" class="leftoverFlag" data-id="${e.EventID}" ${leftChecked}>
+                Dư cám
+              </label>
+            </td>
+            <td>
+              <button class="btn btn-primary btn-xs act-save-event" data-id="${e.EventID}">
+                ${e.ExecutedAt ? "✅" : "Lưu"}
+              </button>
+            </td>
+          </tr>`;
       }).join("");
 
       const table = `
         <table class="event-table" style="margin-top:10px">
           <tr>
             <th>Cữ</th>
-            <th>Giờ</th>
+            <th style="text-align:center">Thời gian</th>
             <th>Đề xuất (g)</th>
-            <th>Thực tế (g)</th>
+            <th style="text-align:center">Thực tế (g)</th>
             <th>Tình trạng ăn</th>
             <th>Dư cám?</th>
             <th></th>
@@ -339,6 +404,17 @@ $(function () {
         </table>`;
 
       $("#feed-detail-body").html(meta + table);
+
+      // Chuẩn lại style nút đã lưu (icon xanh lá, không nền) cho plan đang chạy
+      if (!isReadOnly) {
+        $("#feed-detail-body .act-save-event").each(function () {
+          if ($(this).text().trim() === "✅") {
+            this.style.background = "transparent";
+            this.style.border = "none";
+            this.style.color = "var(--green)";
+          }
+        });
+      }
     });
   }
 
@@ -360,7 +436,8 @@ $(function () {
 
     const mode      = r.mode || "ai";
     const provider  = r.provider || (mode === "manual" ? "local-rule" : "gemini");
-    const cached    = !!r.cached;
+    // cached có thể là true/false, 1/0, "1"/"0" → chuẩn hoá lại
+    const cached    = (r.cached === true || r.cached === 1 || r.cached === "1");
 
     const finalRate     = asNum(r.feed_rate_pct)          ?? 0;
     const finalDaily    = asNum(r.daily_feed_g)           ?? 0;
@@ -381,11 +458,12 @@ $(function () {
       { label: "Chiều", pct: split[2] ?? 0.3, time: "17:00" },
     ];
 
+    // Bảng kế hoạch: căn giữa cột Khung giờ & Lượng
     const tbl = parts.map((p, i) =>
       `<tr>
         <td>${i + 1} (${p.label})</td>
-        <td>${p.time}</td>
-        <td class="num">${(grams * p.pct).toFixed(1)}</td>
+        <td style="text-align:center">${p.time}</td>
+        <td style="text-align:center">${(grams * p.pct).toFixed(1)}</td>
       </tr>`
     ).join("");
 
@@ -419,6 +497,15 @@ $(function () {
     if (mode === "manual") modeLabel = "Thủ công (rule nội bộ)";
     else if (mode === "ai-fallback") modeLabel = "AI fallback (rule nội bộ)";
 
+    // helper để căn thẳng cột số bên phải
+    const buildCompareVal = (rate, daily, extraHtml = "") => `
+      <span class="feed-compare__val"
+            style="display:inline-flex;justify-content:flex-end;align-items:center;gap:6px;min-width:220px;">
+        <span>${rate.toFixed(2)}% • ${daily.toFixed(1)} g/ngày</span>
+        ${extraHtml}
+      </span>
+    `;
+
     // So sánh Baseline / Learning / Final
     let compareHtml = "";
     if (baselineRate !== null && baselineDaily !== null) {
@@ -426,59 +513,74 @@ $(function () {
         <div class="feed-compare">
           <div class="feed-compare__row">
             <span>Tham chiếu (rule nội bộ)</span>
-            <span>${baselineRate.toFixed(2)}% • ${baselineDaily.toFixed(1)} g/ngày</span>
+            ${buildCompareVal(baselineRate, baselineDaily)}
           </div>
       `;
       const hasLearning = learningSource !== "none" && learningRate !== null && learningDaily !== null;
       if (hasLearning) {
         const deltaBadge = (!isNaN(learningDelta) && learningDelta !== 0)
-          ? '<span class="insight-tag" style="margin-left:6px;">' +
-              (learningDelta > 0 ? "↑ +" : "↓ ") + learningDelta.toFixed(1) + "%</span>"
+          ? `<span class="insight-tag" style="margin-left:4px;">
+               ${learningDelta > 0 ? "↑ +" : "↓ "}${learningDelta.toFixed(1)}%
+             </span>`
           : "";
         compareHtml += `
           <div class="feed-compare__row">
             <span>Điều chỉnh từ lịch sử</span>
-            <span>${learningRate.toFixed(2)}% • ${learningDaily.toFixed(1)} g/ngày
-              ${deltaBadge}
-            </span>
+            ${buildCompareVal(learningRate, learningDaily, deltaBadge)}
           </div>
         `;
       }
       compareHtml += `
           <div class="feed-compare__row">
             <span>Kết quả áp dụng</span>
-            <span><b>${finalRate.toFixed(2)}%</b> • <b>${finalDaily.toFixed(1)} g/ngày</b></span>
+            ${buildCompareVal(finalRate, finalDaily)}
           </div>
         </div>
       `;
     }
 
-    // Box AI Learning (nếu backend trả insight)
+    // Box AI Learning (nếu backend trả insight) – text thân thiện cho người dùng
     let insightBlock = "";
     if (r.insight && typeof r.insight === "object") {
       const ins = r.insight;
       const ratioPct = (ins.AvgRatio != null) ? (Number(ins.AvgRatio) * 100).toFixed(1) : null;
       const growth   = (ins.GrowthPct != null) ? Number(ins.GrowthPct).toFixed(1) : null;
+      const deltaRaw = (ins.SuggestedDeltaPct != null) ? Number(ins.SuggestedDeltaPct) : null;
 
       let inner = "";
       if (ins.FromDate && ins.ToDate) {
-        inner += `<div>Khoảng phân tích: <b>${ins.FromDate}</b> → <b>${ins.ToDate}</b> (${ins.Days || "-"} ngày, ${ins.Samples || "-"} cữ ăn)</div>`;
+        const fromLabel = formatDateDMY(ins.FromDate);
+        const toLabel   = formatDateDMY(ins.ToDate);
+        inner += `<div>Khoảng thời gian AI xem xét: <b>${fromLabel}</b> → <b>${toLabel}</b> (${ins.Days || "-"} ngày, ${ins.Samples || "-"} cữ ăn được ghi nhận)</div>`;
       }
       if (ratioPct) {
-        inner += `<div>Trung bình thực tế / đề xuất ≈ <b>${ratioPct}%</b></div>`;
+        inner += `<div>Trung bình lượng cho ăn thực tế so với đề xuất ≈ <b>${ratioPct}%</b></div>`;
       }
       if (growth !== null) {
-        inner += `<div>Tăng trưởng ước tính ≈ <b>${growth}%</b></div>`;
+        inner += `<div>Tăng trưởng ước tính của đàn cá ≈ <b>${growth}%</b></div>`;
       }
-      if (ins.AdviceText) {
+
+      if (deltaRaw !== null && !isNaN(deltaRaw) && deltaRaw !== 0) {
+        const dir    = deltaRaw > 0 ? "tăng" : "giảm";
+        const arrow  = deltaRaw > 0 ? "↑" : "↓";
+        const absPct = Math.abs(deltaRaw).toFixed(1);
+        inner += `
+          <div>AI gợi ý ${dir} nhẹ khoảng <b>${absPct}%</b> so với mức tham chiếu
+            <span class="insight-tag" style="margin-left:4px;">${arrow} ${deltaRaw > 0 ? "+" : "-"}${absPct}%</span>
+          </div>`;
+      }
+
+      // Chỉ chèn AdviceText khi là cảnh báo "overfeed_no_growth"
+      if (ins.WarningCode === "overfeed_no_growth" && ins.AdviceText) {
         inner += `<div style="margin-top:4px;">${ins.AdviceText}</div>`;
       }
+
 
       insightBlock = `
         <div class="insight-box">
           <div class="insight-box__head">
             <span class="material-icons">analytics</span>
-            <span>AI học từ FeedingEvent &amp; KoiGrowthHistory</span>
+            <span>Gợi ý điều chỉnh từ lịch sử cho ăn gần đây</span>
           </div>
           <div class="insight-box__body">
             ${inner}
@@ -488,6 +590,7 @@ $(function () {
     }
 
     // Cảnh báo + nút "Tính lại (bỏ cache)"
+    // Chỉ hiện khi có cảnh báo từ AI HOẶC kết quả đang dùng cache
     let warningBlock = "";
     if (r.ai_warning || cached) {
       const raw = r.ai_warning || "";
@@ -527,7 +630,11 @@ $(function () {
         ${metaSecondRow}
         ${compareHtml}
         <table style="margin-top:10px;">
-          <tr><th>Cữ</th><th>Khung giờ</th><th>Lượng (g)</th></tr>
+          <tr>
+            <th>Cữ</th>
+            <th style="text-align:center">Khung giờ</th>
+            <th style="text-align:center">Lượng (g)</th>
+          </tr>
           ${tbl}
         </table>
         ${recText ? `<div class="hint" style="margin-top:8px">${recText}</div>` : ""}
@@ -588,6 +695,8 @@ $(function () {
         <div class="spinner"></div>
         <div class="hint">Đang tính toán${mode==="ai" ? " bằng AI" : " (chế độ thủ công)"}...</div>
       </div>`);
+    // Đang tính toán thì ẩn nút lưu kế hoạch
+    $("#btn-save-plan").hide();
     openModal("#feed-result-modal");
 
     $.ajax({
@@ -598,6 +707,8 @@ $(function () {
       success: function (res) {
         if (!res.success) {
           pushToast(res.error || "Tính toán thất bại", "error");
+          $("#feed-result-body").html(`<div class="hint">Không tính được kế hoạch, vui lòng thử lại sau.</div>`);
+          $("#btn-save-plan").hide();
           return;
         }
         calcResult = Object.assign({}, res, {
@@ -611,9 +722,13 @@ $(function () {
           mode:         payload.mode
         });
         renderCalcResult(calcResult);
+        // Có kết quả rồi mới cho lưu
+        $("#btn-save-plan").show();
       },
       error: function () {
         pushToast("Lỗi kết nối máy chủ", "error");
+        $("#feed-result-body").html(`<div class="hint">Không kết nối được tới máy chủ.</div>`);
+        $("#btn-save-plan").hide();
       }
     });
   }
@@ -706,41 +821,46 @@ $(function () {
   }
 
   function saveEventRow(eventId) {
-  const given    = Number($(`.amountGiven[data-id='${eventId}']`).val() || 0);
-  const obs      = $(`.obsSelect[data-id='${eventId}']`).val() || "";
-  const leftover = $(`.leftoverFlag[data-id='${eventId}']`).is(":checked") ? 1 : 0;
+    const given    = Number($(`.amountGiven[data-id='${eventId}']`).val() || 0);
+    const obs      = $(`.obsSelect[data-id='${eventId}']`).val() || "";
+    const leftover = $(`.leftoverFlag[data-id='${eventId}']`).is(":checked") ? 1 : 0;
 
-  $.ajax({
-    url: apiBase + "update_event.php",
-    method: "POST",
-    contentType: "application/json",
-    data: JSON.stringify({
-      event_id: eventId,
-      amount_given: given,
-      observation: obs,
-      leftover_flag: leftover
-    }),
-    success: function (res) {
-      if (!res.success) {
-        pushToast(res.error || "Cập nhật thất bại", "error");
-        return;
+    $.ajax({
+      url: apiBase + "update_event.php",
+      method: "POST",
+      contentType: "application/json",
+      data: JSON.stringify({
+        event_id: eventId,
+        amount_given: given,
+        observation: obs,
+        leftover_flag: leftover
+      }),
+      success: function (res) {
+        if (!res.success) {
+          pushToast(res.error || "Cập nhật thất bại", "error");
+          return;
+        }
+
+        const btn = document.querySelector(`.act-save-event[data-id='${eventId}']`);
+        if (btn) {
+          btn.textContent = "✅";
+          btn.classList.remove("btn-primary");
+          btn.style.background = "transparent";
+          btn.style.border = "none";
+          btn.style.color = "var(--green)";
+        }
+
+        if (res.all_done) {
+          // Đây là cữ cuối cùng trong ngày → plan đã được đánh dấu done + AI learn
+          pushToast("Đã lưu toàn bộ cữ ăn. Kế hoạch được đánh dấu hoàn thành & AI đang học lại.", "success");
+          loadPlans(true);
+          closeModal("#feed-detail-modal");
+        } else {
+          pushToast("Đã cập nhật cữ ăn.", "success");
+        }
       }
-
-      const btn = document.querySelector(`.act-save-event[data-id='${eventId}']`);
-      if (btn) btn.textContent = "✅";
-
-      if (res.all_done) {
-        // Đây là cữ cuối cùng trong ngày → plan đã được đánh dấu done + AI learn
-        pushToast("Đã lưu toàn bộ cữ ăn. Kế hoạch được đánh dấu hoàn thành & AI đang học lại.", "success");
-        loadPlans(true);
-        closeModal("#feed-detail-modal");
-      } else {
-        pushToast("Đã cập nhật cữ ăn.", "success");
-      }
-    }
-  });
-}
-
+    });
+  }
 
   // =============== Bind UI ===============
 
@@ -784,16 +904,26 @@ $(function () {
 
   // Delegated actions
   $(document).on("click", ".act-plan-detail", function () {
-    openPlanDetail($(this).data("id"));
+    const id = $(this).data("id");
+    const inHistory = $(this).closest("#feed-history-modal").length > 0;
+
+    // Nếu bấm từ modal lịch sử thì đóng modal lịch sử trước để modal chi tiết nổi lên trên
+    if (inHistory) {
+      closeModal("#feed-history-modal");
+    }
+    openPlanDetail(id, inHistory);
   });
+
   $(document).on("click", ".act-plan-done", function () {
     const id = $(this).data("id");
     showConfirm("Xác nhận", "Đánh dấu hoàn tất kế hoạch này?", () => markPlanDone(id));
   });
+
   $(document).on("click", ".act-plan-cancel", function () {
     const id = $(this).data("id");
     showConfirm("Xác nhận", "Hủy kế hoạch này?", () => cancelPlan(id));
   });
+
   $(document).on("click", ".act-save-event", function () {
     saveEventRow($(this).data("id"));
   });
@@ -849,6 +979,7 @@ $(function () {
     }, 1500);
   }
 
+  // Auto refresh mini plans mỗi 60s
   setInterval(() => {
     if (rightOpen) loadPlans(true);
   }, 60000);

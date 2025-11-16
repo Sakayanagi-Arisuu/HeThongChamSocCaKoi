@@ -865,6 +865,34 @@ body {
 .feed-compare__row span:first-child{
   color:var(--muted);
 }
+/* Căn thẳng cột số trong phần so sánh, kể cả khi có badge +/-x% */
+.feed-compare__val{
+  position: relative;
+  display: block !important;        /* override inline-flex trong JS */
+  min-width: 220px;                 /* giữ đúng với JS */
+  text-align: right;                /* số căn phải */
+  padding-right: 56px;              /* chừa chỗ cho badge (↑/↓ x%) */
+}
+
+.feed-compare__val > span:first-child{
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-compare__val .insight-tag{
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+/* Tuỳ chọn: trên màn nhỏ bớt padding để đỡ chật */
+@media (max-width: 480px){
+  .feed-compare__val{
+    padding-right: 48px;
+  }
+}
 
 /* ========= AI Learning box ========= */
 .insight-box{
@@ -895,4 +923,8 @@ body {
   color:var(--primary);
   font-size:11px;
   font-weight:500;
+}
+/* Ẩn badge % trong box "Gợi ý điều chỉnh từ lịch sử cho ăn gần đây" */
+.insight-box__body .insight-tag{
+  display: none;
 }

@@ -242,24 +242,14 @@ foreach ($byPond as $pondId => $rows) {
     $delta = clamp($delta, -20, 20);
 
     // -------- AdviceText (text cho user) --------
-    $Advice = "Trong $days ngày gần đây, lượng cho ăn thực tế trung bình đạt "
-            . round($avgRatio * 100, 1) . "% so với lượng đề xuất. ";
-
-    if ($delta > 2) {
-        $Advice .= "AI đề xuất TĂNG nhẹ tỷ lệ cho ăn thêm khoảng " . round($delta, 1) . "%. ";
-    } elseif ($delta < -2) {
-        $Advice .= "AI đề xuất GIẢM nhẹ tỷ lệ cho ăn khoảng " . abs(round($delta, 1)) . "%. ";
-    } else {
-        $Advice .= "Lượng cho ăn khá ổn định, không cần điều chỉnh mạnh. ";
-    }
-
-    if ($growth !== null) {
-        $Advice .= "Tăng trưởng trung bình ước tính " . round($growth, 1) . "%. ";
-    }
+    // Mặc định không thêm lời khuyên dài, tránh trùng với UI phía trên.
+    // Chỉ khi cá ăn nhiều nhưng không tăng trưởng mới in 1 dòng cảnh báo.
+    $Advice = "";
 
     if ($warningCode === "overfeed_no_growth") {
-        $Advice .= "Lưu ý: Cá được cho ăn nhiều nhưng tăng trưởng thấp — hãy kiểm tra nước và hệ lọc.";
+        $Advice = "Lưu ý: Cá được cho ăn nhiều nhưng tăng trưởng thấp — hãy kiểm tra nước và hệ lọc.";
     }
+
 
     // -------- Lưu FeedingInsight --------
     $ins = $conn->prepare("
