@@ -125,6 +125,15 @@ function openWaterForm(mode, rec = {}) {
       form.elements["RecordedAt"].value = rec.RecordedAt.replace(" ", "T").slice(0, 16);
     }
     form.elements["ParameterID"].value = rec.ParameterID || "";
+  } else {
+    // mặc định thời điểm ghi = thời gian hiện tại (local)
+    const recordedInput = form.elements["RecordedAt"];
+    if (recordedInput) {
+      const now = new Date();
+      const tzOffset = now.getTimezoneOffset() * 60000;
+      const localISO = new Date(now - tzOffset).toISOString().slice(0, 16);
+      recordedInput.value = localISO;
+    }
   }
 }
 function closeWaterForm() {
@@ -139,11 +148,29 @@ async function submitWaterForm(e) {
   const fd = new FormData(form);
   fd.append("PondID", selectedPond);
 
-  // chặn giá trị âm
+  // Giới hạn tự nhiên (rộng, khả thi về vật lý)
+  const limits = {
+    pH: [0, 14],
+    Temperature: [-50, 150],
+    Ammonia: [0, 1000],
+    Nitrite: [0, 1000],
+    Nitrate: [0, 10000],
+    Oxygen: [0, 100],
+    CO2: [0, 10000],
+    Salt: [0, 40],
+    GH: [0, 100],
+    CH: [0, 100] // KH (°dKH)
+  };
+
   for (const [key, value] of fd.entries()) {
-    if (["pH","Temperature","Ammonia","Nitrite","Nitrate","Oxygen","CO2","GH","KH","Salt"].includes(key)) {
-      const num = parseFloat(value);
-      if (!isNaN(num) && num < 0) { alert(`Giá trị "${key}" không thể âm (${value}).`); return; }
+    if (!Object.prototype.hasOwnProperty.call(limits, key)) continue;
+    if (value === '' || value === null || value === undefined) continue;
+    const num = parseFloat(value);
+    if (isNaN(num)) continue;
+    const [min, max] = limits[key];
+    if (num < min || num > max) {
+      alert(`Giá trị "${key}" phải nằm trong khoảng ${min} đến ${max}. (Bạn nhập: ${value})`);
+      return;
     }
   }
 
@@ -283,7 +310,7 @@ function showAISuggestion(text) {
 
 /* ========= Misc ========= */
 function fmt(v){ return v===null||v===undefined||v===''?'-':v; }
-function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
 function emptyBlock(msg){
   return `<div class="empty-wrap">
     <svg width="90" height="64" viewBox="0 0 24 24"><path fill="#cfd8dc" d="M5 20h14a2 2 0 0 0 2-2v-7h-4l-2-3H9L7 11H3v7a2 2 0 0 0 2 2"/></svg>

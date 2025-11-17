@@ -54,26 +54,51 @@ include '../../includes/navbar.php';
     <form id="water-form" class="form-grid">
       <!-- các name trùng backend -->
       <input type="hidden" name="ParameterID">
-      <!-- Cột trái -->
-      <label>pH:<input name="pH" type="number" step="0.1"></label>
-      <label>Nhiệt độ (°C):<input name="Temperature" type="number" step="0.1"></label>
 
-      <label>Ammonia (mg/L):<input name="Ammonia" type="number" step="0.01"></label>
-      <label>Nitrite (mg/L):<input name="Nitrite" type="number" step="0.001"></label>
+      <!-- Các trường khớp với card hiển thị -->
+      <label>pH:
+        <input name="pH" type="number" step="0.1" min="0" max="14">
+      </label>
 
-      <label>Nitrate (mg/L):<input name="Nitrate" type="number" step="0.1"></label>
-      <label>Phosphate (mg/L):<input name="Phosphate" type="number" step="0.1"></label>
+      <label>Nhiệt độ (°C):
+        <input name="Temperature" type="number" step="0.1" min="-50" max="150">
+      </label>
 
-      <label>Độ cứng (GH/KH):<input name="Hardness" type="number" step="0.1"></label>
-      <label>Muối (%):<input name="Salt" type="number" step="0.001"></label>
+      <label>Ammonia (mg/L):
+        <input name="Ammonia" type="number" step="0.01" min="0" max="1000">
+      </label>
 
-      <label>Oxy hòa tan (mg/L):<input name="Oxygen" type="number" step="0.1"></label>
-      <label>CO₂ (mg/L):<input name="CO2" type="number" step="0.1"></label>
+      <label>Nitrite (mg/L):
+        <input name="Nitrite" type="number" step="0.001" min="0" max="1000">
+      </label>
 
-      <label>CH (°dKH):<input name="CH" type="number" step="0.1"></label>
-      <label>GH (°dGH):<input name="GH" type="number" step="0.1"></label>
+      <label>Nitrate (mg/L):
+        <input name="Nitrate" type="number" step="0.1" min="0" max="10000">
+      </label>
 
-      <label style="grid-column:span 2;">Ghi chú:<textarea name="Note" rows="2"></textarea></label>
+      <label>Muối (%):
+        <input name="Salt" type="number" step="0.001" min="0" max="40">
+      </label>
+
+      <label>Oxy hòa tan (mg/L):
+        <input name="Oxygen" type="number" step="0.1" min="0" max="100">
+      </label>
+
+      <label>CO₂ (mg/L):
+        <input name="CO2" type="number" step="0.1" min="0" max="10000">
+      </label>
+
+      <label>KH (°dKH):
+        <input name="CH" type="number" step="0.1" min="0" max="100">
+      </label>
+
+      <label>GH (°dGH):
+        <input name="GH" type="number" step="0.1" min="0" max="100">
+      </label>
+
+      <label style="grid-column:span 2;">Ghi chú:
+        <textarea name="Note" rows="2"></textarea>
+      </label>
 
       <label style="grid-column:span 2;">Thời điểm ghi:
         <input name="RecordedAt" type="datetime-local">

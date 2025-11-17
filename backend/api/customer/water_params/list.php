@@ -46,11 +46,8 @@ try {
     $data[] = $r;
   }
 
-  if (empty($data)) {
-    echo json_encode(['error' => 'Chưa có dữ liệu thông số nước'], JSON_UNESCAPED_UNICODE);
-  } else {
-    echo json_encode($data, JSON_UNESCAPED_UNICODE);
-  }
+  // Luôn trả về mảng (kể cả khi rỗng) để frontend tự xử lý
+  echo json_encode($data, JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
   fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
