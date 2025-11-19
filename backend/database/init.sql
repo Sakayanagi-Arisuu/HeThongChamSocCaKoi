@@ -563,3 +563,27 @@ CREATE TABLE IF NOT EXISTS CommunityReport (
   INDEX (TargetType, TargetID),
   INDEX (Status)
 );
+
+-- Chống brute-force.
+CREATE TABLE LoginAttempts (
+    AttemptID INT AUTO_INCREMENT PRIMARY KEY,
+    IPAddress VARCHAR(45) NOT NULL,
+    UserAgent VARCHAR(255) NOT NULL,
+    Attempts INT DEFAULT 1,
+    LastAttempt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    LockedUntil TIMESTAMP NULL,
+    INDEX (IPAddress),
+    INDEX (UserAgent),
+    INDEX (LockedUntil)
+);
+-- Remember me 
+CREATE TABLE IF NOT EXISTS RememberTokens (
+    TokenID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    TokenHash VARCHAR(255) NOT NULL,
+    ExpiresAt DATETIME NOT NULL,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    INDEX (UserID),
+    INDEX (TokenHash)
+);

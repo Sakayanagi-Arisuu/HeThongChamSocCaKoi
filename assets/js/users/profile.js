@@ -1,10 +1,41 @@
 document.addEventListener("DOMContentLoaded", () => {
   loadProfile();
 
-  document.getElementById("avatarBtn").onclick = () => document.getElementById("avatarInput").click();
+  document.getElementById("avatarBtn").onclick = () =>
+    document.getElementById("avatarInput").click();
   document.getElementById("avatarInput").onchange = uploadAvatar;
   document.getElementById("passwordForm").onsubmit = changePassword;
 });
+
+/* ======= HÀM XỬ LÝ URL AVATAR (Google / Local) ======= */
+/* ======= HÀM XỬ LÝ URL AVATAR (Google / Local) ======= */
+function resolveAvatarUrl(rawUrl) {
+  if (!rawUrl) {
+    // Nếu không có avatar -> dùng ảnh mặc định của hệ thống
+    return "/HeThongChamSocCaKoi/uploads/avatars/default.png";
+  }
+
+  rawUrl = rawUrl.trim();
+
+  // Trường hợp backend trả về dạng "/https://lh3.googleusercontent.com/..."
+  if (rawUrl.startsWith("/https://") || rawUrl.startsWith("/http://")) {
+    rawUrl = rawUrl.slice(1); // bỏ dấu "/" đầu
+  }
+
+  // Nếu là URL tuyệt đối (Google, CDN, vv.)
+  if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
+    return rawUrl;
+  }
+
+  // Nếu đã là path bắt đầu bằng "/" thì dùng luôn (local)
+  if (rawUrl.startsWith("/")) {
+    return rawUrl;
+  }
+
+  // Còn lại là path tương đối trong hệ thống -> thêm base path
+  return "/HeThongChamSocCaKoi/" + rawUrl;
+}
+
 
 /* ======= TOAST FUNCTION ======= */
 function showToast(message, type = "success") {
@@ -19,10 +50,12 @@ function showToast(message, type = "success") {
 /* ======= LOAD PROFILE ======= */
 function loadProfile() {
   fetch("/HeThongChamSocCaKoi/backend/api/users/profile/get_info.php")
-    .then(r => r.json())
-    .then(u => {
+    .then((r) => r.json())
+    .then((u) => {
       if (u.error) return showToast(u.error, "error");
-      document.getElementById("profile-avatar").src = u.AvatarURL + "?v=" + Date.now();
+
+      const avatarEl = document.getElementById("profile-avatar");
+      avatarEl.src = resolveAvatarUrl(u.AvatarURL) + "?v=" + Date.now();
 
       const formHTML = `
         <form id="infoForm">
@@ -47,10 +80,10 @@ function updateInfo(e) {
   const data = Object.fromEntries(new FormData(e.target).entries());
   fetch("/HeThongChamSocCaKoi/backend/api/users/profile/update_info.php", {
     method: "POST",
-    body: JSON.stringify(data)
+    body: JSON.stringify(data),
   })
-    .then(r => r.json())
-    .then(res => {
+    .then((r) => r.json())
+    .then((res) => {
       if (res.success) showToast("Cập nhật thành công!", "success");
       else showToast(res.error || "Lỗi cập nhật", "error");
     });
@@ -61,12 +94,13 @@ function uploadAvatar() {
   const formData = new FormData(document.getElementById("avatarForm"));
   fetch("/HeThongChamSocCaKoi/backend/api/users/profile/upload_avatar.php", {
     method: "POST",
-    body: formData
+    body: formData,
   })
-    .then(r => r.json())
-    .then(res => {
+    .then((r) => r.json())
+    .then((res) => {
       if (res.success) {
-        document.getElementById("profile-avatar").src = res.avatar + "?v=" + Date.now();
+        const avatarEl = document.getElementById("profile-avatar");
+        avatarEl.src = resolveAvatarUrl(res.avatar) + "?v=" + Date.now();
         showToast("Ảnh đại diện đã được cập nhật!", "success");
       } else showToast(res.error, "error");
     });
@@ -78,10 +112,10 @@ function changePassword(e) {
   const data = Object.fromEntries(new FormData(e.target).entries());
   fetch("/HeThongChamSocCaKoi/backend/api/users/profile/change_password.php", {
     method: "POST",
-    body: JSON.stringify(data)
+    body: JSON.stringify(data),
   })
-    .then(r => r.json())
-    .then(res => {
+    .then((r) => r.json())
+    .then((res) => {
       if (res.success) {
         showToast("Đổi mật khẩu thành công!", "success");
         closePasswordModal();
