@@ -33,10 +33,10 @@ document.getElementById('registerForm').addEventListener('submit', async functio
         if (input) input.classList.add('is-invalid');
         showMessage('error', 'Vui lòng nhập số điện thoại hợp lệ (9–12 số).');
         hasError = true;
-    } else if (password.length < 8) {
+    } else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password)) {
         const input = form.querySelector('[name="password"]');
         if (input) input.classList.add('is-invalid');
-        showMessage('error', 'Mật khẩu phải có ít nhất 8 ký tự.');
+        showMessage('error', 'Mật khẩu phải có ít nhất 8 ký tự, bao gồm chữ thường, chữ hoa và số.');
         hasError = true;
     } else if (password !== confirm) {
         const input = form.querySelector('[name="confirm_password"]');

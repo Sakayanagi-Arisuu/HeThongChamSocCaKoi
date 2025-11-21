@@ -66,8 +66,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($result->num_rows === 1) {
         $user = $result->fetch_assoc();
 
+        // Chưa xác minh email
+        if (isset($user['EmailVerified']) && (int)$user['EmailVerified'] === 0) {
+            $errorCode = 'unverified';
+        }
         // Tài khoản bị vô hiệu hóa
-        if (isset($user['IsActive']) && (int)$user['IsActive'] === 0) {
+        elseif (isset($user['IsActive']) && (int)$user['IsActive'] === 0) {
             $errorCode = 'disabled';
         } else {
             // Kiểm tra mật khẩu

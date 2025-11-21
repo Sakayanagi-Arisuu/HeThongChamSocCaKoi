@@ -108,21 +108,32 @@ CREATE TABLE OrderDetail (
 -- THANH TOÁN (ĐÃ RÚT GỌN & ĐỦ DÙNG)
 -- ===================================
 CREATE TABLE Payment (
-    PaymentID INT AUTO_INCREMENT PRIMARY KEY,
-    UserID INT NOT NULL,
-    OrderID INT NOT NULL,
+    PaymentID INT(11) AUTO_INCREMENT PRIMARY KEY,
+    UserID INT(11) NOT NULL,
+    OrderID INT(11) NOT NULL,
+
     PaymentDate DATETIME DEFAULT CURRENT_TIMESTAMP,
-    PaymentMethod VARCHAR(50),                    -- ví dụ: 'VNPay', 'VietQR'
-    Provider ENUM('vnpay','vietqr') DEFAULT 'vnpay', -- cổng đang dùng
-    PaymentStatus VARCHAR(50) DEFAULT 'Pending',
-    Amount DECIMAL(10,2),
-    GatewayTxnId VARCHAR(100) NULL,               -- mã giao dịch do cổng trả
-    PaidAt DATETIME NULL,                         -- thời gian xác nhận thành công
-    PaymentLink VARCHAR(255) NULL,                -- link thanh toán payOS (nếu có)
+    PaidAt DATETIME NULL,
+
+    PaymentMethod VARCHAR(50) DEFAULT NULL,          -- 'VNPay', 'VietQR'...
+    Provider ENUM('vnpay','vietqr') DEFAULT 'vnpay', -- cổng thanh toán
+
+    PaymentStatus VARCHAR(50) DEFAULT 'Pending',     -- Pending / PAID / CANCELLED
+    Amount DECIMAL(10,2) DEFAULT NULL,
+
+    GatewayTxnId VARCHAR(100) DEFAULT NULL,          -- mã giao dịch từ cổng
+    Reference VARCHAR(255) DEFAULT NULL,             -- mã tham chiếu (FT..., TF...)
+    Bank VARCHAR(100) DEFAULT NULL,                  -- tên ngân hàng (nếu muốn lưu)
+    PaymentLink VARCHAR(255) DEFAULT NULL,           -- link thanh toán PayOS (nếu có)
+
+    SignatureVerified TINYINT(1) DEFAULT 0,          -- 1 nếu đã verify chữ ký webhook
+
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
     FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE CASCADE,
     INDEX (UserID),
-    INDEX (OrderID)
+    INDEX (OrderID),
+    INDEX (GatewayTxnId),
+    INDEX (Reference)
 );
 
 -- ===================================
@@ -587,3 +598,40 @@ CREATE TABLE IF NOT EXISTS RememberTokens (
     INDEX (UserID),
     INDEX (TokenHash)
 );
+
+
+-- 1) Thêm trạng thái xác minh email
+ALTER TABLE Users
+  ADD COLUMN EmailVerified TINYINT(1) NOT NULL DEFAULT 0 AFTER Email,
+  ADD COLUMN EmailVerifiedAt DATETIME NULL AFTER EmailVerified;
+
+-- 2) Token xác minh email
+CREATE TABLE IF NOT EXISTS EmailVerificationTokens (
+  TokenID INT AUTO_INCREMENT PRIMARY KEY,
+  UserID INT NOT NULL,
+  Token VARCHAR(64) NOT NULL,
+  ExpiresAt DATETIME NOT NULL,
+  UsedAt DATETIME DEFAULT NULL,
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  INDEX (Token),
+  INDEX (UserID)
+);
+
+-- 3) Token reset mật khẩu (quên mật khẩu)
+CREATE TABLE IF NOT EXISTS PasswordResetTokens (
+  TokenID INT AUTO_INCREMENT PRIMARY KEY,
+  UserID INT NOT NULL,
+  Token VARCHAR(64) NOT NULL,
+  ExpiresAt DATETIME NOT NULL,
+  UsedAt DATETIME DEFAULT NULL,
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  INDEX (Token),
+  INDEX (UserID)
+);
+
+-- 4) Đánh dấu các admin hiện tại là đã verify email (tránh bị chặn login)
+UPDATE Users
+SET EmailVerified = 1, EmailVerifiedAt = NOW()
+WHERE Role = 'Admin';

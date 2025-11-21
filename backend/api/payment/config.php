@@ -10,7 +10,7 @@ date_default_timezone_set('Asia/Ho_Chi_Minh');
 // ⚙️ Cấu hình VNPay (test)
 // ======================
 $vnp_Url = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"; // môi trường test
-$vnp_Returnurl = "https://patrilineal-dewclawed-julia.ngrok-free.dev/HeThongChamSocCaKoi/backend/api/payment/vnpay_return.php";
+$vnp_Returnurl = "https://koicares.xyz/HeThongChamSocCaKoi/backend/api/payment/vnpay_return.php";
 $vnp_TmnCode = "Y320E57S"; // mã test sandbox
 $vnp_HashSecret = "9UAP42A3OW0TYU88WR1HI5OMS7BXQMF2"; // key bí mật test
 
@@ -23,11 +23,11 @@ $payos_api_key      = getenv('PAYOS_API_KEY') ?: "167bc45f-dede-4055-a54f-055a10
 $payos_checksum_key = getenv('PAYOS_CHECKSUM_KEY') ?: "17b9da044836207ec4c683f65f698d1dcd8217f22f255018e702b8ef2ac248c8"; // Thay thế bằng Checksum Key thực tế
 
 // URL webhook của bạn (đã cấu hình trong Dashboard PayOS)
-$payos_webhook_url  = "https://patrilineal-dewclawed-julia.ngrok-free.dev/HeThongChamSocCaKoi/backend/api/payment/payos_webhook.php";
+$payos_webhook_url  = "https://koicares.xyz/HeThongChamSocCaKoi/backend/api/payment/payos_webhook.php";
 
 // URL quay lại sau thanh toán
-$payos_return_url   = "https://patrilineal-dewclawed-julia.ngrok-free.dev/HeThongChamSocCaKoi/frontend/thanks.php";
-$payos_cancel_url   = "https://patrilineal-dewclawed-julia.ngrok-free.dev/HeThongChamSocCaKoi/frontend/cancel.php";
+$payos_return_url   = "https://koicares.xyz/HeThongChamSocCaKoi/frontend/thanks.php";
+$payos_cancel_url   = "https://koicares.xyz/HeThongChamSocCaKoi/frontend/cancel.php";
 
 // Mảng cấu hình cho các file PHP khác include vào
 $config = [

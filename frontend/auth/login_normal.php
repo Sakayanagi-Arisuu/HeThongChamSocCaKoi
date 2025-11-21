@@ -3,7 +3,8 @@ session_start();
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
-$error = isset($_GET['error']) ? $_GET['error'] : null;
+$error   = isset($_GET['error']) ? $_GET['error'] : null;
+$success = isset($_GET['success']) ? $_GET['success'] : null;
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -272,6 +273,9 @@ $error = isset($_GET['error']) ? $_GET['error'] : null;
           case 'empty':
             $msg = 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.';
             break;
+          case 'unverified':
+            $msg = 'Tài khoản của bạn chưa được xác minh email. Vui lòng kiểm tra hộp thư hoặc yêu cầu gửi lại email xác minh.';
+            break;
           default:
             $msg = 'Đăng nhập thất bại. Vui lòng thử lại.';
         }
@@ -279,6 +283,25 @@ $error = isset($_GET['error']) ? $_GET['error'] : null;
       <div class="alert alert-danger alert-custom">
         <?php echo htmlspecialchars($msg); ?>
       </div>
+    <?php endif; ?>
+
+    <?php if ($success): ?>
+      <?php
+        $msgSuccess = '';
+        switch ($success) {
+          case 'verified':
+            $msgSuccess = 'Xác minh email thành công. Bạn có thể đăng nhập.';
+            break;
+          case 'reset':
+            $msgSuccess = 'Đặt lại mật khẩu thành công. Bạn có thể đăng nhập với mật khẩu mới.';
+            break;
+        }
+      ?>
+      <?php if ($msgSuccess): ?>
+        <div class="alert alert-success alert-custom">
+          <?php echo htmlspecialchars($msgSuccess); ?>
+        </div>
+      <?php endif; ?>
     <?php endif; ?>
 
     <form method="post" action="../../backend/api/auth/login.php" id="loginForm">
@@ -302,7 +325,7 @@ $error = isset($_GET['error']) ? $_GET['error'] : null;
           <input type="checkbox" name="remember_me">
           <span>Ghi nhớ đăng nhập</span>
         </label>
-        <a href="#">Quên mật khẩu?</a>
+        <a href="forgot_password.php">Quên mật khẩu?</a>
       </div>
 
       <button type="submit" class="btn-submit" id="btnLogin">Đăng nhập</button>
