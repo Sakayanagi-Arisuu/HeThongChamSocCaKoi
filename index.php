@@ -1,3 +1,11 @@
+<?php
+ob_start(function($buffer) {
+    $base = (isset($_SERVER['HTTPS']) ? 'https' : 'http')
+          . '://' . $_SERVER['HTTP_HOST'] . '/HeThongChamSocCaKoi/';
+    return str_replace("<head>", "<head>\n<base href=\"$base\">", $buffer);
+});
+?>
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -209,20 +217,20 @@
 
     <div class="login-row">
       <!-- KOI ACCOUNT -->
-      <button class="login-btn btn-koi" onclick="location.href='auth/login_normal.php'">
+      <button class="login-btn btn-koi" onclick="location.href='frontend/auth/login_normal.php'">
         <img src="https://cdn-icons-png.flaticon.com/512/7130/7130386.png" alt="">
         <span>KoiCareS</span>
       </button>
 
       <!-- FACEBOOK -->
-      <button class="login-btn btn-facebook" onclick="location.href='../backend/api/auth/facebook_login.php'">
+      <button class="login-btn btn-facebook" onclick="location.href='backend/api/auth/facebook_login.php'">
         <img src="https://cdn-icons-png.flaticon.com/512/124/124010.png" alt="">
         <span>Facebook</span>
       </button>
 
       <!-- GOOGLE -->
       <button class="login-btn btn-google"
-              onclick="location.href='../backend/api/auth/google_login.php'">
+              onclick="location.href='backend/api/auth/google_login.php'">
         <img src="https://cdn-icons-png.flaticon.com/512/2991/2991148.png" alt="">
         <span>Google</span>
       </button>
