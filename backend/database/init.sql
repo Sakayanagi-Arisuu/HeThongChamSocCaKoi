@@ -635,3 +635,92 @@ CREATE TABLE IF NOT EXISTS PasswordResetTokens (
 UPDATE Users
 SET EmailVerified = 1, EmailVerifiedAt = NOW()
 WHERE Role = 'Admin';
+
+
+-- ===============================
+-- 1) BỔ SUNG CỘT CHO BẢNG PRODUCT
+-- ===============================
+ALTER TABLE Product
+  ADD COLUMN SoldCount INT NOT NULL DEFAULT 0 AFTER Stock,
+  ADD COLUMN RatingAverage DECIMAL(3,2) NOT NULL DEFAULT 0.00 AFTER SoldCount,
+  ADD COLUMN RatingCount INT NOT NULL DEFAULT 0 AFTER RatingAverage;
+
+-- ============================================
+-- 2) (OPTION) BỔ SUNG CỘT CHO BẢNG ORDERS
+--     Nếu anh chưa muốn, có thể bỏ đoạn này.
+-- ============================================
+ALTER TABLE Orders
+  ADD COLUMN ReceiverName VARCHAR(100) NULL AFTER UserID;
+  -- Lưu ý: hiện Orders đã có ReceiverPhone và ReceiverAddress
+  -- ở script ALTER sau này của anh, nên cột này chỉ là bổ sung.
+
+-- ===============================
+-- 3) BẢNG PRODUCTIMAGE – GALLERY ẢNH
+-- ===============================
+CREATE TABLE IF NOT EXISTS ProductImage (
+  ProductImageID INT AUTO_INCREMENT PRIMARY KEY,
+  ProductID INT NOT NULL,
+  ImageURL VARCHAR(255) NOT NULL,
+  IsPrimary TINYINT(1) NOT NULL DEFAULT 0,
+  SortOrder INT NOT NULL DEFAULT 0,
+  CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (ProductID) REFERENCES Product(ProductID) ON DELETE CASCADE,
+  INDEX (ProductID),
+  INDEX (IsPrimary),
+  INDEX (SortOrder)
+);
+
+-- ======================================
+-- 4) BẢNG PRODUCTREVIEW – ĐÁNH GIÁ SẢN PHẨM
+-- ======================================
+CREATE TABLE IF NOT EXISTS ProductReview (
+  ReviewID INT AUTO_INCREMENT PRIMARY KEY,
+  ProductID INT NOT NULL,
+  UserID INT NOT NULL,
+  Rating TINYINT NOT NULL,           -- 1–5
+  Comment TEXT NULL,
+  Status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'approved',
+  CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UpdatedAt DATETIME DEFAULT NULL,
+  FOREIGN KEY (ProductID) REFERENCES Product(ProductID) ON DELETE CASCADE,
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  INDEX (ProductID),
+  INDEX (UserID),
+  INDEX (Status),
+  INDEX (Rating)
+);
+
+ALTER TABLE ProductReview
+  ADD CONSTRAINT uniq_product_user_review UNIQUE (ProductID, UserID);
+
+-- ======================================
+-- 5) BẢNG WISHLIST – DANH SÁCH YÊU THÍCH
+-- ======================================
+CREATE TABLE IF NOT EXISTS Wishlist (
+  UserID INT NOT NULL,
+  ProductID INT NOT NULL,
+  CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (UserID, ProductID),
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  FOREIGN KEY (ProductID) REFERENCES Product(ProductID) ON DELETE CASCADE,
+  INDEX (ProductID)
+);
+
+-- ==================================================
+-- 6) BẢNG ORDERSTATUSHISTORY – LỊCH SỬ TRẠNG THÁI ĐƠN
+-- ==================================================
+CREATE TABLE IF NOT EXISTS OrderStatusHistory (
+  HistoryID INT AUTO_INCREMENT PRIMARY KEY,
+  OrderID INT NOT NULL,
+  OldStatus VARCHAR(50) NULL,
+  NewStatus VARCHAR(50) NOT NULL,
+  ChangedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  Note VARCHAR(255) DEFAULT NULL,
+  ChangedByUserID INT DEFAULT NULL,
+  FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE CASCADE,
+  FOREIGN KEY (ChangedByUserID) REFERENCES Users(UserID) ON DELETE SET NULL,
+  INDEX (OrderID),
+  INDEX (ChangedByUserID),
+  INDEX (NewStatus),
+  INDEX (ChangedAt)
+);

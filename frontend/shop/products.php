@@ -1,12 +1,12 @@
 <?php
 require_once '../../includes/check_login.php';
-$page_title = "Quản lý sản phẩm";
+$page_title = "KoiCare Shop - Sản phẩm";
 include "../../includes/header.php";
 include "../../includes/navbar.php";
 ?>
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/products.css">
 
-<div class="main-content">
+<div class="main-content shop-page">
   <div id="products-panel">
     <div class="products-toolbar">
       <div class="left">
@@ -19,6 +19,12 @@ include "../../includes/navbar.php";
           <option value="Name|ASC">Tên A-Z</option>
           <option value="Stock|DESC">Tồn kho nhiều</option>
         </select>
+        <input type="number" id="min-price" placeholder="Giá từ" class="price-filter">
+        <input type="number" id="max-price" placeholder="Đến" class="price-filter">
+        <label class="inline-filter">
+          <input type="checkbox" id="in-stock-only">
+          <span>Còn hàng</span>
+        </label>
       </div>
       <div class="right">
         <?php if (in_array($_SESSION['role'] ?? 'Customer', ['Admin','Shop'])): ?>
@@ -30,9 +36,9 @@ include "../../includes/navbar.php";
     <div id="products-grid"></div>
 
     <div class="pagination">
-      <button id="prev-page" class="btn small">«</button>
+      <button id="prev-page" class="btn small">&laquo;</button>
       <span id="page-info"></span>
-      <button id="next-page" class="btn small">»</button>
+      <button id="next-page" class="btn small">&raquo;</button>
     </div>
   </div>
 </div>
@@ -68,7 +74,9 @@ include "../../includes/navbar.php";
 
       <div class="image-field">
         Ảnh hiện tại: <span id="product-current-image">—</span>
-        <label>Chọn ảnh mới <input type="file" name="ImageFile" accept="image/*"></label>
+        <label class="file-label">Chọn ảnh mới
+          <input type="file" name="ImageFile" accept="image/*">
+        </label>
       </div>
 
       <button type="submit" id="product-form-submit" class="btn primary">Lưu</button>
@@ -142,11 +150,54 @@ include "../../includes/navbar.php";
 
 <script>
   window.role = "<?= $_SESSION['role'] ?? 'Customer' ?>";
+
+  function closeConfirmModal() {
+    document.getElementById('confirm-info-modal').style.display = 'none';
+  }
+
+  function saveUserInfo() {
+    const phone = document.getElementById('userPhone').value.trim();
+    const address = document.getElementById('userAddress').value.trim();
+    if (!phone || !address) {
+      alert('Vui lòng nhập đầy đủ SĐT và địa chỉ!');
+      return;
+    }
+
+    const loader = document.getElementById("global-loading");
+    loader.classList.add("show");
+
+    fetch('/HeThongChamSocCaKoi/backend/api/users/profile/update_info.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ Phone: phone, Address: address })
+    })
+    .then(r => r.json())
+    .then(res => {
+      if (res.success) {
+        closeConfirmModal();
+        setTimeout(() => {
+          loader.classList.remove("show");
+          if (window._pendingBuyProductId) {
+            buyNow(window._pendingBuyProductId);
+            window._pendingBuyProductId = null;
+          }
+        }, 1000);
+      } else {
+        loader.classList.remove("show");
+        alert('❌ ' + (res.error || 'Lỗi cập nhật thông tin.'));
+      }
+    })
+    .catch(() => {
+      loader.classList.remove("show");
+      alert('Lỗi kết nối máy chủ.');
+    });
+  }
 </script>
+
 <script src="/HeThongChamSocCaKoi/assets/js/shop/products.js"></script>
 
 <style>
-/* Giữ nguyên CSS cũ, chỉ thêm loading */
+/* Loading overlay & modal styling (giữ từ code cũ, chỉnh nhẹ) */
 .buy-modal {
   position: fixed; top:0; left:0; width:100%; height:100%;
   background:rgba(0,0,0,0.4);
@@ -168,7 +219,7 @@ include "../../includes/navbar.php";
 #confirm-info-modal {
   position: fixed; top:0; left:0; width:100%; height:100%;
   background: rgba(0, 0, 0, 0.55);
-  display: flex; align-items: center; justify-content: center;
+  display: none; align-items: center; justify-content: center;
   z-index: 10000;
 }
 #confirm-info-modal .modal-content {
@@ -222,51 +273,5 @@ include "../../includes/navbar.php";
 .logo-text span { color: #003580; }
 @keyframes spin { to { transform: rotate(360deg); } }
 </style>
-
-<script>
-function closeConfirmModal() {
-  document.getElementById('confirm-info-modal').style.display = 'none';
-}
-
-function saveUserInfo() {
-  const phone = document.getElementById('userPhone').value.trim();
-  const address = document.getElementById('userAddress').value.trim();
-  if (!phone || !address) {
-    alert('Vui lòng nhập đầy đủ SĐT và địa chỉ!');
-    return;
-  }
-
-  const loader = document.getElementById("global-loading");
-  loader.classList.add("show");
-
-  fetch('/HeThongChamSocCaKoi/backend/api/users/profile/update_info.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ Phone: phone, Address: address })
-  })
-  .then(r => r.json())
-  .then(res => {
-    if (res.success) {
-      closeConfirmModal();
-      // ✅ Giữ logo quay 2s rồi mở popup mua ngay
-      setTimeout(() => {
-        loader.classList.remove("show");
-        if (window._pendingBuyProductId) {
-          buyNow(window._pendingBuyProductId);
-          window._pendingBuyProductId = null;
-        }
-      }, 1000);
-    } else {
-      loader.classList.remove("show");
-      alert('❌ ' + (res.error || 'Lỗi cập nhật thông tin.'));
-    }
-  })
-  .catch(() => {
-    loader.classList.remove("show");
-    alert('Lỗi kết nối máy chủ.');
-  });
-}
-
-</script>
 
 <?php include "../../includes/footer.php"; ?>

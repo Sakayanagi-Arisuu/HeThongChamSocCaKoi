@@ -10,6 +10,10 @@ $category  = trim($_GET['category'] ?? '');
 $order_by  = in_array($_GET['order_by'] ?? 'ProductID', ['ProductID','Price','Name','Stock']) ? $_GET['order_by'] : 'ProductID';
 $order_dir = (strtoupper($_GET['order_dir'] ?? 'DESC') === 'ASC') ? 'ASC' : 'DESC';
 
+$min_price = isset($_GET['min_price']) && $_GET['min_price'] !== '' ? (float)$_GET['min_price'] : null;
+$max_price = isset($_GET['max_price']) && $_GET['max_price'] !== '' ? (float)$_GET['max_price'] : null;
+$in_stock  = trim($_GET['in_stock'] ?? '');
+
 $where = "WHERE 1=1";
 $params = [];
 $types = '';
@@ -21,6 +25,17 @@ if ($q !== '') {
 if ($category !== '') {
   $where .= " AND P.CategoryID = ?";
   $params[] = (int)$category; $types .= 'i';
+}
+if ($min_price !== null && $min_price >= 0) {
+  $where .= " AND P.Price >= ?";
+  $params[] = $min_price; $types .= 'd';
+}
+if ($max_price !== null && $max_price > 0) {
+  $where .= " AND P.Price <= ?";
+  $params[] = $max_price; $types .= 'd';
+}
+if ($in_stock === '1') {
+  $where .= " AND P.Stock > 0";
 }
 
 $count_sql = "SELECT COUNT(*) AS cnt FROM Product P $where";
