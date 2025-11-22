@@ -27,7 +27,6 @@ if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     exit;
 }
 
-// Không tiết lộ email có tồn tại hay không
 $stmt = $conn->prepare("
     SELECT UserID, FullName, EmailVerified, IsActive
     FROM Users
@@ -39,9 +38,14 @@ $stmt->execute();
 $result = $stmt->get_result();
 
 if ($result->num_rows === 1) {
-    $user = $result->fetch_assoc();
+    $user       = $result->fetch_assoc();
+    $userId     = (int)$user['UserID'];
+    $fullName   = $user['FullName'];
+    $isActive   = ((int)$user['IsActive'] === 1);
+    $isVerified = ((int)$user['EmailVerified'] === 1);
 
-    if ((int)$user['IsActive'] === 1 && (int)$user['EmailVerified'] === 1) {
+    // Tài khoản đang hoạt động & đã xác minh -> gửi mail reset bình thường
+    if ($isActive && $isVerified) {
         $token     = bin2hex(random_bytes(32));
         $expiresAt = date('Y-m-d H:i:s', time() + 60 * 60); // 1 giờ
 
@@ -49,14 +53,41 @@ if ($result->num_rows === 1) {
             INSERT INTO PasswordResetTokens (UserID, Token, ExpiresAt)
             VALUES (?, ?, ?)
         ");
-        $ins->bind_param("iss", $user['UserID'], $token, $expiresAt);
+        $ins->bind_param("iss", $userId, $token, $expiresAt);
         $ins->execute();
         $ins->close();
 
-        sendPasswordResetEmail($email, $user['FullName'], $token);
+        sendPasswordResetEmail($email, $fullName, $token);
+
+        $_SESSION['forgot_success'] = 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.';
+
+    // Tài khoản còn active nhưng CHƯA xác minh email -> gửi mail kích hoạt + reset
+    } elseif ($isActive && !$isVerified) {
+        $token     = bin2hex(random_bytes(32));
+        $expiresAt = date('Y-m-d H:i:s', time() + 60 * 60); // 1 giờ
+
+        $ins = $conn->prepare("
+            INSERT INTO PasswordResetTokens (UserID, Token, ExpiresAt)
+            VALUES (?, ?, ?)
+        ");
+        $ins->bind_param("iss", $userId, $token, $expiresAt);
+        $ins->execute();
+        $ins->close();
+
+        sendActivationAndResetEmail($email, $fullName, $token);
+
+        // Thông điệp rõ ràng như bạn yêu cầu
+        $_SESSION['forgot_success'] = 'Tài khoản của bạn hiện chưa được kích hoạt. Chúng tôi đã gửi email để bạn kích hoạt tài khoản và đặt lại mật khẩu.';
+
+    // Tài khoản bị khóa / không active
+    } else {
+        $_SESSION['forgot_error'] = 'Tài khoản của bạn đang tạm khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.';
     }
+
+} else {
+    // Không tiết lộ email có tồn tại hay không
+    $_SESSION['forgot_success'] = 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.';
 }
 
-$_SESSION['forgot_success'] = 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.';
 header("Location: ../../../frontend/auth/forgot_password.php");
 exit;

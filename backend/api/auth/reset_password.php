@@ -7,6 +7,10 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     exit;
 }
 
+// --- LẤY CỜ KÍCH HOẠT (nếu link là kích hoạt + reset) ---
+$activateFlag   = isset($_POST['activate']) && $_POST['activate'] === '1';
+$activateSuffix = $activateFlag ? '&activate=1' : '';
+
 // CSRF
 if (
     empty($_POST['csrf_token']) ||
@@ -15,13 +19,13 @@ if (
 ) {
     $_SESSION['reset_error'] = 'Phiên làm việc không hợp lệ. Vui lòng thử lại.';
     $token = urlencode($_POST['token'] ?? '');
-    header("Location: ../../../frontend/auth/reset_password.php?token={$token}");
+    header("Location: ../../../frontend/auth/reset_password.php?token={$token}{$activateSuffix}");
     exit;
 }
 
-$token         = $_POST['token'] ?? '';
-$rawPassword   = $_POST['password'] ?? '';
-$confirmPwd    = $_POST['confirm_password'] ?? '';
+$token       = $_POST['token'] ?? '';
+$rawPassword = $_POST['password'] ?? '';
+$confirmPwd  = $_POST['confirm_password'] ?? '';
 
 if ($token === '') {
     $_SESSION['reset_error'] = 'Liên kết đặt lại mật khẩu không hợp lệ.';
@@ -32,14 +36,14 @@ if ($token === '') {
 if ($rawPassword === '' || $confirmPwd === '') {
     $_SESSION['reset_error'] = 'Vui lòng nhập đầy đủ mật khẩu.';
     $t = urlencode($token);
-    header("Location: ../../../frontend/auth/reset_password.php?token={$t}");
+    header("Location: ../../../frontend/auth/reset_password.php?token={$t}{$activateSuffix}");
     exit;
 }
 
 if ($rawPassword !== $confirmPwd) {
     $_SESSION['reset_error'] = 'Mật khẩu xác nhận không khớp.';
     $t = urlencode($token);
-    header("Location: ../../../frontend/auth/reset_password.php?token={$t}");
+    header("Location: ../../../frontend/auth/reset_password.php?token={$t}{$activateSuffix}");
     exit;
 }
 
@@ -48,7 +52,7 @@ $pwdPattern = '/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/';
 if (!preg_match($pwdPattern, $rawPassword)) {
     $_SESSION['reset_error'] = 'Mật khẩu phải có ít nhất 8 ký tự, bao gồm chữ thường, chữ hoa và số.';
     $t = urlencode($token);
-    header("Location: ../../../frontend/auth/reset_password.php?token={$t}");
+    header("Location: ../../../frontend/auth/reset_password.php?token={$t}{$activateSuffix}");
     exit;
 }
 
@@ -91,6 +95,14 @@ try {
     $updUser->execute();
     $updUser->close();
 
+    // Nếu đây là link kích hoạt + reset -> kích hoạt tài khoản luôn
+    if ($activateFlag) {
+        $updStatus = $conn->prepare("UPDATE Users SET EmailVerified = 1, IsActive = 1 WHERE UserID = ?");
+        $updStatus->bind_param("i", $userId);
+        $updStatus->execute();
+        $updStatus->close();
+    }
+
     // Đánh dấu token đã dùng
     $updToken = $conn->prepare("UPDATE PasswordResetTokens SET UsedAt = NOW() WHERE TokenID = ?");
     $updToken->bind_param("i", $row['TokenID']);
@@ -118,6 +130,6 @@ try {
     error_log("reset_password error: " . $e->getMessage());
     $_SESSION['reset_error'] = 'Có lỗi xảy ra, vui lòng thử lại sau.';
     $t = urlencode($token);
-    header("Location: ../../../frontend/auth/reset_password.php?token={$t}");
+    header("Location: ../../../frontend/auth/reset_password.php?token={$t}{$activateSuffix}");
     exit;
 }

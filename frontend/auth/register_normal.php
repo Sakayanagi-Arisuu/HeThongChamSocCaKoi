@@ -114,7 +114,7 @@ if (empty($_SESSION['csrf_token'])) {
       box-shadow: 0 0 0 1px #5b8cff;
       border-color: #5b8cff;
       background: rgba(7,14,30,0.95);
-      color: #ffffff;          /* chữ khi focus vẫn trắng rõ */
+      color: #ffffff;
     }
 
     .is-invalid {
@@ -215,38 +215,35 @@ if (empty($_SESSION['csrf_token'])) {
 
     <div id="message"></div>
 
-    <form id="registerForm">
+    <!-- ✅ THÊM novalidate để tắt validate mặc định -->
+    <form id="registerForm" novalidate>
       <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
 
       <div class="mb-3">
         <label class="form-label">Họ và tên</label>
-        <input type="text" name="full_name" class="form-control" required placeholder="Nhập họ và tên">
+        <!-- bỏ required, để JS tự check -->
+        <input type="text" name="full_name" class="form-control" placeholder="Nhập họ và tên">
       </div>
 
       <div class="mb-3">
         <label class="form-label">Tên đăng nhập</label>
-        <input type="text" name="username" class="form-control" required placeholder="Nhập tên đăng nhập">
+        <input type="text" name="username" class="form-control" placeholder="Nhập tên đăng nhập">
       </div>
 
       <div class="mb-3">
         <label class="form-label">Email</label>
-        <input type="email" name="email" class="form-control" required placeholder="Nhập email">
+        <input type="email" name="email" class="form-control" placeholder="Nhập email">
       </div>
 
       <div class="mb-3">
-        <label class="form-label">Số điện thoại</label>
-        <input type="text" name="phone" class="form-control" required placeholder="Nhập số điện thoại">
-      </div>
-
-      <div class="mb-3">
-        <label class="form-label">Địa chỉ (tuỳ chọn)</label>
-        <input type="text" name="address" class="form-control" placeholder="Nhập địa chỉ (nếu có)">
+        <label class="form-label">Số điện thoại (tuỳ chọn)</label>
+        <input type="text" name="phone" class="form-control" placeholder="Nhập số điện thoại (nếu có)">
       </div>
 
       <div class="mb-3">
         <label class="form-label">Mật khẩu</label>
         <div class="password-field">
-          <input type="password" name="password" class="form-control" required id="regPassword" placeholder="Nhập mật khẩu">
+          <input type="password" name="password" class="form-control" id="regPassword" placeholder="Nhập mật khẩu">
           <button type="button" class="toggle-password" data-target="regPassword">Hiện</button>
         </div>
 
@@ -261,7 +258,7 @@ if (empty($_SESSION['csrf_token'])) {
       <div class="mb-3">
         <label class="form-label">Nhập lại mật khẩu</label>
         <div class="password-field">
-          <input type="password" name="confirm_password" class="form-control" required id="regPasswordConfirm" placeholder="Nhập lại mật khẩu">
+          <input type="password" name="confirm_password" class="form-control" id="regPasswordConfirm" placeholder="Nhập lại mật khẩu">
           <button type="button" class="toggle-password" data-target="regPasswordConfirm">Hiện</button>
         </div>
       </div>

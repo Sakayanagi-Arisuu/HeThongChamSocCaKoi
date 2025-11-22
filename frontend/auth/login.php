@@ -173,6 +173,18 @@
       cursor: pointer;
     }
 
+    /* Style link điều khoản sử dụng */
+    .footer-text a {
+      color: #ffd86a;
+      text-decoration: underline;
+      font-weight: 500;
+    }
+
+    .footer-text a:hover {
+      color: #ffffff;
+      text-decoration: none;
+    }
+
     @media (max-width: 768px) {
       .login-card {
         padding: 22px 18px 20px;
@@ -230,7 +242,12 @@
 
     <label class="footer-text">
       <input type="checkbox" checked>
-      Tôi đã đọc và đồng ý điều khoản sử dụng.
+      Tôi đã đọc kỹ và đồng ý
+      <a href="https://sakayanagi-arisuu.github.io/koi-privacy/terms.html"
+         target="_blank"
+         rel="noopener noreferrer">
+        điều khoản sử dụng
+      </a>.
     </label>
 
   </div>

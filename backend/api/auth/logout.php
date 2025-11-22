@@ -19,5 +19,5 @@ setcookie("remember_token", "", time() - 3600, "/", "", false, true);
 session_unset();
 session_destroy();
 
-header("Location: ../../../frontend/auth/login_normal.php");
+header("Location: ../../../frontend/auth/login.php");
 exit;

@@ -1,5 +1,6 @@
 document.getElementById('registerForm').addEventListener('submit', async function (e) {
     e.preventDefault();
+
     const form = e.target;
     const formData = new FormData(form);
 
@@ -10,34 +11,56 @@ document.getElementById('registerForm').addEventListener('submit', async functio
         msg.className = 'message';
         msg.classList.add(type === 'success' ? 'success' : 'error');
         msg.innerText = text;
+
+        // ✅ Mỗi lần có thông báo (lỗi hoặc thành công) đều cuộn lên đầu
+        window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    // =============== VALIDATE CLIENT ===============
-    const email = formData.get('email')?.trim() || '';
-    const phone = formData.get('phone')?.trim() || '';
+    // =============== LẤY DỮ LIỆU ===============
+    const fullName = (formData.get('full_name') || '').trim();
+    const username = (formData.get('username') || '').trim();
+    const email    = (formData.get('email') || '').trim();
+    const phone    = (formData.get('phone') || '').trim();   // tùy chọn
     const password = formData.get('password') || '';
-    const confirm = formData.get('confirm_password') || '';
+    const confirm  = formData.get('confirm_password') || '';
 
     // reset lỗi input
     form.querySelectorAll('.is-invalid').forEach(el => el.classList.remove('is-invalid'));
 
     let hasError = false;
 
-    if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+    // =============== VALIDATE CLIENT ===============
+    if (!fullName) {
+        const input = form.querySelector('[name="full_name"]');
+        if (input) input.classList.add('is-invalid');
+        showMessage('error', 'Vui lòng nhập họ và tên.');
+        hasError = true;
+
+    } else if (!username) {
+        const input = form.querySelector('[name="username"]');
+        if (input) input.classList.add('is-invalid');
+        showMessage('error', 'Vui lòng nhập tên đăng nhập.');
+        hasError = true;
+
+    } else if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
         const input = form.querySelector('[name="email"]');
         if (input) input.classList.add('is-invalid');
         showMessage('error', 'Vui lòng nhập email hợp lệ.');
         hasError = true;
-    } else if (!phone || !/^[0-9]{9,12}$/.test(phone)) {
+
+    // ✅ Số điện thoại: chỉ check khi có nhập, để trống thì thôi
+    } else if (phone && !/^[0-9]{9,12}$/.test(phone)) {
         const input = form.querySelector('[name="phone"]');
         if (input) input.classList.add('is-invalid');
-        showMessage('error', 'Vui lòng nhập số điện thoại hợp lệ (9–12 số).');
+        showMessage('error', 'Vui lòng nhập số điện thoại hợp lệ (9–12 số) hoặc để trống.');
         hasError = true;
+
     } else if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(password)) {
         const input = form.querySelector('[name="password"]');
         if (input) input.classList.add('is-invalid');
         showMessage('error', 'Mật khẩu phải có ít nhất 8 ký tự, bao gồm chữ thường, chữ hoa và số.');
         hasError = true;
+
     } else if (password !== confirm) {
         const input = form.querySelector('[name="confirm_password"]');
         if (input) input.classList.add('is-invalid');
@@ -75,6 +98,7 @@ document.getElementById('registerForm').addEventListener('submit', async functio
                     showMessage('error', data.message || "Đăng ký thất bại!");
                 }
             } catch (err) {
+                // Trường hợp backend trả về plain text
                 showMessage('success', text || "Đăng ký thành công!");
                 form.reset();
                 updatePasswordStrength('');
@@ -119,7 +143,6 @@ function updatePasswordStrength(pwd) {
     if (/[0-9]/.test(pwd)) score++;
     if (/[^A-Za-z0-9]/.test(pwd)) score++;
 
-    // max score = 5
     let width = (score / 5) * 100;
     bar.style.width = width + '%';
 
