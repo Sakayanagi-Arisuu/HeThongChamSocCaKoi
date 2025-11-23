@@ -31,7 +31,6 @@ try {
   if (!in_array($scope, ['all','following'], true)) $scope = 'all';
 
   if ($scope === 'following') {
-    // Chỉ bài của mình + người mình theo dõi
     $sql = "SELECT p.PostID, p.UserID, p.Content, p.Privacy, p.Status,
                    p.OriginalPostID, p.CommentCount, p.ReactionCount, p.ShareCount,
                    p.CreatedAt, p.UpdatedAt,
@@ -49,7 +48,6 @@ try {
             ORDER BY p.CreatedAt DESC
             LIMIT ?, ?";
   } else {
-    // Feed "Dành cho bạn"
     $sql = "SELECT p.PostID, p.UserID, p.Content, p.Privacy, p.Status,
                    p.OriginalPostID, p.CommentCount, p.ReactionCount, p.ShareCount,
                    p.CreatedAt, p.UpdatedAt,
@@ -88,7 +86,7 @@ try {
     exit;
   }
 
-  // Chuẩn bị statement dùng lại
+  // MEDIA
   $stMedia = $conn->prepare(
     "SELECT MediaID, MediaType, FilePath, ThumbnailPath, SortOrder
      FROM CommunityPostMedia
@@ -96,6 +94,7 @@ try {
      ORDER BY SortOrder ASC, MediaID ASC"
   );
 
+  // POST REACTION SUMMARY
   $stReactSummary = $conn->prepare(
     "SELECT Type, COUNT(*) AS Cnt
      FROM CommunityReaction
@@ -103,6 +102,7 @@ try {
      GROUP BY Type"
   );
 
+  // USER REACTION FOR POST
   $stReactUser = $conn->prepare(
     "SELECT Type
      FROM CommunityReaction
@@ -110,23 +110,43 @@ try {
      LIMIT 1"
   );
 
-  $stCommentCount = $conn->prepare(
-    "SELECT COUNT(*) AS Cnt
-     FROM CommunityComment
-     WHERE PostID=? AND Status='active'"
-  );
+  // COMMENT COUNT
+  $stCommentCount = $conn->prepare("
+    SELECT COUNT(*) AS Cnt
+    FROM CommunityComment
+    WHERE PostID=? AND Status='active'
+  ");
 
-  $stCommentList = $conn->prepare(
-    "SELECT c.CommentID, c.Content, c.CreatedAt,
-            u.UserID, u.FullName, u.Username, u.AvatarURL, u.Role
-     FROM CommunityComment c
-     JOIN Users u ON c.UserID = u.UserID
-     WHERE c.PostID=? AND c.Status='active' AND c.ParentCommentID IS NULL
-     ORDER BY c.CreatedAt ASC
-     LIMIT 3"
-  );
+  // ⭐ COMMENT REACTION SUMMARY (BẠN BỊ THIẾU)
+  $stCmtReactSummary = $conn->prepare("
+      SELECT Type, COUNT(*) AS Cnt
+      FROM CommunityCommentReaction
+      WHERE CommentID=?
+      GROUP BY Type
+  ");
+
+  // COMMENT USER REACTION
+  $stCmtReactUser = $conn->prepare("
+      SELECT Type
+      FROM CommunityCommentReaction
+      WHERE CommentID=? AND UserID=?
+      LIMIT 1
+  ");
+
+  // COMMENT LIST
+  $stCommentList = $conn->prepare("
+    SELECT c.CommentID, c.Content, c.CreatedAt, c.ParentCommentID,
+           u.UserID, u.FullName, u.Username, u.AvatarURL, u.Role,
+           (SELECT COUNT(*) FROM CommunityComment r WHERE r.ParentCommentID = c.CommentID AND r.Status='active') AS ReplyCount
+    FROM CommunityComment c
+    JOIN Users u ON c.UserID = u.UserID
+    WHERE c.PostID=? AND c.Status='active' AND c.ParentCommentID IS NULL
+    ORDER BY c.CreatedAt DESC
+    LIMIT 3
+  ");
 
   $out = [];
+
   foreach ($posts as $p) {
     $postId = (int)$p['PostID'];
 
@@ -138,7 +158,7 @@ try {
       'Role'      => $p['Role'],
     ];
 
-    // media
+    // MEDIA
     $mediaList = [];
     $stMedia->bind_param("i", $postId);
     $stMedia->execute();
@@ -147,45 +167,80 @@ try {
       $mediaList[] = $m;
     }
 
-    // reactions summary
+    // POST REACTION SUMMARY
     $summary = [];
     $totalReact = 0;
     $stReactSummary->bind_param("i", $postId);
     $stReactSummary->execute();
     $rrs = $stReactSummary->get_result();
     while ($r = $rrs->fetch_assoc()) {
-      $summary[$r['Type']] = (int)$r['Cnt'];
+      $validTypes = ['like','love','care','haha','wow','sad','angry'];
+      $type = $r['Type'];
+      if (!in_array($type, $validTypes, true)) continue;
+
+      $summary[$type] = (int)$r['Cnt'];
       $totalReact += (int)$r['Cnt'];
     }
 
-    // user reaction
+    // USER REACTION FOR POST
     $userReact = null;
     $stReactUser->bind_param("ii", $postId, $uid);
     $stReactUser->execute();
     $urs = $stReactUser->get_result();
-    if ($row = $urs->fetch_assoc()) {
-      $userReact = $row['Type'];
+    if ($rowA = $urs->fetch_assoc()) {
+      $userReact = $rowA['Type'];
     }
 
-    // comments count
+    // COMMENT COUNT
     $totalComment = 0;
     $stCommentCount->bind_param("i", $postId);
     $stCommentCount->execute();
     $crs = $stCommentCount->get_result();
-    if ($row = $crs->fetch_assoc()) {
-      $totalComment = (int)$row['Cnt'];
+    if ($rowB = $crs->fetch_assoc()) {
+      $totalComment = (int)$rowB['Cnt'];
     }
 
-    // latest comments
+    // COMMENT LIST
     $commentItems = [];
     $stCommentList->bind_param("i", $postId);
     $stCommentList->execute();
     $lrs = $stCommentList->get_result();
+
     while ($c = $lrs->fetch_assoc()) {
+
+      // COMMENT SUMMARY
+      $cmtSummary = [];
+      $totalCmtReact = 0;
+      $stCmtReactSummary->bind_param("i", $c['CommentID']);
+      $stCmtReactSummary->execute();
+      $cmtrs = $stCmtReactSummary->get_result();
+      while ($rr = $cmtrs->fetch_assoc()) {
+        $cmtSummary[$rr['Type']] = (int)$rr['Cnt'];
+        $totalCmtReact += (int)$rr['Cnt'];
+      }
+
+      // USER REACTION FOR COMMENT
+      $userCmtReact = null;
+      $stCmtReactUser->bind_param("ii", $c['CommentID'], $uid);
+      $stCmtReactUser->execute();
+      $ucmr = $stCmtReactUser->get_result();
+      if ($rowC = $ucmr->fetch_assoc()) {
+        $userCmtReact = $rowC['Type'];
+      }
+
+      // COMMENT ITEM
       $commentItems[] = [
         'CommentID' => (int)$c['CommentID'],
         'Content'   => $c['Content'],
         'CreatedAt' => $c['CreatedAt'],
+        'ReplyCount'=> (int)$c['ReplyCount'],
+
+        'reactions' => [
+          'summary' => $cmtSummary,
+          'total'   => $totalCmtReact,
+          'user'    => $userCmtReact
+        ],
+
         'user' => [
           'UserID'    => (int)$c['UserID'],
           'FullName'  => $c['FullName'],
@@ -197,11 +252,11 @@ try {
     }
 
     $out[] = [
-      'PostID'         => $postId,
-      'UserID'         => (int)$p['UserID'],
-      'Content'        => $p['Content'],
-      'Privacy'        => $p['Privacy'],
-      'Status'         => $p['Status'],
+      'PostID'   => $postId,
+      'UserID'   => (int)$p['UserID'],
+      'Content'  => $p['Content'],
+      'Privacy'  => $p['Privacy'],
+      'Status'   => $p['Status'],
       'OriginalPostID' => $p['OriginalPostID'] !== null ? (int)$p['OriginalPostID'] : null,
       'CommentCount'   => (int)$p['CommentCount'],
       'ReactionCount'  => (int)$p['ReactionCount'],

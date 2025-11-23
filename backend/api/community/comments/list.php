@@ -1,60 +1,142 @@
 <?php
 error_reporting(E_ALL);
-ini_set('display_errors', '0');
+ini_set('display_errors', 0);
 require_once '../../../../includes/db.php';
 header('Content-Type: application/json; charset=utf-8');
 session_start();
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-function fail($m, $c = 400) {
-  http_response_code($c);
-  echo json_encode(['error' => $m], JSON_UNESCAPED_UNICODE);
-  exit;
+function fail($msg, $code = 400) {
+    http_response_code($code);
+    echo json_encode(['success' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
 try {
-  if (!isset($_SESSION['username'])) fail('Chưa đăng nhập', 401);
+    if (!isset($_SESSION['userid'])) fail("Chưa đăng nhập", 401);
+    $currentUser = (int)$_SESSION['userid'];
 
-  $postId = isset($_GET['post_id']) ? (int)$_GET['post_id'] : 0;
-  if ($postId <= 0) fail('Thiếu post_id');
+    $postId = isset($_GET['post_id']) ? (int)$_GET['post_id'] : 0;
+    if ($postId <= 0) fail("Thiếu post_id");
 
-  // check post tồn tại (có thể private/followers nhưng đã lọc ở feed rồi)
-  $st = $conn->prepare("SELECT PostID FROM CommunityPost WHERE PostID=? AND Status='active'");
-  $st->bind_param("i", $postId);
-  $st->execute();
-  if (!$st->get_result()->fetch_assoc()) fail('Bài viết không tồn tại hoặc đã bị ẩn.', 404);
+    /* =======================
+        LẤY TOÀN BỘ COMMENT
+       ======================= */
+    $sql = "
+        SELECT 
+            c.CommentID,
+            c.PostID,
+            c.ParentCommentID,
+            c.Content,
+            c.CreatedAt,
+            u.UserID,
+            u.FullName,
+            u.Username,
+            u.AvatarURL,
+            u.Role,
 
-  $sql = "SELECT c.CommentID, c.PostID, c.ParentCommentID, c.Content, c.CreatedAt,
-                 u.UserID, u.FullName, u.Username, u.AvatarURL, u.Role
-          FROM CommunityComment c
-          JOIN Users u ON c.UserID = u.UserID
-          WHERE c.PostID=? AND c.Status='active'
-          ORDER BY c.CreatedAt ASC";
-  $st = $conn->prepare($sql);
-  $st->bind_param("i", $postId);
-  $st->execute();
-  $rs = $st->get_result();
+            ( SELECT COUNT(*) 
+              FROM CommunityComment cc 
+              WHERE cc.ParentCommentID = c.CommentID 
+                AND cc.Status='active'
+            ) AS ReplyCount
 
-  $list = [];
-  while ($row = $rs->fetch_assoc()) {
-    $list[] = [
-      'CommentID'       => (int)$row['CommentID'],
-      'PostID'          => (int)$row['PostID'],
-      'ParentCommentID' => $row['ParentCommentID'] !== null ? (int)$row['ParentCommentID'] : null,
-      'Content'         => $row['Content'],
-      'CreatedAt'       => $row['CreatedAt'],
-      'user' => [
-        'UserID'    => (int)$row['UserID'],
-        'FullName'  => $row['FullName'],
-        'Username'  => $row['Username'],
-        'AvatarURL' => $row['AvatarURL'],
-        'Role'      => $row['Role']
-      ]
-    ];
-  }
+        FROM CommunityComment c
+        JOIN Users u ON c.UserID = u.UserID
+        WHERE c.PostID=? AND c.Status='active'
+        ORDER BY c.CreatedAt ASC
+    ";
 
-  echo json_encode(['comments' => $list], JSON_UNESCAPED_UNICODE);
+    $st = $conn->prepare($sql);
+    $st->bind_param("i", $postId);
+    $st->execute();
+    $rs = $st->get_result();
+
+    $flat = [];
+
+    while ($row = $rs->fetch_assoc()) {
+        $cid = (int)$row['CommentID'];
+
+        /* ========== GET REACTION SUMMARY ========== */
+        $sumSql = "
+            SELECT Type, COUNT(*) AS cnt
+            FROM CommunityCommentReaction
+            WHERE CommentID=?
+            GROUP BY Type
+        ";
+        $st2 = $conn->prepare($sumSql);
+        $st2->bind_param("i", $cid);
+        $st2->execute();
+        $rs2 = $st2->get_result();
+
+        $summary = [];
+        $total = 0;
+
+        while ($r = $rs2->fetch_assoc()) {
+            $type = strtolower($r['Type']);
+            $summary[$type] = (int)$r['cnt'];
+            $total += (int)$r['cnt'];
+        }
+
+        /* ========== GET USER REACTION ========== */
+        $mySql = "
+            SELECT Type FROM CommunityCommentReaction
+            WHERE CommentID=? AND UserID=?
+        ";
+        $st3 = $conn->prepare($mySql);
+        $st3->bind_param("ii", $cid, $currentUser);
+        $st3->execute();
+        $rs3 = $st3->get_result();
+        $myReact = $rs3->fetch_assoc()['Type'] ?? null;
+
+        /* ========== PUSH NODE ========== */
+        $flat[$cid] = [
+            "CommentID" => $cid,
+            "PostID" => (int)$row["PostID"],
+            "ParentCommentID" => $row["ParentCommentID"] ? (int)$row["ParentCommentID"] : null,
+            "Content" => $row["Content"],
+            "CreatedAt" => $row["CreatedAt"],
+            "ReplyCount" => (int)$row["ReplyCount"],
+
+            "user" => [
+                "UserID" => (int)$row["UserID"],
+                "FullName" => $row["FullName"],
+                "Username" => $row["Username"],
+                "AvatarURL" => $row["AvatarURL"],
+                "Role" => $row["Role"]
+            ],
+
+            "reactions" => [
+                "summary" => $summary,
+                "total" => $total,
+                "user" => $myReact
+            ],
+
+            "children" => []
+        ];
+    }
+
+    /* =======================
+        BUILD TREE
+       ======================= */
+    $tree = [];
+
+    foreach ($flat as $id => &$node) {
+        $pid = $node["ParentCommentID"];
+
+        if ($pid === null) {
+            $tree[] = &$node;
+        } else if (isset($flat[$pid])) {
+            $flat[$pid]["children"][] = &$node;
+        }
+    }
+    unset($node);
+
+    echo json_encode([
+        "success" => true,
+        "comments" => $tree
+    ], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
-  fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
+    fail("Lỗi hệ thống: " . $e->getMessage(), 500);
 }

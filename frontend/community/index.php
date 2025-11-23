@@ -10,9 +10,27 @@ $active_menu = 'community';
 include '../../includes/navbar.php';
 ?>
 <!-- Fonts -->
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"></link>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Icons&display=swap" rel="stylesheet">
 <!-- Styles -->
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community.css">
+<!-- FACEBOOK REACTION POPUP -->
+<div id="fb-reaction-popup" class="fb-popup">
+  <div class="fb-popup-box">
+
+      <div class="fb-popup-header">
+          <div id="fb-reaction-tabs" class="fb-tabs">
+              <!-- tab sẽ được JS load -->
+          </div>
+          <button class="fb-close-btn" onclick="closeFbReactionPopup()">✕</button>
+      </div>
+
+      <div id="fb-reaction-list" class="fb-user-list">
+          <!-- danh sách user sẽ load ở đây -->
+      </div>
+
+  </div>
+</div>
 
 <div class="main-content community-wrapper">
   <!-- Top bar: tiêu đề + tab + thông báo -->
@@ -65,12 +83,24 @@ include '../../includes/navbar.php';
     </form>
   </section>
 
+
   <!-- Khu vực feed -->
   <section id="community-feed" aria-label="Bài viết cộng đồng">
     <!-- JS render -->
   </section>
 </div>
+<div id="reaction-user-modal" class="reaction-user-modal">
+  <div class="reaction-user-box">
+    <div class="reaction-user-header">
+      <span>Người đã thả cảm xúc</span>
+      <button class="reaction-user-close" onclick="closeReactionUserModal()">&times;</button>
+    </div>
+    <div id="reaction-user-content" class="reaction-user-content">
+      <!-- JS render -->
+    </div>
+  </div>
+</div>
+<div id="reaction-tooltip"></div>
+<script src="/HeThongChamSocCaKoi/assets/js/community.js?v=2001"></script>
 
-<!-- Scripts -->
-<script src="/HeThongChamSocCaKoi/assets/js/community.js"></script>
 <?php include '../../includes/footer.php'; ?>

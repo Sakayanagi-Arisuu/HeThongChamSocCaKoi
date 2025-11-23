@@ -39,10 +39,16 @@ if (!move_uploaded_file($file['tmp_name'], $path)) {
   exit;
 }
 
-$relPath = 'HeThongChamSocCaKoi/uploads/avatars/' . $newName;
+/* SAVE INTO DB — ONLY SAVE FILE NAME */
 $stmt = $conn->prepare("UPDATE Users SET AvatarURL=? WHERE Username=?");
-$stmt->bind_param("ss", $relPath, $username);
+$stmt->bind_param("ss", $newName, $username);
 $stmt->execute();
 
-$_SESSION['avatarurl'] = $relPath;
-echo json_encode(['success' => true, 'avatar' => '/' . $relPath]);
+/* UPDATE SESSION */
+$_SESSION['avatarurl'] = $newName;
+
+/* RETURN FULL URL */
+echo json_encode([
+  'success' => true,
+  'avatar' => '/HeThongChamSocCaKoi/uploads/avatars/' . $newName
+]);
