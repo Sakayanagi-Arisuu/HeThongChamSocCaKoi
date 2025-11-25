@@ -1,0 +1,520 @@
+/* D:\Xampp\htdocs\HeThongChamSocCaKoi\assets\css\shop\product_detail.css */
+
+:root {
+  --koi-primary: #0ea5e9;
+  --koi-primary-dark: #0369a1;
+  --koi-accent: #f97316;
+  --koi-bg: #f1f5f9;
+  --koi-border: #e2e8f0;
+  --koi-text: #0f172a;
+  --koi-muted: #64748b;
+  --koi-danger: #ef4444;
+}
+
+body {
+  background: var(--koi-bg);
+}
+
+.product-detail-page {
+  max-width: 1200px;
+  margin: 24px auto 40px;
+  padding: 0 16px;
+}
+
+/* layout chính */
+.product-detail-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr);
+  gap: 24px;
+}
+
+/* Gallery */
+.gallery-column {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 14px;
+  border: 1px solid rgba(148,163,184,0.3);
+  box-shadow: 0 12px 30px rgba(15,23,42,0.12);
+}
+
+.main-image-box {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--koi-border);
+  background: #0f172a;
+}
+
+.main-image-box img {
+  width: 100%;
+  height: 360px;
+  object-fit: cover;
+  display: block;
+}
+
+.thumb-list {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.pd-thumb {
+  width: 70px;
+  height: 70px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 2px solid transparent;
+  cursor: pointer;
+  background: #e5e7eb;
+}
+.pd-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pd-thumb.active {
+  border-color: var(--koi-accent);
+}
+
+/* Info */
+.info-column {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 16px 18px 18px;
+  border: 1px solid rgba(148,163,184,0.3);
+  box-shadow: 0 12px 30px rgba(15,23,42,0.12);
+}
+
+.pd-name {
+  font-size: 22px;
+  margin: 0 0 6px;
+  font-weight: 700;
+}
+
+.pd-meta-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.pd-rating-block {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.pd-rating-score {
+  font-weight: 700;
+}
+.pd-stars {
+  color: #fbbf24;
+}
+.pd-rating-count {
+  color: var(--koi-muted);
+  font-size: 13px;
+}
+
+.pd-rating-empty {
+  font-size: 13px;
+  color: var(--koi-muted);
+}
+
+.pd-sold-block {
+  font-size: 13px;
+  color: var(--koi-muted);
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eff6ff;
+}
+
+.pd-price-block {
+  margin: 8px 0 10px;
+}
+.pd-price {
+  font-size: 22px;
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+.pd-extra-info {
+  font-size: 14px;
+  color: var(--koi-text);
+  margin-bottom: 14px;
+}
+.pd-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.pd-row .label {
+  min-width: 90px;
+  color: var(--koi-muted);
+}
+.pd-out-stock {
+  color: var(--koi-danger);
+  font-weight: 600;
+}
+
+/* Mua hàng */
+.pd-buy-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.pd-qty-group .label {
+  font-size: 13px;
+  color: var(--koi-muted);
+  margin-bottom: 4px;
+  display: block;
+}
+
+.pd-qty-control {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--koi-border);
+  overflow: hidden;
+  background: #f9fafb;
+}
+
+.pd-qty-control button {
+  width: 30px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 18px;
+  color: var(--koi-muted);
+}
+.pd-qty-control button:hover {
+  background: #e5e7eb;
+}
+.pd-qty-control input {
+  width: 52px;
+  border: none;
+  text-align: center;
+  font-size: 14px;
+  background: transparent;
+  outline: none;
+}
+
+.pd-cta-group {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  border-radius: 999px;
+  border: none;
+  padding: 8px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+.btn.pd-btn-add {
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  color: var(--koi-primary-dark);
+}
+.btn.pd-btn-add:hover {
+  background: #eff6ff;
+}
+
+.btn.pd-btn-buy {
+  background: linear-gradient(135deg, var(--koi-primary), var(--koi-primary-dark));
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(14,165,233,0.55);
+}
+.btn.pd-btn-buy:hover {
+  box-shadow: 0 12px 30px rgba(14,165,233,0.65);
+  transform: translateY(-1px);
+}
+
+.pd-trust-row {
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px dashed #e5e7eb;
+  font-size: 13px;
+  color: var(--koi-muted);
+}
+.pd-trust-row div {
+  margin-bottom: 3px;
+}
+
+/* Extra: mô tả & đánh giá */
+.product-detail-extra {
+  margin-top: 18px;
+}
+
+/* Tabs */
+.pd-tabs {
+  display: inline-flex;
+  border-radius: 999px;
+  background: #e0f2fe;
+  padding: 3px;
+}
+.pd-tab-btn {
+  border-radius: 999px;
+  border: none;
+  padding: 6px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  background: transparent;
+  color: #0f172a;
+  font-weight: 500;
+}
+.pd-tab-btn.active {
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(15,23,42,0.2);
+}
+
+/* Panels */
+.pd-tab-panel {
+  margin-top: 10px;
+  display: none;
+}
+.pd-tab-panel.active {
+  display: block;
+}
+
+/* Mô tả */
+.pd-description-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 14px 16px;
+  border: 1px solid rgba(148,163,184,0.35);
+  box-shadow: 0 10px 26px rgba(15,23,42,0.08);
+}
+.pd-description-card h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.pd-description {
+  font-size: 14px;
+  color: var(--koi-text);
+  line-height: 1.6;
+}
+
+/* Đánh giá */
+.reviews-wrap {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 14px 16px 18px;
+  border: 1px solid rgba(148,163,184,0.35);
+  box-shadow: 0 10px 26px rgba(15,23,42,0.08);
+  margin-top: 6px;
+}
+
+.reviews-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.reviews-summary-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rv-score {
+  font-size: 26px;
+  font-weight: 800;
+}
+.rv-stars {
+  color: #fbbf24;
+  font-size: 18px;
+}
+.rv-count-text {
+  font-size: 13px;
+  color: var(--koi-muted);
+}
+
+.reviews-breakdown {
+  font-size: 12px;
+  color: var(--koi-muted);
+  min-width: 220px;
+}
+.rv-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.rv-bar-label {
+  width: 24px;
+}
+.rv-bar {
+  flex: 1;
+  height: 6px;
+  background: #e5e7eb;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.rv-bar-inner {
+  height: 100%;
+  background: linear-gradient(90deg, #22c55e, #f97316);
+}
+
+/* Form đánh giá */
+.review-form-card {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e5e7eb;
+  font-size: 14px;
+}
+
+.rv-form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.rv-stars-input {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 22px;
+  cursor: pointer;
+}
+.rv-stars-input span {
+  color: #e5e7eb;
+}
+.rv-stars-input span.active {
+  color: #fbbf24;
+}
+
+#rv-comment {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--koi-border);
+  padding: 7px 9px;
+  font-size: 14px;
+  resize: vertical;
+  min-height: 60px;
+}
+#rv-comment:focus {
+  outline: none;
+  border-color: var(--koi-primary);
+  box-shadow: 0 0 0 1px rgba(14,165,233,0.4);
+}
+
+.rv-form-actions {
+  margin-top: 6px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rv-notice {
+  font-size: 13px;
+  color: var(--koi-muted);
+}
+
+/* Danh sách review */
+.reviews-list {
+  margin-top: 10px;
+  border-top: 1px dashed #e5e7eb;
+  padding-top: 10px;
+}
+
+.review-item {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+.review-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.review-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.review-body {
+  flex: 1;
+  font-size: 14px;
+}
+.review-name {
+  font-weight: 600;
+}
+.review-stars {
+  font-size: 13px;
+  color: #fbbf24;
+}
+.review-date {
+  font-size: 12px;
+  color: var(--koi-muted);
+}
+.review-comment {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+
+/* Toast chung */
+.toast-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 12000;
+}
+.toast {
+  background: #ffffff;
+  border-radius: 999px;
+  padding: 8px 14px;
+  box-shadow: 0 10px 30px rgba(15,23,42,0.18);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  border: 1px solid #e5e7eb;
+}
+.toast i { display:inline-flex; }
+.toast.success { border-color:#bbf7d0; }
+.toast.error { border-color:#fecaca; }
+.toast.warn { border-color:#fed7aa; }
+.toast.hide {
+  opacity: 0;
+  transform: translateX(10px);
+  transition: all .3s ease;
+}
+
+/* Modal xác nhận info + mua ngay đã có trong products.css / inline, không cần ở đây */
+
+/* Responsive */
+@media (max-width: 960px) {
+  .product-detail-main {
+    grid-template-columns: 1fr;
+  }
+  .main-image-box img {
+    height: 320px;
+  }
+}
+
+@media (max-width: 640px) {
+  .main-image-box img {
+    height: 260px;
+  }
+}

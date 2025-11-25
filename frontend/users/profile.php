@@ -3,12 +3,19 @@ require_once '../../includes/check_login.php';
 $page_title = "Thông tin cá nhân";
 include "../../includes/header.php";
 include "../../includes/navbar.php";
+
+// Lấy avatar hiện tại (Google hoặc local) từ session
+$avatarUrl = $_SESSION['avatarurl'] ?? '/HeThongChamSocCaKoi/uploads/avatars/default.png';
 ?>
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/users/profile.css">
+
 <div id="profile-container" class="profile-box">
   <h2>Thông tin cá nhân</h2>
   <div class="avatar-section" style="text-align:center;">
-    <img id="profile-avatar" class="avatar" alt="Avatar">
+    <img id="profile-avatar"
+         class="avatar"
+         alt="Avatar"
+         src="<?php echo htmlspecialchars($avatarUrl); ?>">
     <form id="avatarForm" enctype="multipart/form-data">
       <input type="file" id="avatarInput" name="avatar" accept="image/*" style="display:none;">
       <button type="button" class="avatar-btn" id="avatarBtn">Đổi ảnh đại diện</button>

@@ -1,80 +1,194 @@
 <?php
 require_once "../../../includes/db.php";
+require_once "../../../includes/security/lock_helper.php";
 session_start();
 
+// Trang login UI
+$loginPage = "/HeThongChamSocCaKoi/frontend/auth/login_normal.php";
+
+// Dọn record cũ > 24h (chống phình bảng LoginAttempts)
+cleanupOldAttempts($conn);
+
+// Nếu POST -> xử lý đăng nhập
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $username = trim($_POST['username'] ?? '');
+
+    // =========================
+    // 1. KIỂM TRA CSRF
+    // =========================
+    if (
+        empty($_POST['csrf_token']) ||
+        empty($_SESSION['csrf_token']) ||
+        !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])
+    ) {
+        header("Location: {$loginPage}?error=csrf");
+        exit;
+    }
+
+    $username      = trim($_POST['username'] ?? '');
     $inputPassword = $_POST['password'] ?? '';
+    $rememberMe    = isset($_POST['remember_me']);
 
-    // Lấy thông tin user
-    $stmt = $conn->prepare("SELECT * FROM Users WHERE Username = ?");
-    $stmt->bind_param("s", $username);
-    $stmt->execute();
-    $result = $stmt->get_result();
+    if ($username === "" || $inputPassword === "") {
+        header("Location: {$loginPage}?error=empty");
+        exit;
+    }
 
-    if ($result->num_rows === 1) {
-        $user = $result->fetch_assoc();
+    // =========================
+    // 2. ANTI BRUTE-FORCE (IP + DEVICE)
+    // =========================
+    $ip    = getClientIP();
+    $agent = getUserAgent();
 
-        // ✅ Kiểm tra tài khoản có bị vô hiệu không
-        if (isset($user['IsActive']) && $user['IsActive'] == 0) {
-            header('Location: /HeThongChamSocCaKoi/frontend/auth/login.php?error=disabled');
-            exit;
-        }
+    $attempt = getLoginAttempt($conn, $ip, $agent);
 
-        // ✅ Kiểm tra mật khẩu đúng
-        if (password_verify($inputPassword, $user['PasswordHash'])) {
-            // Lưu session
-            $_SESSION['userid'] = $user['UserID'];
-            $_SESSION['username'] = $user['Username'];
-            $_SESSION['fullname'] = $user['FullName'];
-            $_SESSION['email'] = $user['Email'];
-            $_SESSION['role'] = $user['Role'];
-            $_SESSION['avatarurl'] = $user['AvatarURL'];
+    if ($attempt && $attempt['LockedUntil'] !== null) {
+        $lockedUntil = strtotime($attempt['LockedUntil']);
+        $now = time();
 
-            // Cập nhật thời gian đăng nhập
-            $conn->query("UPDATE Users SET LastSeen = NOW() WHERE UserID = {$user['UserID']}");
-
-            // Chuyển hướng về dashboard chung
-            header('Location: ../../../frontend/dashboards/dashboard.php');
+        if ($lockedUntil > $now) {
+            $minutes = ceil(($lockedUntil - $now) / 60);
+            header("Location: {$loginPage}?error=locked&wait={$minutes}");
             exit;
         }
     }
 
-    // ❌ Sai tài khoản hoặc mật khẩu
-    header('Location: /HeThongChamSocCaKoi/frontend/auth/login.php?error=1');
+    // =========================
+    // 3. KIỂM TRA TÀI KHOẢN + MẬT KHẨU
+    // =========================
+    $stmt = $conn->prepare("SELECT * FROM Users WHERE Username = ? OR Email = ? LIMIT 1");
+    $stmt->bind_param("ss", $username, $username);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    $loginOK   = false;
+    $errorCode = '1'; // mặc định: sai tài khoản / mật khẩu
+
+    if ($result->num_rows === 1) {
+        $user = $result->fetch_assoc();
+
+        // Chưa xác minh email
+        if (isset($user['EmailVerified']) && (int)$user['EmailVerified'] === 0) {
+            $errorCode = 'unverified';
+        }
+        // Tài khoản bị vô hiệu hóa
+        elseif (isset($user['IsActive']) && (int)$user['IsActive'] === 0) {
+            $errorCode = 'disabled';
+        } else {
+            // Kiểm tra mật khẩu
+            if (password_verify($inputPassword, $user['PasswordHash'])) {
+                $loginOK = true;
+            }
+        }
+    }
+    $stmt->close();
+
+    // =========================
+    // 4. ĐĂNG NHẬP THÀNH CÔNG
+    // =========================
+    if ($loginOK) {
+        // Xóa log sai login của IP+device hiện tại
+        clearLoginAttempts($conn, $ip, $agent);
+
+        // Reset CSRF token
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
+        // Set session user
+        $_SESSION['userid']    = $user['UserID'];
+        $_SESSION['username']  = $user['Username'];
+        $_SESSION['fullname']  = $user['FullName'];
+        $_SESSION['email']     = $user['Email'];
+        $_SESSION['role']      = $user['Role'];
+        $_SESSION['avatarurl'] = $user['AvatarURL'];
+
+        // Cập nhật LastSeen
+        $upd = $conn->prepare("UPDATE Users SET LastSeen = NOW() WHERE UserID = ?");
+        $upd->bind_param("i", $user['UserID']);
+        $upd->execute();
+        $upd->close();
+
+        // =========================
+        // 5. REMEMBER ME (Token lưu DB: RememberTokens)
+        // =========================
+        if ($rememberMe) {
+            // Xóa token cũ của user (nếu có)
+            $del = $conn->prepare("DELETE FROM RememberTokens WHERE UserID = ?");
+            $del->bind_param("i", $user['UserID']);
+            $del->execute();
+            $del->close();
+
+            // Tạo token mới (gửi cookie) + hash (lưu DB)
+            $rawToken   = bin2hex(random_bytes(32)); // gửi cookie
+            $tokenHash  = hash('sha256', $rawToken); // lưu DB
+            $expiresAt  = date('Y-m-d H:i:s', time() + 30 * 24 * 60 * 60); // 30 ngày
+
+            // Lưu DB
+            $ins = $conn->prepare("
+                INSERT INTO RememberTokens (UserID, TokenHash, ExpiresAt)
+                VALUES (?, ?, ?)
+            ");
+            $ins->bind_param("iss", $user['UserID'], $tokenHash, $expiresAt);
+            $ins->execute();
+            $ins->close();
+
+            // Lưu cookie 30 ngày, HttpOnly
+            setcookie(
+                "remember_token",
+                $rawToken,
+                time() + (30 * 24 * 60 * 60),
+                "/",
+                "",
+                false,
+                true // HttpOnly
+            );
+
+        } else {
+            // Nếu bỏ tick Remember Me → xóa token & cookie
+            if (!empty($_COOKIE['remember_token'])) {
+                $hash = hash('sha256', $_COOKIE['remember_token']);
+                $del = $conn->prepare("DELETE FROM RememberTokens WHERE TokenHash = ?");
+                $del->bind_param("s", $hash);
+                $del->execute();
+                $del->close();
+            }
+
+            setcookie("remember_token", "", time() - 3600, "/", "", false, true);
+        }
+
+        // Chuyển đến dashboard
+        header("Location: ../../../frontend/dashboards/dashboard.php");
+        exit;
+    }
+
+    // =========================
+    // 6. ĐĂNG NHẬP THẤT BẠI -> GHI LOG & KHÓA
+    // =========================
+    $currentAttempts = $attempt ? (int)$attempt['Attempts'] : 0;
+    $newAttempts     = $currentAttempts + 1;
+
+    $lockSeconds = calculateLockTime($newAttempts); // dùng hàm ở lock_helper
+    $lockedUntil = null;
+
+    if ($lockSeconds > 0) {
+        $lockedUntil = date('Y-m-d H:i:s', time() + $lockSeconds);
+    }
+
+    saveLoginAttempt($conn, $ip, $agent, $newAttempts, $lockedUntil);
+
+    if ($lockSeconds > 0) {
+        $minutes = ceil($lockSeconds / 60);
+        header("Location: {$loginPage}?error=locked&wait={$minutes}");
+    } else {
+        header("Location: {$loginPage}?error={$errorCode}");
+    }
     exit;
 }
 
-// Hiển thị form đăng nhập nếu chưa submit
-if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-?>
-    <form method="POST">
-        <h2>Đăng nhập</h2>
-
-        <?php if (isset($_GET['error'])): ?>
-            <?php if ($_GET['error'] === '1'): ?>
-                <div style="color: red; margin-bottom: 10px; font-weight: bold;">
-                    Sai tên đăng nhập hoặc mật khẩu!
-                </div>
-            <?php elseif ($_GET['error'] === 'disabled'): ?>
-                <div style="color: red; margin-bottom: 10px; font-weight: bold;">
-                    Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.
-                </div>
-            <?php endif; ?>
-        <?php endif; ?>
-
-        <label>Tên đăng nhập:</label>
-        <input type="text" name="username" required><br>
-
-        <label>Mật khẩu:</label>
-        <input type="password" name="password" required><br>
-
-        <input type="submit" value="Đăng nhập">
-        <p>Bạn chưa có tài khoản?</p>
-        <p><a href="register.php">Đăng ký</a></p>
-    </form>
-
-    <link rel="stylesheet" href="css/style.css">
-<?php
+// =========================
+// 7. NẾU LÀ GET -> TẠO CSRF TOKEN & ĐẨY VỀ TRANG LOGIN UI
+// =========================
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
-?>
+
+header("Location: {$loginPage}");
+exit;

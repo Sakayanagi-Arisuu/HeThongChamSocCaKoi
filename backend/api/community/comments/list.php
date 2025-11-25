@@ -19,9 +19,9 @@ try {
     $postId = isset($_GET['post_id']) ? (int)$_GET['post_id'] : 0;
     if ($postId <= 0) fail("Thiếu post_id");
 
-    /* =======================
-        LẤY TOÀN BỘ COMMENT
-       ======================= */
+    // ==============================
+    // LẤY COMMENT + THÊM IsFollowed
+    // ==============================
     $sql = "
         SELECT 
             c.CommentID,
@@ -29,17 +29,25 @@ try {
             c.ParentCommentID,
             c.Content,
             c.CreatedAt,
+
             u.UserID,
             u.FullName,
             u.Username,
             u.AvatarURL,
             u.Role,
 
+            /* Reply count */
             ( SELECT COUNT(*) 
               FROM CommunityComment cc 
               WHERE cc.ParentCommentID = c.CommentID 
                 AND cc.Status='active'
-            ) AS ReplyCount
+            ) AS ReplyCount,
+
+            /* Người đăng có được currentUser theo dõi không */
+            ( SELECT COUNT(*) 
+              FROM CommunityFollow f 
+              WHERE f.FollowerID = ? AND f.FollowingID = u.UserID
+            ) AS IsFollowed
 
         FROM CommunityComment c
         JOIN Users u ON c.UserID = u.UserID
@@ -48,7 +56,7 @@ try {
     ";
 
     $st = $conn->prepare($sql);
-    $st->bind_param("i", $postId);
+    $st->bind_param("ii", $currentUser, $postId);
     $st->execute();
     $rs = $st->get_result();
 
@@ -57,7 +65,9 @@ try {
     while ($row = $rs->fetch_assoc()) {
         $cid = (int)$row['CommentID'];
 
-        /* ========== GET REACTION SUMMARY ========== */
+        // ==============================
+        // LẤY TỔNG REACTION
+        // ==============================
         $sumSql = "
             SELECT Type, COUNT(*) AS cnt
             FROM CommunityCommentReaction
@@ -71,14 +81,15 @@ try {
 
         $summary = [];
         $total = 0;
-
         while ($r = $rs2->fetch_assoc()) {
             $type = strtolower($r['Type']);
             $summary[$type] = (int)$r['cnt'];
             $total += (int)$r['cnt'];
         }
 
-        /* ========== GET USER REACTION ========== */
+        // ==============================
+        // REACTION của currentUser
+        // ==============================
         $mySql = "
             SELECT Type FROM CommunityCommentReaction
             WHERE CommentID=? AND UserID=?
@@ -89,7 +100,9 @@ try {
         $rs3 = $st3->get_result();
         $myReact = $rs3->fetch_assoc()['Type'] ?? null;
 
-        /* ========== PUSH NODE ========== */
+        // ==============================
+        // PUSH COMMENT
+        // ==============================
         $flat[$cid] = [
             "CommentID" => $cid,
             "PostID" => (int)$row["PostID"],
@@ -100,10 +113,11 @@ try {
 
             "user" => [
                 "UserID" => (int)$row["UserID"],
-                "FullName" => $row["FullName"],
-                "Username" => $row["Username"],
-                "AvatarURL" => $row["AvatarURL"],
-                "Role" => $row["Role"]
+                "FullName" => $row["FullName"] ?? "",
+                "Username" => $row["Username"] ?? "",
+                "AvatarURL" => $row["AvatarURL"] ?? "",
+                "Role" => $row["Role"] ?? "",
+                "IsFollowed" => ((int)$row["IsFollowed"] > 0) // ✅ thêm flag người theo dõi
             ],
 
             "reactions" => [
@@ -116,14 +130,12 @@ try {
         ];
     }
 
-    /* =======================
-        BUILD TREE
-       ======================= */
+    // ==============================
+    // BUILD TREE
+    // ==============================
     $tree = [];
-
     foreach ($flat as $id => &$node) {
         $pid = $node["ParentCommentID"];
-
         if ($pid === null) {
             $tree[] = &$node;
         } else if (isset($flat[$pid])) {
@@ -140,3 +152,4 @@ try {
 } catch (Throwable $e) {
     fail("Lỗi hệ thống: " . $e->getMessage(), 500);
 }
+?>

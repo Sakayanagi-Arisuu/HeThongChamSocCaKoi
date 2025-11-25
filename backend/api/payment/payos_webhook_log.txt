@@ -27,3 +27,176 @@ Data parsed:
 - Amount: 2000
 - Code: 00
 ✅ Payment success & stock updated for OrderID=40
+
+
+==== [Webhook call at 2025-11-21 14:17:52] ====
+Raw data: {"code":"00","desc":"success","data":{"orderCode":123,"amount":3000,"description":"VQRIO123","accountNumber":"12345678","reference":"TF230204212323","transactionDateTime":"2023-02-04 18:25:00","paymentLinkId":"124c33293c43417ab7879e14c8d9eb18","code":"00","desc":"Thành công","counterAccountBankId":"","counterAccountBankName":"","counterAccountName":"","counterAccountNumber":"","virtualAccountName":"","virtualAccountNumber":"","currency":"VND"},"signature":"e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d"}
+Signature check:
+- Received: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+- Calculated: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+Data parsed:
+- OrderCode: 123
+- Amount: 3000
+- Code: 00
+❌ Exception: Order not found
+
+
+==== [Webhook call at 2025-11-21 14:18:03] ====
+Raw data: {"code":"00","desc":"success","data":{"orderCode":123,"amount":3000,"description":"VQRIO123","accountNumber":"12345678","reference":"TF230204212323","transactionDateTime":"2023-02-04 18:25:00","paymentLinkId":"124c33293c43417ab7879e14c8d9eb18","code":"00","desc":"Thành công","counterAccountBankId":"","counterAccountBankName":"","counterAccountName":"","counterAccountNumber":"","virtualAccountName":"","virtualAccountNumber":"","currency":"VND"},"signature":"e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d"}
+Signature check:
+- Received: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+- Calculated: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+Data parsed:
+- OrderCode: 123
+- Amount: 3000
+- Code: 00
+❌ Exception: Order not found
+
+
+==== [Webhook call at 2025-11-21 14:19:45] ====
+Raw data: {"code":"00","desc":"success","data":{"orderCode":123,"amount":3000,"description":"VQRIO123","accountNumber":"12345678","reference":"TF230204212323","transactionDateTime":"2023-02-04 18:25:00","paymentLinkId":"124c33293c43417ab7879e14c8d9eb18","code":"00","desc":"Thành công","counterAccountBankId":"","counterAccountBankName":"","counterAccountName":"","counterAccountNumber":"","virtualAccountName":"","virtualAccountNumber":"","currency":"VND"},"signature":"e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d"}
+Signature check:
+- Received: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+- Calculated: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+Data parsed:
+- OrderCode: 123
+- Amount: 3000
+- Code: 00
+❌ Exception: Order not found
+
+
+==== [Webhook call at 2025-11-21 14:20:02] ====
+Raw data: 
+❌ ERROR: Invalid or missing payload
+
+
+==== [Webhook call at 2025-11-21 14:23:04] ====
+Raw data: {"code":"00","desc":"success","data":{"orderCode":123,"amount":3000,"description":"VQRIO123","accountNumber":"12345678","reference":"TF230204212323","transactionDateTime":"2023-02-04 18:25:00","paymentLinkId":"124c33293c43417ab7879e14c8d9eb18","code":"00","desc":"Thành công","counterAccountBankId":"","counterAccountBankName":"","counterAccountName":"","counterAccountNumber":"","virtualAccountName":"","virtualAccountNumber":"","currency":"VND"},"signature":"e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d"}
+Signature check:
+- Received: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+- Calculated: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+Data parsed:
+- OrderCode: 123
+- Amount: 3000
+- Code: 00
+❌ Exception: Order not found
+
+
+==== [Webhook call at 2025-11-21 14:23:04] ====
+Raw data: {"code":"00","desc":"success","data":{"orderCode":123,"amount":3000,"description":"VQRIO123","accountNumber":"12345678","reference":"TF230204212323","transactionDateTime":"2023-02-04 18:25:00","paymentLinkId":"124c33293c43417ab7879e14c8d9eb18","code":"00","desc":"Thành công","counterAccountBankId":"","counterAccountBankName":"","counterAccountName":"","counterAccountNumber":"","virtualAccountName":"","virtualAccountNumber":"","currency":"VND"},"signature":"e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d"}
+Signature check:
+- Received: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+- Calculated: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+Data parsed:
+- OrderCode: 123
+- Amount: 3000
+- Code: 00
+❌ Exception: Order not found
+
+
+==== [Webhook call at 2025-11-21 14:23:36] ====
+Raw data: {"code":"00","desc":"success","data":{"orderCode":123,"amount":3000,"description":"VQRIO123","accountNumber":"12345678","reference":"TF230204212323","transactionDateTime":"2023-02-04 18:25:00","paymentLinkId":"124c33293c43417ab7879e14c8d9eb18","code":"00","desc":"Thành công","counterAccountBankId":"","counterAccountBankName":"","counterAccountName":"","counterAccountNumber":"","virtualAccountName":"","virtualAccountNumber":"","currency":"VND"},"signature":"e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d"}
+Signature check:
+- Received: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+- Calculated: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+Data parsed:
+- OrderCode: 123
+- Amount: 3000
+- Code: 00
+❌ Exception: Order not found
+
+
+==== [Webhook call at 2025-11-21 14:24:06] ====
+Raw data: {"code":"00","desc":"success","data":{"orderCode":123,"amount":3000,"description":"VQRIO123","accountNumber":"12345678","reference":"TF230204212323","transactionDateTime":"2023-02-04 18:25:00","paymentLinkId":"124c33293c43417ab7879e14c8d9eb18","code":"00","desc":"Thành công","counterAccountBankId":"","counterAccountBankName":"","counterAccountName":"","counterAccountNumber":"","virtualAccountName":"","virtualAccountNumber":"","currency":"VND"},"signature":"e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d"}
+Signature check:
+- Received: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+- Calculated: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+Data parsed:
+- OrderCode: 123
+- Amount: 3000
+- Code: 00
+❌ Exception: Order not found
+
+
+==== [Webhook call at 2025-11-21 14:24:35] ====
+Raw data: {"code":"00","desc":"success","data":{"orderCode":123,"amount":3000,"description":"VQRIO123","accountNumber":"12345678","reference":"TF230204212323","transactionDateTime":"2023-02-04 18:25:00","paymentLinkId":"124c33293c43417ab7879e14c8d9eb18","code":"00","desc":"Thành công","counterAccountBankId":"","counterAccountBankName":"","counterAccountName":"","counterAccountNumber":"","virtualAccountName":"","virtualAccountNumber":"","currency":"VND"},"signature":"e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d"}
+Signature check:
+- Received: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+- Calculated: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+Data parsed:
+- OrderCode: 123
+- Amount: 3000
+- Code: 00
+❌ Exception: Order not found
+
+
+==== [Webhook call at 2025-11-21 14:49:48] ====
+Raw data: {"code":"00","desc":"success","data":{"orderCode":123,"amount":3000,"description":"VQRIO123","accountNumber":"12345678","reference":"TF230204212323","transactionDateTime":"2023-02-04 18:25:00","paymentLinkId":"124c33293c43417ab7879e14c8d9eb18","code":"00","desc":"Thành công","counterAccountBankId":"","counterAccountBankName":"","counterAccountName":"","counterAccountNumber":"","virtualAccountName":"","virtualAccountNumber":"","currency":"VND"},"signature":"e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d"}
+Signature check:
+- Received: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+- Calculated: e2746511f9286413815f835a0a64f22e1d667e598768e20d5eafeb15ce48b49d
+Data parsed:
+- OrderCode: 123
+- Amount: 3000
+- Code: 00
+⚠ OrderID 123 not found – có thể là webhook test, bỏ qua.
+
+
+==== [Webhook call at 2025-11-21 14:52:25] ====
+Raw data: {"code":"00","desc":"success","success":true,"data":{"accountNumber":"0329804895","amount":5000,"description":"KOI63","reference":"FT25325531237556","transactionDateTime":"2025-11-21 14:50:26","virtualAccountNumber":"","counterAccountBankId":"01203001","counterAccountBankName":"","counterAccountName":"NGUYEN HOANG THANH QUY","counterAccountNumber":"1039919781","virtualAccountName":"","currency":"VND","orderCode":63,"paymentLinkId":"1dfe13e8c1e24d138e790b17a71ca264","code":"00","desc":"success"},"signature":"c84526914248a8e65f47c5a4f8cffdbab7054d823e78a3e14949b81ea5e7c2aa"}
+Signature check:
+- Received: c84526914248a8e65f47c5a4f8cffdbab7054d823e78a3e14949b81ea5e7c2aa
+- Calculated: c84526914248a8e65f47c5a4f8cffdbab7054d823e78a3e14949b81ea5e7c2aa
+Data parsed:
+- OrderCode: 63
+- Amount: 5000
+- Code: 00
+✅ Payment success & stock updated for OrderID=63
+
+
+==== [Webhook call at 2025-11-21 14:54:01] ====
+Raw data: {"code":"00","desc":"success","success":true,"data":{"accountNumber":"0329804895","amount":5000,"description":"KOI64","reference":"FT25325204938338","transactionDateTime":"2025-11-21 14:53:02","virtualAccountNumber":"","counterAccountBankId":"01203001","counterAccountBankName":"","counterAccountName":"NGUYEN HOANG THANH QUY","counterAccountNumber":"1039919781","virtualAccountName":"","currency":"VND","orderCode":64,"paymentLinkId":"c17bbb0b66934d3eb1b9ddb5358f6393","code":"00","desc":"success"},"signature":"f1a7d72a2ec373be8fe84e0490174c41bf1d1963fe268f9158ec3af1351a3329"}
+Signature check:
+- Received: f1a7d72a2ec373be8fe84e0490174c41bf1d1963fe268f9158ec3af1351a3329
+- Calculated: f1a7d72a2ec373be8fe84e0490174c41bf1d1963fe268f9158ec3af1351a3329
+Data parsed:
+- OrderCode: 64
+- Amount: 5000
+- Code: 00
+✅ Payment success & stock updated for OrderID=64
+
+
+==== [Webhook call at 2025-11-21 15:30:50] ====
+Raw data: {"code":"00","desc":"success","success":true,"data":{"accountNumber":"0329804895","amount":5000,"description":"KOI67","reference":"FT25325767990844","transactionDateTime":"2025-11-21 15:30:51","virtualAccountNumber":"","counterAccountBankId":"01203001","counterAccountBankName":"","counterAccountName":"NGUYEN HOANG THANH QUY","counterAccountNumber":"1039919781","virtualAccountName":"","currency":"VND","orderCode":67,"paymentLinkId":"b37f2c276e5f4b5699c121c958f50b4f","code":"00","desc":"success"},"signature":"13aa120a6c81b58526ae8ff9a1190a2f476ddc14307aed99e31a3d36081ebb43"}
+Signature check:
+- Received: 13aa120a6c81b58526ae8ff9a1190a2f476ddc14307aed99e31a3d36081ebb43
+- Calculated: 13aa120a6c81b58526ae8ff9a1190a2f476ddc14307aed99e31a3d36081ebb43
+Data parsed:
+- OrderCode: 67
+- Amount: 5000
+- Code: 00
+✅ Payment success & stock updated for OrderID=67
+
+
+==== [Webhook call at 2025-11-22 17:41:47] ====
+Raw data: {"code":"00","desc":"success","success":true,"data":{"accountNumber":"0329804895","amount":10000,"description":"KOI72","reference":"FT25326857963498","transactionDateTime":"2025-11-22 17:41:46","virtualAccountNumber":"","counterAccountBankId":"01203001","counterAccountBankName":"","counterAccountName":"NGUYEN HOANG THANH QUY","counterAccountNumber":"1039919781","virtualAccountName":"","currency":"VND","orderCode":72,"paymentLinkId":"171b7f0d870740628bc0653aa8c0ece7","code":"00","desc":"success"},"signature":"1d3c3c6510b44afe33f6e95627123b996c40147e9ad269346cdb8e8810965f7d"}
+Signature check:
+- Received: 1d3c3c6510b44afe33f6e95627123b996c40147e9ad269346cdb8e8810965f7d
+- Calculated: 1d3c3c6510b44afe33f6e95627123b996c40147e9ad269346cdb8e8810965f7d
+Data parsed:
+- OrderCode: 72
+- Amount: 10000
+- Code: 00
+✅ Payment success & stock updated for OrderID=72
+
+
+==== [Webhook call at 2025-11-23 07:29:18] ====
+Raw data: {"code":"00","desc":"success","success":true,"data":{"accountNumber":"0329804895","amount":6000,"description":"KOI74","reference":"FT25328908731803","transactionDateTime":"2025-11-23 07:29:17","virtualAccountNumber":"","counterAccountBankId":"01203001","counterAccountBankName":"","counterAccountName":"NGUYEN HOANG THANH QUY","counterAccountNumber":"1039919781","virtualAccountName":"","currency":"VND","orderCode":74,"paymentLinkId":"034566b1a792425e9d828954b84b7c95","code":"00","desc":"success"},"signature":"8e681c819c355b2deb07ea2bc30caf45311b934cc6f89c55067af87e9e0bb4f0"}
+Signature check:
+- Received: 8e681c819c355b2deb07ea2bc30caf45311b934cc6f89c55067af87e9e0bb4f0
+- Calculated: 8e681c819c355b2deb07ea2bc30caf45311b934cc6f89c55067af87e9e0bb4f0
+Data parsed:
+- OrderCode: 74
+- Amount: 6000
+- Code: 00
+✅ Payment success & stock updated for OrderID=74

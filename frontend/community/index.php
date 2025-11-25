@@ -101,6 +101,10 @@ include '../../includes/navbar.php';
   </div>
 </div>
 <div id="reaction-tooltip"></div>
-<script src="/HeThongChamSocCaKoi/assets/js/community.js?v=2001"></script>
+<!-- JS Core: Post + Feed + Popup + Notifications -->
+<script src="/HeThongChamSocCaKoi/assets/js/community-main.js?v=2001"></script>
+
+<!-- JS Comment: Reaction + Reply -->
+<script src="/HeThongChamSocCaKoi/assets/js/community-comments.js?v=2001"></script>
 
 <?php include '../../includes/footer.php'; ?>

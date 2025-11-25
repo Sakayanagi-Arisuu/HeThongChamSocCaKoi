@@ -108,21 +108,32 @@ CREATE TABLE OrderDetail (
 -- THANH TOÁN (ĐÃ RÚT GỌN & ĐỦ DÙNG)
 -- ===================================
 CREATE TABLE Payment (
-    PaymentID INT AUTO_INCREMENT PRIMARY KEY,
-    UserID INT NOT NULL,
-    OrderID INT NOT NULL,
+    PaymentID INT(11) AUTO_INCREMENT PRIMARY KEY,
+    UserID INT(11) NOT NULL,
+    OrderID INT(11) NOT NULL,
+
     PaymentDate DATETIME DEFAULT CURRENT_TIMESTAMP,
-    PaymentMethod VARCHAR(50),                    -- ví dụ: 'VNPay', 'VietQR'
-    Provider ENUM('vnpay','vietqr') DEFAULT 'vnpay', -- cổng đang dùng
-    PaymentStatus VARCHAR(50) DEFAULT 'Pending',
-    Amount DECIMAL(10,2),
-    GatewayTxnId VARCHAR(100) NULL,               -- mã giao dịch do cổng trả
-    PaidAt DATETIME NULL,                         -- thời gian xác nhận thành công
-    PaymentLink VARCHAR(255) NULL,                -- link thanh toán payOS (nếu có)
+    PaidAt DATETIME NULL,
+
+    PaymentMethod VARCHAR(50) DEFAULT NULL,          -- 'VNPay', 'VietQR'...
+    Provider ENUM('vnpay','vietqr') DEFAULT 'vnpay', -- cổng thanh toán
+
+    PaymentStatus VARCHAR(50) DEFAULT 'Pending',     -- Pending / PAID / CANCELLED
+    Amount DECIMAL(10,2) DEFAULT NULL,
+
+    GatewayTxnId VARCHAR(100) DEFAULT NULL,          -- mã giao dịch từ cổng
+    Reference VARCHAR(255) DEFAULT NULL,             -- mã tham chiếu (FT..., TF...)
+    Bank VARCHAR(100) DEFAULT NULL,                  -- tên ngân hàng (nếu muốn lưu)
+    PaymentLink VARCHAR(255) DEFAULT NULL,           -- link thanh toán PayOS (nếu có)
+
+    SignatureVerified TINYINT(1) DEFAULT 0,          -- 1 nếu đã verify chữ ký webhook
+
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
     FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE CASCADE,
     INDEX (UserID),
-    INDEX (OrderID)
+    INDEX (OrderID),
+    INDEX (GatewayTxnId),
+    INDEX (Reference)
 );
 
 -- ===================================
@@ -562,4 +573,173 @@ CREATE TABLE IF NOT EXISTS CommunityReport (
   FOREIGN KEY (ResolvedBy) REFERENCES Users(UserID) ON DELETE SET NULL,
   INDEX (TargetType, TargetID),
   INDEX (Status)
+);
+
+-- Chống brute-force.
+CREATE TABLE LoginAttempts (
+    AttemptID INT AUTO_INCREMENT PRIMARY KEY,
+    IPAddress VARCHAR(45) NOT NULL,
+    UserAgent VARCHAR(255) NOT NULL,
+    Attempts INT DEFAULT 1,
+    LastAttempt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    LockedUntil TIMESTAMP NULL,
+    INDEX (IPAddress),
+    INDEX (UserAgent),
+    INDEX (LockedUntil)
+);
+-- Remember me 
+CREATE TABLE IF NOT EXISTS RememberTokens (
+    TokenID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    TokenHash VARCHAR(255) NOT NULL,
+    ExpiresAt DATETIME NOT NULL,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    INDEX (UserID),
+    INDEX (TokenHash)
+);
+
+
+-- 1) Thêm trạng thái xác minh email
+ALTER TABLE Users
+  ADD COLUMN EmailVerified TINYINT(1) NOT NULL DEFAULT 0 AFTER Email,
+  ADD COLUMN EmailVerifiedAt DATETIME NULL AFTER EmailVerified;
+
+-- 2) Token xác minh email
+CREATE TABLE IF NOT EXISTS EmailVerificationTokens (
+  TokenID INT AUTO_INCREMENT PRIMARY KEY,
+  UserID INT NOT NULL,
+  Token VARCHAR(64) NOT NULL,
+  ExpiresAt DATETIME NOT NULL,
+  UsedAt DATETIME DEFAULT NULL,
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  INDEX (Token),
+  INDEX (UserID)
+);
+
+-- 3) Token reset mật khẩu (quên mật khẩu)
+CREATE TABLE IF NOT EXISTS PasswordResetTokens (
+  TokenID INT AUTO_INCREMENT PRIMARY KEY,
+  UserID INT NOT NULL,
+  Token VARCHAR(64) NOT NULL,
+  ExpiresAt DATETIME NOT NULL,
+  UsedAt DATETIME DEFAULT NULL,
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  INDEX (Token),
+  INDEX (UserID)
+);
+
+-- 4) Đánh dấu các admin hiện tại là đã verify email (tránh bị chặn login)
+UPDATE Users
+SET EmailVerified = 1, EmailVerifiedAt = NOW()
+WHERE Role = 'Admin';
+
+
+-- ===============================
+-- 1) BỔ SUNG CỘT CHO BẢNG PRODUCT
+-- ===============================
+ALTER TABLE Product
+  ADD COLUMN SoldCount INT NOT NULL DEFAULT 0 AFTER Stock,
+  ADD COLUMN RatingAverage DECIMAL(3,2) NOT NULL DEFAULT 0.00 AFTER SoldCount,
+  ADD COLUMN RatingCount INT NOT NULL DEFAULT 0 AFTER RatingAverage;
+
+-- ============================================
+-- 2) (OPTION) BỔ SUNG CỘT CHO BẢNG ORDERS
+--     Nếu anh chưa muốn, có thể bỏ đoạn này.
+-- ============================================
+ALTER TABLE Orders
+  ADD COLUMN ReceiverName VARCHAR(100) NULL AFTER UserID;
+  -- Lưu ý: hiện Orders đã có ReceiverPhone và ReceiverAddress
+  -- ở script ALTER sau này của anh, nên cột này chỉ là bổ sung.
+
+-- ===============================
+-- 3) BẢNG PRODUCTIMAGE – GALLERY ẢNH
+-- ===============================
+CREATE TABLE IF NOT EXISTS ProductImage (
+  ProductImageID INT AUTO_INCREMENT PRIMARY KEY,
+  ProductID INT NOT NULL,
+  ImageURL VARCHAR(255) NOT NULL,
+  IsPrimary TINYINT(1) NOT NULL DEFAULT 0,
+  SortOrder INT NOT NULL DEFAULT 0,
+  CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (ProductID) REFERENCES Product(ProductID) ON DELETE CASCADE,
+  INDEX (ProductID),
+  INDEX (IsPrimary),
+  INDEX (SortOrder)
+);
+
+-- ======================================
+-- 4) BẢNG PRODUCTREVIEW – ĐÁNH GIÁ SẢN PHẨM
+-- ======================================
+CREATE TABLE IF NOT EXISTS ProductReview (
+  ReviewID INT AUTO_INCREMENT PRIMARY KEY,
+  ProductID INT NOT NULL,
+  UserID INT NOT NULL,
+  Rating TINYINT NOT NULL,           -- 1–5
+  Comment TEXT NULL,
+  Status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'approved',
+  CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UpdatedAt DATETIME DEFAULT NULL,
+  FOREIGN KEY (ProductID) REFERENCES Product(ProductID) ON DELETE CASCADE,
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  INDEX (ProductID),
+  INDEX (UserID),
+  INDEX (Status),
+  INDEX (Rating)
+);
+
+ALTER TABLE ProductReview
+  ADD CONSTRAINT uniq_product_user_review UNIQUE (ProductID, UserID);
+
+-- ======================================
+-- 5) BẢNG WISHLIST – DANH SÁCH YÊU THÍCH
+-- ======================================
+CREATE TABLE IF NOT EXISTS Wishlist (
+  UserID INT NOT NULL,
+  ProductID INT NOT NULL,
+  CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (UserID, ProductID),
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  FOREIGN KEY (ProductID) REFERENCES Product(ProductID) ON DELETE CASCADE,
+  INDEX (ProductID)
+);
+
+-- ==================================================
+-- 6) BẢNG ORDERSTATUSHISTORY – LỊCH SỬ TRẠNG THÁI ĐƠN
+-- ==================================================
+CREATE TABLE IF NOT EXISTS OrderStatusHistory (
+  HistoryID INT AUTO_INCREMENT PRIMARY KEY,
+  OrderID INT NOT NULL,
+  OldStatus VARCHAR(50) NULL,
+  NewStatus VARCHAR(50) NOT NULL,
+  ChangedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  Note VARCHAR(255) DEFAULT NULL,
+  ChangedByUserID INT DEFAULT NULL,
+  FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE CASCADE,
+  FOREIGN KEY (ChangedByUserID) REFERENCES Users(UserID) ON DELETE SET NULL,
+  INDEX (OrderID),
+  INDEX (ChangedByUserID),
+  INDEX (NewStatus),
+  INDEX (ChangedAt)
+);
+
+
+-- 1) Thêm ShopID vào bảng Product (mỗi sản phẩm thuộc 1 shop)
+ALTER TABLE Product
+  ADD COLUMN ShopID INT NULL AFTER CategoryID,
+  ADD INDEX idx_product_shop (ShopID),
+  ADD CONSTRAINT fk_product_shop
+    FOREIGN KEY (ShopID) REFERENCES Users(UserID) ON DELETE CASCADE;
+
+-- 2) Bổ sung MediaType để lưu cả ảnh / video cho sản phẩm
+ALTER TABLE ProductImage
+  ADD COLUMN MediaType ENUM('image','video') NOT NULL DEFAULT 'image' AFTER ProductID;
+
+-- 3) Thêm loại sản phẩm "Khác" nếu chưa có
+INSERT INTO Category (CategoryName)
+SELECT 'Khác'
+WHERE NOT EXISTS (
+  SELECT 1 FROM Category WHERE CategoryName = 'Khác'
 );

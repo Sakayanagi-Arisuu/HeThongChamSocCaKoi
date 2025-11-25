@@ -71,7 +71,6 @@ try {
   $upd->execute();
 
   // Notifications:
-  // 1) cho chủ bài, nếu không phải chính mình
   if ($postOwnerId !== $uid) {
     $ins = $conn->prepare("INSERT INTO CommunityNotification (UserID, ActorID, Type, PostID, CommentID, IsRead)
                            VALUES (?, ?, 'comment', ?, ?, 0)");
@@ -79,7 +78,6 @@ try {
     $ins->execute();
   }
 
-  // 2) nếu là reply vào comment của người khác, có thể notify thêm (optional)
   if ($parentId > 0 && isset($parentRow) && (int)$parentRow['UserID'] !== $uid && (int)$parentRow['UserID'] !== $postOwnerId) {
     $targetUser = (int)$parentRow['UserID'];
     $ins2 = $conn->prepare("INSERT INTO CommunityNotification (UserID, ActorID, Type, PostID, CommentID, IsRead)
@@ -88,11 +86,35 @@ try {
     $ins2->execute();
   }
 
+  // Trả comment đầy đủ cho JS
   echo json_encode([
-    'success' => true,
+  'success' => true,
+  'comment' => [
     'CommentID' => (int)$cid,
-    'total' => $total
-  ], JSON_UNESCAPED_UNICODE);
+    'PostID' => $postId,
+    'ParentCommentID' => $parentId ?: null,
+    'Content' => $content,
+    'CreatedAt' => date('Y-m-d H:i:s'),
+
+    'user' => [
+      'UserID' => (int)$user['UserID'],
+      'FullName' => $user['FullName'] ?? '',
+      'Username' => $user['Username'] ?? '',
+      'AvatarURL' => $user['AvatarURL'] ?? '',
+      'Role' => $user['Role'] ?? ''
+    ],
+
+    'reactions' => [
+      'summary' => [],
+      'total' => 0,
+      'user' => null
+    ],
+
+    'ReplyCount' => 0
+  ],
+
+  'total' => $total
+], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
   fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
