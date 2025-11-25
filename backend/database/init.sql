@@ -724,3 +724,22 @@ CREATE TABLE IF NOT EXISTS OrderStatusHistory (
   INDEX (NewStatus),
   INDEX (ChangedAt)
 );
+
+
+-- 1) Thêm ShopID vào bảng Product (mỗi sản phẩm thuộc 1 shop)
+ALTER TABLE Product
+  ADD COLUMN ShopID INT NULL AFTER CategoryID,
+  ADD INDEX idx_product_shop (ShopID),
+  ADD CONSTRAINT fk_product_shop
+    FOREIGN KEY (ShopID) REFERENCES Users(UserID) ON DELETE CASCADE;
+
+-- 2) Bổ sung MediaType để lưu cả ảnh / video cho sản phẩm
+ALTER TABLE ProductImage
+  ADD COLUMN MediaType ENUM('image','video') NOT NULL DEFAULT 'image' AFTER ProductID;
+
+-- 3) Thêm loại sản phẩm "Khác" nếu chưa có
+INSERT INTO Category (CategoryName)
+SELECT 'Khác'
+WHERE NOT EXISTS (
+  SELECT 1 FROM Category WHERE CategoryName = 'Khác'
+);

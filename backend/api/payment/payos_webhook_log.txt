@@ -176,3 +176,27 @@ Data parsed:
 - Amount: 5000
 - Code: 00
 ✅ Payment success & stock updated for OrderID=67
+
+
+==== [Webhook call at 2025-11-22 17:41:47] ====
+Raw data: {"code":"00","desc":"success","success":true,"data":{"accountNumber":"0329804895","amount":10000,"description":"KOI72","reference":"FT25326857963498","transactionDateTime":"2025-11-22 17:41:46","virtualAccountNumber":"","counterAccountBankId":"01203001","counterAccountBankName":"","counterAccountName":"NGUYEN HOANG THANH QUY","counterAccountNumber":"1039919781","virtualAccountName":"","currency":"VND","orderCode":72,"paymentLinkId":"171b7f0d870740628bc0653aa8c0ece7","code":"00","desc":"success"},"signature":"1d3c3c6510b44afe33f6e95627123b996c40147e9ad269346cdb8e8810965f7d"}
+Signature check:
+- Received: 1d3c3c6510b44afe33f6e95627123b996c40147e9ad269346cdb8e8810965f7d
+- Calculated: 1d3c3c6510b44afe33f6e95627123b996c40147e9ad269346cdb8e8810965f7d
+Data parsed:
+- OrderCode: 72
+- Amount: 10000
+- Code: 00
+✅ Payment success & stock updated for OrderID=72
+
+
+==== [Webhook call at 2025-11-23 07:29:18] ====
+Raw data: {"code":"00","desc":"success","success":true,"data":{"accountNumber":"0329804895","amount":6000,"description":"KOI74","reference":"FT25328908731803","transactionDateTime":"2025-11-23 07:29:17","virtualAccountNumber":"","counterAccountBankId":"01203001","counterAccountBankName":"","counterAccountName":"NGUYEN HOANG THANH QUY","counterAccountNumber":"1039919781","virtualAccountName":"","currency":"VND","orderCode":74,"paymentLinkId":"034566b1a792425e9d828954b84b7c95","code":"00","desc":"success"},"signature":"8e681c819c355b2deb07ea2bc30caf45311b934cc6f89c55067af87e9e0bb4f0"}
+Signature check:
+- Received: 8e681c819c355b2deb07ea2bc30caf45311b934cc6f89c55067af87e9e0bb4f0
+- Calculated: 8e681c819c355b2deb07ea2bc30caf45311b934cc6f89c55067af87e9e0bb4f0
+Data parsed:
+- OrderCode: 74
+- Amount: 6000
+- Code: 00
+✅ Payment success & stock updated for OrderID=74

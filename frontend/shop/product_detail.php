@@ -1,4 +1,6 @@
 <?php
+// D:\Xampp\htdocs\HeThongChamSocCaKoi\frontend\shop\product_detail.php
+
 if (session_status() === PHP_SESSION_NONE) session_start();
 require_once '../../includes/db.php';
 
@@ -62,7 +64,6 @@ $soldCount = (int)($product['SoldCount'] ?? 0);
 $ratingAvg = (float)($product['RatingAverage'] ?? 0);
 $ratingCount = (int)($product['RatingCount'] ?? 0);
 $stock = (int)($product['Stock'] ?? 0);
-$categoryID = (int)($product['CategoryID'] ?? 0);
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -164,59 +165,70 @@ $categoryID = (int)($product['CategoryID'] ?? 0);
 
       <div class="pd-trust-row">
         <div>✔ Thanh toán an toàn qua VietQR / VNPay</div>
-        <div>✔ Hỗ trợ tư vấn thiết bị & thức ăn cho hồ Koi</div>
-        <div>✔ Sản phẩm phù hợp hệ sinh thái KoiCareS</div>
+        <div>✔ Tư vấn thiết bị & thức ăn theo hồ Koi thực tế</div>
+        <div>✔ Sản phẩm tối ưu cho hệ sinh thái KoiCareS</div>
       </div>
     </div>
   </div>
 
+  <!-- Tabs mô tả / đánh giá -->
   <div class="product-detail-extra">
-    <div class="pd-description-card">
-      <h2>Mô tả sản phẩm</h2>
-      <div class="pd-description">
-        <?= nl2br(htmlspecialchars($product['Description'] ?: 'Chưa có mô tả chi tiết.')) ?>
+    <div class="pd-tabs">
+      <button class="pd-tab-btn active" data-tab="description">Mô tả</button>
+      <button class="pd-tab-btn" data-tab="reviews">Đánh giá</button>
+    </div>
+
+    <!-- Tab Mô tả -->
+    <div class="pd-tab-panel active" id="tab-description">
+      <div class="pd-description-card">
+        <h2>Mô tả sản phẩm</h2>
+        <div class="pd-description">
+          <?= nl2br(htmlspecialchars($product['Description'] ?: 'Chưa có mô tả chi tiết.')) ?>
+        </div>
       </div>
     </div>
 
-    <!-- ✅ Đánh giá & nhận xét -->
-    <div class="pd-description-card" id="pd-reviews">
-      <h2>Đánh giá & nhận xét</h2>
-      <div class="pd-review-layout">
-        <div class="pd-review-summary">
-          <div class="pd-review-score">
-            <span id="rv-average">0.0</span> / 5
+    <!-- Tab Đánh giá -->
+    <div class="pd-tab-panel" id="tab-reviews">
+      <div class="reviews-wrap" data-product-id="<?= $productID ?>">
+        <div class="reviews-header">
+          <div class="reviews-summary-box">
+            <div>
+              <div class="rv-score" id="rv-avg">–</div>
+              <div class="rv-stars" id="rv-stars">☆☆☆☆☆</div>
+            </div>
+            <div>
+              <div class="rv-count-text" id="rv-count-text">Chưa có đánh giá</div>
+            </div>
           </div>
-          <div class="pd-review-count">
-            <span id="rv-count">0</span> lượt đánh giá
-          </div>
-          <div class="pd-review-bars" id="rv-breakdown">
-            <!-- render bằng JS -->
+          <div class="reviews-breakdown" id="rv-breakdown">
+            <!-- sẽ render bằng JS -->
           </div>
         </div>
 
-        <div class="pd-review-form" id="rv-form-wrapper">
-          <h4>Viết đánh giá của bạn</h4>
-          <div class="pd-rating-stars" id="rv-stars">
-            <?php for ($i=1;$i<=5;$i++): ?>
-              <span data-value="<?= $i ?>">☆</span>
-            <?php endfor; ?>
+        <div class="review-form-card" id="rv-form-block">
+          <div class="rv-form-header">
+            <div><strong>Đánh giá của bạn</strong></div>
+            <div class="rv-stars-input" id="rv-stars-input">
+              <span data-v="1">★</span>
+              <span data-v="2">★</span>
+              <span data-v="3">★</span>
+              <span data-v="4">★</span>
+              <span data-v="5">★</span>
+            </div>
           </div>
-          <textarea id="rv-comment" rows="3" placeholder="Chia sẻ trải nghiệm của bạn với sản phẩm này..."></textarea>
-          <button type="button" class="btn pd-btn-primary" id="rv-submit-btn">Gửi đánh giá</button>
-          <p class="pd-review-note" id="rv-note"></p>
+          <textarea id="rv-comment" placeholder="Chia sẻ trải nghiệm sử dụng sản phẩm cho hồ Koi của bạn..."></textarea>
+          <div class="rv-form-actions">
+            <button class="btn pd-btn-add" id="rv-submit-btn">Gửi đánh giá</button>
+          </div>
+          <div class="rv-notice" id="rv-notice">
+            Chỉ khách đã mua sản phẩm mới có thể đánh giá. Hệ thống sẽ tự kiểm tra đơn hàng của bạn.
+          </div>
         </div>
-      </div>
 
-      <div class="pd-review-list" id="rv-list">
-        <!-- danh sách review -->
-      </div>
-    </div>
-
-    <!-- ✅ Sản phẩm liên quan -->
-    <div class="pd-description-card">
-      <h2>Sản phẩm liên quan</h2>
-      <div class="pd-related-grid" id="pd-related-grid">
-        <!-- render bằng JS -->
+        <div class="reviews-list" id="reviews-list">
+          <!-- danh sách review -->
+        </div>
       </div>
     </div>
   </div>
@@ -224,7 +236,7 @@ $categoryID = (int)($product['CategoryID'] ?? 0);
   <div id="toast-stack" class="toast-stack"></div>
 </div>
 
-<!-- Modal xác nhận thông tin giao hàng -->
+<!-- Modal xác nhận thông tin giao hàng (dùng chung flow Mua ngay) -->
 <div id="confirm-info-modal" class="pd-modal" style="display:none;">
   <div class="pd-modal-content">
     <button class="pd-close-btn" onclick="closeConfirmModal()">&times;</button>
@@ -240,12 +252,12 @@ $categoryID = (int)($product['CategoryID'] ?? 0);
     <input type="text" id="userAddress" placeholder="Nhập địa chỉ...">
 
     <div class="pd-modal-actions">
-      <button class="btn pd-btn-primary" onclick="saveUserInfo()">Xác nhận</button>
+      <button class="btn pd-btn-buy" onclick="saveUserInfo()">Xác nhận</button>
     </div>
   </div>
 </div>
 
-<!-- Modal Mua Ngay -->
+<!-- Modal Mua Ngay (giống products.php) -->
 <div id="buy-modal" class="buy-modal" style="display:none;">
   <div class="modal-content">
     <button class="close-btn" onclick="closeBuyModal()">&times;</button>
@@ -268,8 +280,8 @@ $categoryID = (int)($product['CategoryID'] ?? 0);
         </div>
 
         <div style="margin-top:20px;">
-          <button class="btn primary" onclick="confirmBuyNow()">Thanh toán</button>
-          <button class="btn" onclick="closeBuyModal()">Hủy</button>
+          <button class="btn pd-btn-buy" onclick="confirmBuyNow()">Thanh toán</button>
+          <button class="btn pd-btn-add" onclick="closeBuyModal()">Hủy</button>
         </div>
       </div>
     </div>
@@ -287,259 +299,297 @@ $categoryID = (int)($product['CategoryID'] ?? 0);
 <?php include '../../includes/footer.php'; ?>
 
 <script>
+  // role cho JS
   window.role = "<?= $_SESSION['role'] ?? 'Customer' ?>";
-  const PRODUCT_ID = <?= (int)$productID ?>;
-  const PRODUCT_CATEGORY_ID = <?= (int)$categoryID ?>;
+</script>
+<script src="/HeThongChamSocCaKoi/assets/js/shop/products.js"></script>
 
-  document.addEventListener('DOMContentLoaded', function () {
-    // gallery thumb
-    const thumbs = document.querySelectorAll('.pd-thumb');
-    const mainImg = document.getElementById('pd-main-image');
+<script>
+// Thay đổi ảnh chính khi click thumbnail + số lượng
+document.addEventListener('DOMContentLoaded', function () {
+  const thumbs = document.querySelectorAll('.pd-thumb');
+  const mainImg = document.getElementById('pd-main-image');
 
-    thumbs.forEach(t => {
-      t.addEventListener('click', () => {
-        const src = t.getAttribute('data-src');
-        if (src && mainImg) {
-          mainImg.src = src;
-        }
-        thumbs.forEach(x => x.classList.remove('active'));
-        t.classList.add('active');
-      });
+  thumbs.forEach(t => {
+    t.addEventListener('click', () => {
+      const src = t.getAttribute('data-src');
+      if (src && mainImg) {
+        mainImg.src = src;
+      }
+      thumbs.forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
     });
-
-    // qty control
-    const qtyInput = document.getElementById('pd-qty');
-    const minusBtn = document.getElementById('pd-qty-minus');
-    const plusBtn = document.getElementById('pd-qty-plus');
-    const maxStock = parseInt(qtyInput ? qtyInput.max : '1');
-
-    if (minusBtn && qtyInput) {
-      minusBtn.addEventListener('click', () => {
-        let v = parseInt(qtyInput.value) || 1;
-        v = Math.max(1, v - 1);
-        qtyInput.value = v;
-      });
-    }
-    if (plusBtn && qtyInput) {
-      plusBtn.addEventListener('click', () => {
-        let v = parseInt(qtyInput.value) || 1;
-        v = Math.min(maxStock || 9999, v + 1);
-        qtyInput.value = v;
-      });
-    }
-
-    // add to cart với qty
-    const addBtn = document.getElementById('btn-add-cart');
-    if (addBtn && qtyInput) {
-      addBtn.addEventListener('click', () => {
-        let v = parseInt(qtyInput.value) || 1;
-        v = Math.min(Math.max(v, 1), maxStock || 9999);
-        qtyInput.value = v;
-        addToCart(PRODUCT_ID, v);
-      });
-    }
-
-    // review
-    initReviewBlock();
-
-    // related
-    loadRelatedProducts();
   });
 
-  function initReviewBlock() {
-    loadReviews();
+  const qtyInput = document.getElementById('pd-qty');
+  const minusBtn = document.getElementById('pd-qty-minus');
+  const plusBtn = document.getElementById('pd-qty-plus');
+  const maxStock = parseInt(qtyInput ? qtyInput.max : '1');
 
-    const starElems = document.querySelectorAll('#rv-stars span');
-    const starsWrap = document.getElementById('rv-stars');
-    starElems.forEach(star => {
-      star.addEventListener('click', () => {
-        const val = parseInt(star.dataset.value);
-        starsWrap.dataset.value = val;
-        starElems.forEach(s => {
-          s.classList.toggle('active', parseInt(s.dataset.value) <= val);
-        });
-      });
+  if (minusBtn && qtyInput) {
+    minusBtn.addEventListener('click', () => {
+      let v = parseInt(qtyInput.value) || 1;
+      v = Math.max(1, v - 1);
+      qtyInput.value = v;
     });
-
-    const btn = document.getElementById('rv-submit-btn');
-    if (btn) btn.addEventListener('click', submitReview);
+  }
+  if (plusBtn && qtyInput) {
+    plusBtn.addEventListener('click', () => {
+      let v = parseInt(qtyInput.value) || 1;
+      v = Math.min(maxStock || 9999, v + 1);
+      qtyInput.value = v;
+    });
   }
 
-  function loadReviews(page = 1) {
-    fetch(`/HeThongChamSocCaKoi/backend/api/shop/reviews/list.php?product_id=${PRODUCT_ID}&page=${page}`)
-      .then(r => r.json())
-      .then(res => {
-        if (!res.success) return;
-
-        const summary = res.summary || {};
-        const avg = summary.average || 0;
-        const count = summary.count || 0;
-        const breakdown = summary.breakdown || {};
-        const userCan = summary.user_can_review;
-        const userReview = summary.user_review;
-
-        document.getElementById('rv-average').textContent = avg.toFixed(1);
-        document.getElementById('rv-count').textContent = count;
-
-        const bdWrap = document.getElementById('rv-breakdown');
-        bdWrap.innerHTML = '';
-        for (let i = 5; i >= 1; i--) {
-          const c = breakdown[i] || 0;
-          const percent = count ? Math.round(c * 100 / count) : 0;
-          bdWrap.innerHTML += `
-            <div class="rv-bar-row">
-              <span>${i}★</span>
-              <div class="rv-bar"><div class="rv-bar-inner" style="width:${percent}%;"></div></div>
-              <span>${c}</span>
-            </div>
-          `;
-        }
-
-        const noteEl = document.getElementById('rv-note');
-        const formWrapper = document.getElementById('rv-form-wrapper');
-        if (!userCan) {
-          formWrapper.style.opacity = 0.6;
-          noteEl.textContent = 'Chỉ khách đã mua sản phẩm mới có thể đánh giá.';
-        } else {
-          formWrapper.style.opacity = 1;
-          if (userReview) {
-            noteEl.textContent = 'Bạn đã từng đánh giá, bạn có thể chỉnh sửa và gửi lại.';
-            const starsWrap = document.getElementById('rv-stars');
-            starsWrap.dataset.value = userReview.Rating;
-            const starElems = starsWrap.querySelectorAll('span');
-            starElems.forEach(s => {
-              s.classList.toggle('active', parseInt(s.dataset.value) <= userReview.Rating);
-            });
-            document.getElementById('rv-comment').value = userReview.Comment || '';
-          } else {
-            noteEl.textContent = 'Hãy chia sẻ trải nghiệm để giúp cộng đồng Koi Lover.';
-          }
-        }
-
-        const listEl = document.getElementById('rv-list');
-        listEl.innerHTML = '';
-        (res.reviews || []).forEach(rv => {
-          const created = rv.CreatedAt || '';
-          listEl.innerHTML += `
-            <div class="rv-item">
-              <div class="rv-avatar">
-                <img src="${rv.AvatarURL}" alt="${rv.FullName}">
-              </div>
-              <div class="rv-body">
-                <div class="rv-name">${rv.FullName}</div>
-                <div class="rv-stars">${'★'.repeat(rv.Rating)}${'☆'.repeat(5 - rv.Rating)}</div>
-                <div class="rv-date">${created}</div>
-                <div class="rv-comment-text">${rv.Comment ? escapeHtml(rv.Comment) : ''}</div>
-              </div>
-            </div>
-          `;
-        });
-      })
-      .catch(() => {
-        toast('Không tải được đánh giá sản phẩm', 'error');
-      });
+  const addBtn = document.getElementById('btn-add-cart');
+  if (addBtn && qtyInput) {
+    addBtn.addEventListener('click', () => {
+      let v = parseInt(qtyInput.value) || 1;
+      v = Math.min(Math.max(v, 1), maxStock || 9999);
+      qtyInput.value = v;
+      addToCart(<?= $productID ?>, v, document.getElementById('pd-main-image'));
+    });
   }
 
-  function submitReview() {
-    const wrap = document.getElementById('rv-stars');
-    const rating = parseInt(wrap.dataset.value || '0');
-    const comment = (document.getElementById('rv-comment')?.value || '').trim();
+  initTabs();
+  loadReviews();
+});
 
-    if (!rating) {
-      toast('Vui lòng chọn số sao đánh giá', 'warn');
-      return;
+// Tabs
+function initTabs() {
+  const buttons = document.querySelectorAll('.pd-tab-btn');
+  const panels = document.querySelectorAll('.pd-tab-panel');
+  buttons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const tab = btn.dataset.tab;
+      buttons.forEach(b => b.classList.remove('active'));
+      panels.forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + tab).classList.add('active');
+    });
+  });
+}
+
+// Review JS
+let rvCurrentRating = 0;
+let rvUserCanReview = false;
+let rvUserHasReview = false;
+
+function renderStarText(score) {
+  let full = Math.round(score);
+  let s = '';
+  for (let i = 1; i <= 5; i++) {
+    s += i <= full ? '★' : '☆';
+  }
+  return s;
+}
+
+async function loadReviews() {
+  const wrap = document.querySelector('.reviews-wrap');
+  if (!wrap) return;
+  const pid = wrap.dataset.productId;
+
+  try {
+    const res = await fetch(`/HeThongChamSocCaKoi/backend/api/shop/reviews/list.php?product_id=${pid}&per_page=10&page=1`);
+    const data = await res.json();
+    if (!data.success) return;
+
+    const summary = data.summary || {};
+    const avg = summary.average || 0;
+    const count = summary.count || 0;
+    const breakdown = summary.breakdown || {};
+    rvUserCanReview = !!summary.user_can_review;
+    rvUserHasReview = !!summary.user_review;
+
+    // summary
+    const avgEl = document.getElementById('rv-avg');
+    const starsEl = document.getElementById('rv-stars');
+    const countEl = document.getElementById('rv-count-text');
+    if (avgEl) avgEl.textContent = count > 0 ? avg.toFixed(1) : '–';
+    if (starsEl) starsEl.textContent = count > 0 ? renderStarText(avg) : '☆☆☆☆☆';
+    if (countEl) {
+      countEl.textContent = count > 0
+        ? `Dựa trên ${count} đánh giá từ người mua`
+        : 'Chưa có đánh giá nào cho sản phẩm này.';
     }
 
-    fetch('/HeThongChamSocCaKoi/backend/api/shop/reviews/add_or_update.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ProductID: PRODUCT_ID, Rating: rating, Comment: comment })
-    })
-      .then(r => r.json())
-      .then(res => {
-        if (!res.success) return toast(res.error || 'Không thể lưu đánh giá', 'error');
-        toast('Đã ghi nhận đánh giá của bạn', 'success');
-        loadReviews();
-      })
-      .catch(() => {
-        toast('Lỗi kết nối máy chủ', 'error');
-      });
-  }
+    // breakdown
+    const brEl = document.getElementById('rv-breakdown');
+    if (brEl) {
+      const total = count || 1;
+      let html = '';
+      for (let s = 5; s >= 1; s--) {
+        const c = breakdown[s] || 0;
+        const percent = Math.round((c / total) * 100);
+        html += `
+          <div class="rv-bar-row">
+            <span class="rv-bar-label">${s}★</span>
+            <div class="rv-bar">
+              <div class="rv-bar-inner" style="width:${percent}%;"></div>
+            </div>
+            <span>${c}</span>
+          </div>
+        `;
+      }
+      brEl.innerHTML = html;
+    }
 
-  function loadRelatedProducts() {
-    if (!PRODUCT_CATEGORY_ID) return;
-    const grid = document.getElementById('pd-related-grid');
-    if (!grid) return;
+    // form
+    const formBlock = document.getElementById('rv-form-block');
+    const noticeEl = document.getElementById('rv-notice');
+    if (!rvUserCanReview) {
+      // user chưa mua, không review được
+      if (formBlock) formBlock.style.opacity = 0.6;
+      if (noticeEl) noticeEl.textContent = 'Bạn chỉ có thể đánh giá sau khi đã mua sản phẩm này trên hệ thống.';
+    } else {
+      if (noticeEl) {
+        noticeEl.textContent = rvUserHasReview
+          ? 'Bạn có thể cập nhật lại đánh giá nếu muốn.'
+          : 'Cảm ơn bạn đã mua hàng, hãy chia sẻ trải nghiệm sản phẩm cho cộng đồng KoiCareS.';
+      }
+      if (summary.user_review) {
+        rvCurrentRating = summary.user_review.Rating || 0;
+        document.getElementById('rv-comment').value = summary.user_review.Comment || '';
+        updateStarInputView();
+      }
+    }
 
-    fetch(`/HeThongChamSocCaKoi/backend/api/shop/products/list.php?category=${PRODUCT_CATEGORY_ID}&per_page=6&page=1&order_by=ProductID&order_dir=DESC`)
-      .then(r => r.json())
-      .then(res => {
-        const items = (res.items || []).filter(p => parseInt(p.ProductID) !== PRODUCT_ID);
-        if (!items.length) {
-          grid.innerHTML = '<p>Chưa có gợi ý sản phẩm liên quan.</p>';
-          return;
-        }
-        grid.innerHTML = items.map(p => {
-          const img = p.ImageURL
-            ? (String(p.ImageURL).startsWith('/') ? p.ImageURL : '/' + String(p.ImageURL).replace(/^\/+/, ''))
-            : '/HeThongChamSocCaKoi/assets/images/default_product.png';
+    // danh sách review
+    const listEl = document.getElementById('reviews-list');
+    if (listEl) {
+      const reviews = data.reviews || [];
+      if (!reviews.length) {
+        listEl.innerHTML = `<p style="font-size:14px;color:#64748b;margin:6px 0;">Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ trải nghiệm của bạn.</p>`;
+      } else {
+        listEl.innerHTML = reviews.map(r => {
+          const dateStr = r.UpdatedAt || r.CreatedAt || '';
+          const d = dateStr ? new Date(dateStr) : null;
+          const dateView = d ? d.toLocaleString('vi-VN') : '';
+          const stars = renderStarText(r.Rating || 0);
+          const avatar = r.AvatarURL || '/HeThongChamSocCaKoi/assets/images/default_avatar.png';
+
           return `
-            <a href="/HeThongChamSocCaKoi/frontend/shop/product_detail.php?id=${p.ProductID}" class="pd-related-item">
-              <img src="${img}" alt="${escapeHtml(p.Name)}">
-              <div class="pd-related-name">${escapeHtml(p.Name)}</div>
-              <div class="pd-related-price">${formatPrice(p.Price)} đ</div>
-            </a>
+            <div class="review-item">
+              <div class="review-avatar">
+                <img src="${avatar}" alt="avatar">
+              </div>
+              <div class="review-body">
+                <div class="review-name">${r.FullName || 'Người dùng'}</div>
+                <div class="review-stars">${stars}</div>
+                <div class="review-date">${dateView}</div>
+                <div class="review-comment">${(r.Comment || '').replace(/\n/g,'<br>')}</div>
+              </div>
+            </div>
           `;
         }).join('');
-      });
-  }
-
-  // Flow xác nhận thông tin giao hàng
-  function closeConfirmModal() {
-    const modal = document.getElementById('confirm-info-modal');
-    if (modal) modal.style.display = 'none';
-  }
-
-  function saveUserInfo() {
-    const phone = (document.getElementById('userPhone')?.value || '').trim();
-    const address = (document.getElementById('userAddress')?.value || '').trim();
-
-    if (!phone || !address) {
-      toast('⚠️ Vui lòng nhập đầy đủ SĐT và địa chỉ!', 'warn');
-      return;
+      }
     }
 
-    const loader = document.getElementById("global-loading");
-    if (loader) loader.classList.add("show");
-
-    fetch('/HeThongChamSocCaKoi/backend/api/users/profile/update_info.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ Phone: phone, Address: address })
-    })
-      .then(r => r.json())
-      .then(res => {
-        if (loader) loader.classList.remove("show");
-        if (res.success) {
-          closeConfirmModal();
-          toast("✅ Thông tin đã cập nhật, đang chuẩn bị đơn hàng...", "success");
-          setTimeout(() => {
-            if (window._pendingBuyProductId) {
-              buyNow(window._pendingBuyProductId);
-              window._pendingBuyProductId = null;
-            }
-          }, 800);
-        } else {
-          toast('❌ ' + (res.error || 'Lỗi cập nhật thông tin.'), 'error');
-        }
-      })
-      .catch(() => {
-        if (loader) loader.classList.remove("show");
-        toast('❌ Lỗi kết nối máy chủ.', 'error');
-      });
+    initReviewForm(pid);
+  } catch (e) {
+    // im lặng
   }
+}
+
+function updateStarInputView() {
+  const stars = document.querySelectorAll('#rv-stars-input span');
+  stars.forEach(el => {
+    const v = parseInt(el.dataset.v || '0');
+    if (v <= rvCurrentRating) el.classList.add('active');
+    else el.classList.remove('active');
+  });
+}
+
+function initReviewForm(productId) {
+  const starEls = document.querySelectorAll('#rv-stars-input span');
+  starEls.forEach(el => {
+    el.addEventListener('click', () => {
+      rvCurrentRating = parseInt(el.dataset.v || '0');
+      updateStarInputView();
+    });
+  });
+
+  const btn = document.getElementById('rv-submit-btn');
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      if (!rvUserCanReview) {
+        toast('Bạn cần mua sản phẩm trước khi đánh giá.', 'warn');
+        return;
+      }
+      if (rvCurrentRating < 1 || rvCurrentRating > 5) {
+        toast('Vui lòng chọn số sao (1–5).', 'warn');
+        return;
+      }
+      const comment = (document.getElementById('rv-comment')?.value || '').trim();
+      try {
+        const res = await fetch('/HeThongChamSocCaKoi/backend/api/shop/reviews/add_or_update.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ProductID: productId,
+            Rating: rvCurrentRating,
+            Comment: comment
+          })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          toast(data.error || 'Không thể lưu đánh giá', 'error');
+          return;
+        }
+        toast('Đã ghi nhận đánh giá của bạn. Cảm ơn!', 'success');
+        loadReviews();
+      } catch {
+        toast('Lỗi kết nối máy chủ khi gửi đánh giá.', 'error');
+      }
+    });
+  }
+}
+
+// Flow xác nhận thông tin giao hàng (giống files khác)
+function closeConfirmModal() {
+  const modal = document.getElementById('confirm-info-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+function saveUserInfo() {
+  const phone = (document.getElementById('userPhone')?.value || '').trim();
+  const address = (document.getElementById('userAddress')?.value || '').trim();
+
+  if (!phone || !address) {
+    toast('⚠️ Vui lòng nhập đầy đủ SĐT và địa chỉ!', 'warn');
+    return;
+  }
+
+  const loader = document.getElementById("global-loading");
+  if (loader) loader.classList.add("show");
+
+  fetch('/HeThongChamSocCaKoi/backend/api/users/profile/update_info.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ Phone: phone, Address: address })
+  })
+    .then(r => r.json())
+    .then(res => {
+      if (loader) loader.classList.remove("show");
+      if (res.success) {
+        closeConfirmModal();
+        toast("✅ Thông tin đã cập nhật, đang chuẩn bị đơn hàng...", "success");
+        setTimeout(() => {
+          if (window._pendingBuyProductId) {
+            buyNow(window._pendingBuyProductId);
+            window._pendingBuyProductId = null;
+          }
+        }, 800);
+      } else {
+        toast('❌ ' + (res.error || 'Lỗi cập nhật thông tin.'), 'error');
+      }
+    })
+    .catch(() => {
+      if (loader) loader.classList.remove("show");
+      toast('❌ Lỗi kết nối máy chủ.', 'error');
+    });
+}
 </script>
 
-<script src="/HeThongChamSocCaKoi/assets/js/shop/products.js"></script>
 </body>
 </html>
