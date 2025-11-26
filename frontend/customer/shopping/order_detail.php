@@ -1,6 +1,6 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
-require_once '../../includes/db.php';
+require_once '../../../includes/db.php';
 
 $username = $_SESSION['username'] ?? null;
 if (!$username) {
@@ -109,7 +109,7 @@ $receiverAddress    = $order['ReceiverAddress'] ?: ($user['Address'] ?? '');
 </head>
 <body>
 
-<?php include '../../includes/header.php'; ?>
+<?php include '../../../includes/header.php'; ?>
 
 <div class="order-detail-page">
   <div class="order-detail-header">
@@ -200,7 +200,7 @@ $receiverAddress    = $order['ReceiverAddress'] ?: ($user['Address'] ?? '');
   </div>
 </div>
 
-<?php include '../../includes/footer.php'; ?>
+<?php include '../../../includes/footer.php'; ?>
 
 </body>
 </html>

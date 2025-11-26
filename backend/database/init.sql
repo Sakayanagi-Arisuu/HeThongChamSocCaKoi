@@ -743,3 +743,75 @@ SELECT 'Khác'
 WHERE NOT EXISTS (
   SELECT 1 FROM Category WHERE CategoryName = 'Khác'
 );
+
+
+-- ===================================
+-- MÃ GIẢM GIÁ (VOUCHER)
+-- ===================================
+CREATE TABLE IF NOT EXISTS Voucher (
+    VoucherID         INT AUTO_INCREMENT PRIMARY KEY,
+    Code              VARCHAR(50) NOT NULL,
+
+    Scope             ENUM('system','shop') NOT NULL DEFAULT 'shop',   -- mã hệ thống / mã của shop
+    ShopID            INT DEFAULT NULL,                                -- NULL nếu mã hệ thống
+
+    DiscountType      ENUM('percent','fixed') NOT NULL,                -- % hoặc số tiền cố định
+    DiscountValue     DECIMAL(10,2) NOT NULL,                          -- 10 (=10%), 50000 (=50k)
+
+    MaxDiscountAmount DECIMAL(10,2) DEFAULT NULL,                      -- trần giảm (cho loại %)
+    MinOrderAmount    DECIMAL(10,2) NOT NULL DEFAULT 0,                -- đơn tối thiểu để dùng mã
+
+    StartDate         DATETIME NOT NULL,                               -- thời gian bắt đầu
+    EndDate           DATETIME NOT NULL,                               -- thời gian kết thúc
+
+    UsageLimitTotal   INT DEFAULT NULL,                                -- giới hạn tổng lượt dùng (NULL = không giới hạn)
+    UsageLimitPerUser INT DEFAULT NULL,                                -- giới hạn mỗi user (NULL = không giới hạn)
+    UsedCount         INT NOT NULL DEFAULT 0,                          -- tổng lượt dùng thực tế
+
+    Status            ENUM('active','inactive') NOT NULL DEFAULT 'active',
+
+    CreatedByUserID   INT DEFAULT NULL,                                -- ai tạo mã
+    CreatedAt         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt         DATETIME DEFAULT NULL,
+    Note              VARCHAR(255) DEFAULT NULL,
+
+    CONSTRAINT uniq_voucher_code UNIQUE (Code),
+
+    FOREIGN KEY (ShopID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (CreatedByUserID) REFERENCES Users(UserID) ON DELETE SET NULL,
+
+    INDEX (Scope),
+    INDEX (ShopID),
+    INDEX (Status),
+    INDEX (StartDate, EndDate)
+);
+
+-- ===================================
+-- VOUCHER ÁP DỤNG CHO ĐƠN HÀNG
+-- ===================================
+CREATE TABLE IF NOT EXISTS OrderVoucher (
+    OrderVoucherID INT AUTO_INCREMENT PRIMARY KEY,
+    OrderID        INT NOT NULL,
+    VoucherID      INT NOT NULL,
+
+    CodeSnapshot   VARCHAR(50) NOT NULL,        -- lưu lại code tại thời điểm áp dụng
+    DiscountAmount DECIMAL(10,2) NOT NULL,      -- số tiền giảm thực tế
+    CreatedAt      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE CASCADE,
+    FOREIGN KEY (VoucherID) REFERENCES Voucher(VoucherID) ON DELETE RESTRICT,
+
+    INDEX (OrderID),
+    INDEX (VoucherID)
+);
+
+
+
+ALTER TABLE Orders
+  ADD COLUMN SubTotal DECIMAL(10,2) DEFAULT NULL AFTER TotalAmount,
+  ADD COLUMN VoucherDiscount DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER SubTotal,
+  ADD COLUMN VoucherCodeSnapshot VARCHAR(50) NULL AFTER VoucherDiscount;
+
+
+ALTER TABLE Voucher DROP INDEX uniq_voucher_code;
+ALTER TABLE Voucher ADD UNIQUE KEY uniq_voucher_code_scope (Code, Scope, ShopID);

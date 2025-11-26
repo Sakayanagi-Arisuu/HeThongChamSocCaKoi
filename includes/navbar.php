@@ -452,7 +452,7 @@ if (!empty($username) && isset($conn)) {
         <div class="kc-nav-logo-circle">🐟</div>
         <div class="kc-nav-brand-text">
           <div>
-            <strong>KoiCare</strong><span>Suite</span>
+            <strong>KoiCare</strong><span>S</span>
           </div>
           <small>Chăm sóc & mua sắm cho hồ cá Koi</small>
         </div>

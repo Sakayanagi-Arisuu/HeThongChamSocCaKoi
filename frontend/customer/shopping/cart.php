@@ -1,6 +1,6 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
-require_once '../../includes/db.php';
+require_once '../../../includes/db.php';
 
 $username = $_SESSION['username'] ?? null;
 if (!$username) {
@@ -50,7 +50,7 @@ function normalize_img($url) {
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/cart.css">
 </head>
 <body>
-<?php include '../../includes/header.php'; ?>
+<?php include '../../../includes/header.php'; ?>
 
 <div class="cart-page">
   <div class="cart-page-inner">
@@ -213,7 +213,7 @@ function normalize_img($url) {
   </div>
 </div>
 
-<?php include '../../includes/footer.php'; ?>
+<?php include '../../../includes/footer.php'; ?>
 
 <script>
 // ===== Toast gọn, dùng chung =====

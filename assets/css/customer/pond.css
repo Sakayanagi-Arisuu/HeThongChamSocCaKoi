@@ -1,5 +1,42 @@
 /* =========================================================
-   LAYOUT CHUNG – nền kiểu “koi dashboard”
+   PROFESSIONAL KOI POND DASHBOARD – Light Theme Design System
+========================================================= */
+
+/* ===================== Root Color Palette ===================== */
+:root {
+  /* Primary: Aqua blue (koi pond water) */
+  --color-primary: #0ea5e9;
+  --color-primary-dark: #0369a1;
+  --color-primary-light: #38bdf8;
+
+  /* Accent: Gold (koi coloring) */
+  --color-accent: #f7d976;
+  --color-accent-dark: #cda034;
+  --color-accent-light: #fde047;
+
+  /* Light backgrounds */
+  --color-light-bg: #f9fafb;
+  --color-light-card: #ffffff;
+  --color-light-overlay: rgba(255, 255, 255, 0.95);
+
+  /* Text colors for light mode */
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #64748b;
+  --color-text-muted: #94a3b8;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 24px rgba(15, 23, 42, 0.12);
+
+  /* Status colors */
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-error: #ef4444;
+}
+
+/* =========================================================
+   LAYOUT CHUNG – nền sáng kiểu "koi dashboard"
 ========================================================= */
 .main-content {
   position: relative;
@@ -10,22 +47,20 @@
   flex-wrap: wrap;
   gap: 24px;
   padding: 28px 28px 96px;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  color: #e8f1ff;
-  background:
-    radial-gradient(circle at top left, rgba(0, 159, 227, 0.35), transparent 55%),
-    radial-gradient(circle at bottom right, rgba(247, 217, 118, 0.35), transparent 55%),
-    #030712;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
+  color: var(--color-text-primary);
+  /* Changed from dark background to light radial gradient matching products/vouchers */
+  background: radial-gradient(circle at top left, #e0f2fe 0, #e0f7fa 35%, #f9fafb 100%);
   overflow: hidden;
 }
 
-/* lớp phủ nhẹ, tạo cảm giác “hòa tan” như login */
+/* improved overlay for better visual depth */
 .main-content::before {
   content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(135deg, rgba(3, 7, 18, 0.8), rgba(15, 23, 42, 0.3));
+  background: linear-gradient(135deg, rgba(3, 7, 18, 0.82), rgba(15, 23, 42, 0.35));
   backdrop-filter: blur(3px);
   z-index: -1;
 }
@@ -47,7 +82,7 @@
   position: fixed;
   bottom: 26px;
   left: 26px;
-  background: linear-gradient(135deg, #f7d976, #cda034);
+  background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-dark) 100%);
   color: #3b2b04;
   font-size: 30px;
   border-radius: 999px;
@@ -57,12 +92,11 @@
   align-items: center;
   justify-content: center;
   text-decoration: none;
-  box-shadow: 0 18px 35px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-lg);
   z-index: 1001;
   transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
 }
 
-/* hiệu ứng “pulse” nhẹ cho FAB */
 .add-pond-link::after {
   content: "";
   position: absolute;
@@ -76,7 +110,7 @@
 
 .add-pond-link:hover {
   transform: translateY(-2px) scale(1.05);
-  box-shadow: 0 22px 40px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 22px 40px rgba(0, 0, 0, 0.15);
   opacity: 0.97;
 }
 
@@ -96,9 +130,10 @@
 }
 
 #sort-btn {
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(0, 159, 227, 0.8);
-  color: #e3f2ff;
+  /* Updated button style for light theme */
+  background: var(--color-light-card);
+  border: 1px solid var(--color-primary);
+  color: var(--color-primary-dark);
   border-radius: 999px;
   width: 56px;
   height: 56px;
@@ -106,15 +141,15 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: 0 16px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-md);
   transition: background 0.18s, transform 0.18s, box-shadow 0.18s, color 0.18s;
 }
 
 #sort-btn:hover {
-  background: #009fe3;
+  background: var(--color-primary);
   color: #fff;
   transform: translateY(-1px) scale(1.05);
-  box-shadow: 0 20px 38px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--shadow-lg);
 }
 
 #sort-options {
@@ -126,13 +161,14 @@
   padding: 6px 0;
   width: 180px;
   border-radius: 14px;
-  background: rgba(15, 24, 45, 0.98);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+  background: var(--color-light-card);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
   animation: fadeIn 0.18s ease;
-  border: 1px solid rgba(0, 159, 227, 0.3);
+  border: 1px solid #e2e8f0;
   backdrop-filter: blur(8px);
 }
+
 #sort-options.hidden {
   display: none;
 }
@@ -141,43 +177,43 @@
   padding: 9px 14px;
   cursor: pointer;
   font-size: 14px;
-  color: #e4edff;
+  color: var(--color-text-primary);
   transition: background 0.18s, color 0.18s;
 }
+
 #sort-options li + li {
-  border-top: 1px solid rgba(255, 255, 255, 0.04);
+  border-top: 1px solid #f1f5f9;
 }
+
 #sort-options li:hover {
-  background: #009fe3;
+  background: var(--color-primary);
   color: #fff;
 }
 
 /* =========================================================
-   CARD HỒ CÁ – “glass” card
+   CARD HỒ CÁ – light theme "glass" card
 ========================================================= */
 .pond-card {
   position: relative;
-  background: radial-gradient(circle at top left, rgba(0, 159, 227, 0.18), rgba(15, 23, 42, 0.98));
+  /* Updated card background to light with soft shadows */
+  background: var(--color-light-card);
   border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 18px 32px rgba(0, 0, 0, 0.45);
+  border: 1px solid #e2e8f0;
+  box-shadow: var(--shadow-md);
   overflow: hidden;
   transform: translateY(0) scale(1);
   transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
   backdrop-filter: blur(6px);
-  color: #e8f1ff;
+  color: var(--color-text-primary);
   opacity: 0;
   animation: cardIn 0.35s ease forwards;
 }
 
-/* hiệu ứng gradient highlight khi hover */
 .pond-card::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at top right,
-              rgba(247, 217, 118, 0.32),
-              transparent 60%);
+  background: radial-gradient(circle at top right, rgba(14, 165, 233, 0.08), transparent 60%);
   opacity: 0;
   transition: opacity 0.25s ease;
   pointer-events: none;
@@ -185,9 +221,10 @@
 
 .pond-card:hover {
   transform: translateY(-4px) scale(1.01);
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
-  border-color: rgba(0, 159, 227, 0.6);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--color-primary);
 }
+
 .pond-card:hover::before {
   opacity: 1;
 }
@@ -196,7 +233,7 @@
   width: 100%;
   height: 185px;
   object-fit: cover;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid #e2e8f0;
   filter: saturate(1.1);
   transition: transform 0.4s ease, filter 0.4s ease;
 }
@@ -219,28 +256,35 @@
   margin: 0 0 4px 0;
   font-size: 19px;
   font-weight: 700;
-  color: #f7d976;
+  /* Updated heading color for light theme */
+  color: var(--color-primary-dark);
   letter-spacing: 0.02em;
 }
 
 .pond-info p {
   margin: 2px 0;
-  color: #d6e2ff;
+  color: var(--color-text-secondary);
   font-size: 14px;
 }
 
-/* tag nhỏ ví dụ: trạng thái, thể tích… (nếu muốn dùng) */
 .pond-info .pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
-  margin-top: 4px;
-  margin-right: 4px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid rgba(0, 159, 227, 0.4);
-  font-size: 11px;
-  color: #cfe6ff;
+  padding: 4px 10px;
+  margin-top: 6px;
+  margin-right: 6px;
+  border-radius: 8px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  font-size: 12px;
+  color: var(--color-primary-dark);
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.pond-info .pill:hover {
+  background: #bfdbfe;
+  border-color: var(--color-primary);
 }
 
 /* =========================================================
@@ -250,32 +294,39 @@
   display: none;
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.09);
+  border-top: 1px dashed #e2e8f0;
   animation: fadeIn 0.3s ease;
   font-size: 13px;
-  color: #ced8ff;
+  color: var(--color-text-muted);
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-/* nút toggle chi tiết (mũi tên xuống) */
 .toggle-btn {
   display: block;
   margin: 10px auto 4px auto;
   border: none;
   background: none;
   cursor: pointer;
-  color: #9fd8ff;
+  color: var(--color-primary);
   font-size: 26px;
   line-height: 1;
   transition: transform 0.2s, color 0.2s;
 }
+
 .toggle-btn:hover {
-  color: #fff;
+  color: var(--color-primary-dark);
 }
+
 .toggle-btn.active {
   transform: rotate(180deg);
 }
@@ -293,9 +344,10 @@
 }
 
 .action-btn {
-  background: rgba(3, 7, 18, 0.85);
+  /* Updated button background for light theme */
+  background: var(--color-light-card);
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid #e2e8f0;
   width: 32px;
   height: 32px;
   display: flex;
@@ -303,27 +355,31 @@
   justify-content: center;
   cursor: pointer;
   transition: background 0.16s, transform 0.16s, box-shadow 0.16s;
-  color: #e2ebff;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-sm);
 }
 
 .action-btn:hover {
   transform: translateY(-1px) scale(1.03);
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-md);
 }
 
 .action-edit span {
-  color: #ffb74d;
+  color: var(--color-accent-dark);
 }
+
 .action-delete span {
-  color: #ff6b6b;
+  color: var(--color-error);
 }
 
 .action-edit:hover {
-  background: rgba(255, 183, 77, 0.12);
+  background: rgba(247, 217, 118, 0.12);
+  border-color: var(--color-accent);
 }
+
 .action-delete:hover {
-  background: rgba(255, 107, 107, 0.12);
+  background: rgba(239, 68, 68, 0.12);
+  border-color: var(--color-error);
 }
 
 /* =========================================================
@@ -334,7 +390,7 @@
   position: fixed;
   inset: 0;
   z-index: 1100;
-  background: rgba(3, 7, 18, 0.76);
+  background: rgba(15, 23, 42, 0.35);
   backdrop-filter: blur(5px);
   align-items: center;
   justify-content: center;
@@ -343,9 +399,10 @@
 }
 
 .pond-form-content {
-  background: radial-gradient(circle at top left, rgba(0, 159, 227, 0.18), rgba(15, 23, 42, 0.98));
+  /* Updated modal background to light theme */
+  background: var(--color-light-card);
   border-radius: 20px;
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.7);
+  box-shadow: var(--shadow-lg);
   padding: 26px 24px 20px;
   width: 100%;
   max-width: 440px;
@@ -355,16 +412,21 @@
   flex-direction: column;
   max-height: 92vh;
   overflow-y: auto;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #e4edff;
+  border: 1px solid #e2e8f0;
+  color: var(--color-text-primary);
 }
 
 @keyframes popupOpen {
-  from { transform: translateY(40px) scale(0.98); opacity: 0; }
-  to   { transform: translateY(0) scale(1);    opacity: 1; }
+  from {
+    transform: translateY(40px) scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
 }
 
-/* nút đóng (X) */
 .close-btn {
   position: absolute;
   top: 10px;
@@ -372,53 +434,60 @@
   background: none;
   border: none;
   font-size: 26px;
-  color: #9ca3af;
+  color: var(--color-text-muted);
   cursor: pointer;
   line-height: 1;
   z-index: 1200;
   transition: color 0.2s ease, transform 0.2s ease;
 }
+
 .close-btn:hover {
-  color: #f97373;
+  color: var(--color-error);
   transform: rotate(5deg);
 }
 
-#pond-form-modal h3 {
+.pond-form-content h3 {
   margin: 0 0 16px 0;
-  color: #f7d976;
+  color: var(--color-primary-dark);
   font-size: 20px;
+  font-weight: 700;
 }
 
-/* label + input */
-#pond-form-modal label {
+.pond-form-content label {
   display: block;
   margin-bottom: 10px;
-  color: #ffb86b;
+  color: var(--color-primary-dark);
   font-weight: 600;
   font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
 }
-#pond-form-modal input,
-#pond-form-modal textarea {
+
+.pond-form-content input,
+.pond-form-content textarea {
   width: 100%;
-  border: 1px solid rgba(148, 163, 184, 0.9);
+  border: 1px solid #cbd5e1;
   border-radius: 10px;
-  padding: 9px 11px;
-  margin-top: 4px;
+  padding: 10px 12px;
+  margin-top: 6px;
   font-size: 14px;
-  background: rgba(15, 23, 42, 0.95);
-  color: #e5edff;
+  background: #f9fafb;
+  color: var(--color-text-primary);
   transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  font-weight: 500;
 }
-#pond-form-modal textarea {
+
+.pond-form-content textarea {
   min-height: 70px;
   resize: vertical;
 }
-#pond-form-modal input:focus,
-#pond-form-modal textarea:focus {
+
+.pond-form-content input:focus,
+.pond-form-content textarea:focus {
   outline: none;
-  border-color: #009fe3;
-  box-shadow: 0 0 0 1px rgba(0, 159, 227, 0.5);
-  background: rgba(15, 23, 42, 1);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+  background: var(--color-light-card);
 }
 
 #pond-preview {
@@ -428,29 +497,32 @@
   border-radius: 12px;
   display: none;
   margin-bottom: 12px;
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-md);
+  border: 1px solid #e2e8f0;
 }
 
-/* nút submit trong modal */
-#pond-form-modal button[type="submit"] {
+.pond-form-content button[type="submit"] {
   position: sticky;
   bottom: -10px;
-  background: linear-gradient(135deg, #f7d976, #cda034);
+  background: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-dark) 100%);
   color: #3b2b04;
   font-weight: 700;
   font-size: 15px;
   border: none;
   border-radius: 999px;
-  padding: 11px;
+  padding: 11px 14px;
   width: 100%;
   margin-top: 14px;
-  box-shadow: 0 18px 32px rgba(0, 0, 0, 0.65);
+  box-shadow: var(--shadow-lg);
   cursor: pointer;
   transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
-#pond-form-modal button[type="submit"]:hover {
+
+.pond-form-content button[type="submit"]:hover {
   transform: translateY(-1px);
-  box-shadow: 0 22px 40px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 22px 40px rgba(0, 0, 0, 0.15);
   opacity: 0.97;
 }
 
@@ -467,19 +539,22 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  background: linear-gradient(135deg, #009fe3, #38bdf8);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
   color: #fff;
   text-decoration: none;
-  font-weight: 600;
-  padding: 8px 16px;
+  font-weight: 700;
+  padding: 9px 18px;
   border-radius: 999px;
   font-size: 13px;
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--shadow-md);
   transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
 }
+
 .view-fish-link:hover {
   transform: translateY(-1px);
-  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.7);
+  box-shadow: var(--shadow-lg);
   opacity: 0.96;
 }
 
@@ -487,23 +562,129 @@
    ANIMATION cho card khi load
 ========================================================= */
 @keyframes cardIn {
-  from { opacity: 0; transform: translateY(18px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
-/* Responsive tweak */
+/* =========================================================
+   RESPONSIVE DESIGN
+========================================================= */
 @media (max-width: 768px) {
   .add-pond-link {
     bottom: 20px;
     left: 18px;
     width: 58px;
     height: 58px;
+    font-size: 28px;
   }
+
   .sort-menu {
     bottom: 20px;
     left: 92px;
   }
+
   .pond-form-content {
     padding: 22px 18px 18px;
+  }
+
+  .main-content {
+    padding: 20px 20px 80px;
+    gap: 18px;
+  }
+
+  #ponds-table {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+
+  .pond-card {
+    border-radius: 16px;
+  }
+
+  .pond-info {
+    padding: 12px 14px 10px;
+  }
+
+  .pond-info h3 {
+    font-size: 17px;
+  }
+
+  .pond-info p {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 480px) {
+  .main-content {
+    padding: 16px 14px 70px;
+    gap: 14px;
+  }
+
+  #ponds-table {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .add-pond-link {
+    width: 54px;
+    height: 54px;
+    font-size: 26px;
+    bottom: 16px;
+    left: 14px;
+  }
+
+  .sort-menu {
+    bottom: 16px;
+    left: 76px;
+  }
+
+  #sort-btn {
+    width: 52px;
+    height: 52px;
+  }
+
+  .pond-card {
+    border-radius: 14px;
+  }
+
+  .pond-card img {
+    height: 160px;
+  }
+
+  .pond-info {
+    padding: 10px 12px 8px;
+  }
+
+  .pond-info h3 {
+    font-size: 16px;
+    margin-bottom: 2px;
+  }
+
+  .pond-info p {
+    font-size: 12px;
+    margin: 1px 0;
+  }
+
+  .action-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+
+  .pond-form-content {
+    max-width: 90vw;
+    padding: 18px 14px 14px;
+  }
+
+  .close-btn {
+    font-size: 22px;
+    top: 8px;
+    right: 10px;
   }
 }

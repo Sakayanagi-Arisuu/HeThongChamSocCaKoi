@@ -52,20 +52,20 @@ if (empty($_SESSION['userid'])) {
 }
 
 /* =========================================================
-   3) LẤY THÔNG TIN USER ĐỂ ĐỒNG BỘ
-   ========================================================= */
-$username = $_SESSION['username'];
+/* 3) LẤY THÔNG TIN USER ĐỂ ĐỒNG BỘ */
+$userId = (int)$_SESSION['userid'];
 
 $stmt = $conn->prepare("
     SELECT UserID, FullName, Email, Role, AvatarURL, IsActive
     FROM Users
-    WHERE Username = ?
+    WHERE UserID = ?
     LIMIT 1
 ");
-$stmt->bind_param("s", $username);
+$stmt->bind_param("i", $userId);
 $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
 $stmt->close();
+
 
 /* =========================================================
    4) USER KHÔNG TỒN TẠI / BỊ KHÓA → LOGOUT

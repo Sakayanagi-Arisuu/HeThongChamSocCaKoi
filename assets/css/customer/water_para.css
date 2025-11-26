@@ -1,137 +1,706 @@
-/* ========== Base ========== */
-:root{
-  --green:#27ae60; --yellow:#f1c40f; --red:#e74c3c; --blue:#009fe3;
-  --ink:#223; --muted:#777; --card:#fff; --bg:#f6f8fb; --line:#e8edf4;
+/* Updated root variables with unified color system from products/vouchers */
+:root {
+  --green: #10b981;
+  --yellow: #f59e0b;
+  --red: #ef4444;
+  --blue: #0ea5e9;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --card: #ffffff;
+  --bg: #e0f2fe;
+  --line: #cbd5e1;
+  /* Added professional shadow system */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 24px rgba(15, 23, 42, 0.12);
 }
-*{box-sizing:border-box}
-body,button,input,textarea{font-family:"Roboto",system-ui,-apple-system,Arial,sans-serif;background:var(--bg)}
 
-/* ===== Layout ===== */
-.main-content{display:flex;justify-content:flex-start;align-items:flex-start;padding:24px;gap:20px;flex-wrap:wrap;position:relative}
-#water-table{width:100%}
+* {
+  box-sizing: border-box;
+}
+body,
+button,
+input,
+textarea {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
+  background: var(--bg);
+}
 
-/* ===== Header ===== */
-.table-header{width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.table-header h2{margin:0;color:var(--ink)}
-.add-link,.switch-btn{border:0;padding:9px 13px;border-radius:10px;font-weight:600;color:#fff;cursor:pointer}
-.add-link{background:var(--blue);margin-right:8px}
-.switch-btn{background:#ff9800}
-.add-link:hover,.switch-btn:hover{filter:brightness(.95)}
+/* Updated layout background to light radial gradient */
+.main-content {
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-start;
+  padding: 24px;
+  gap: 20px;
+  flex-wrap: wrap;
+  position: relative;
+  background: radial-gradient(circle at top left, #e0f2fe 0, #e0f7fa 35%, #f9fafb 100%);
+  min-height: calc(100vh - 60px);
+}
 
-/* ===== Grid (mở rộng để bớt xuống dòng) ===== */
-/* Điều khiển bề rộng card & lưới */
-.water-grid{
-  --card-min: 380px;   /* 👈 chỉnh 360–400px tuỳ bạn */
+#water-table {
+  width: 100%;
+}
+
+/* Enhanced header styling with professional gradient */
+.table-header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 16px 20px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), #f0f9ff);
+  border-radius: 12px;
+  border: 1px solid rgba(200, 212, 224, 0.5);
+  box-shadow: var(--shadow-md);
+}
+
+.table-header h2 {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+/* Enhanced button styling with gradients and transitions */
+.add-link,
+.switch-btn {
+  border: none;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: var(--shadow-md);
+}
+
+.add-link {
+  background: linear-gradient(135deg, var(--blue), #0284c7);
+  margin-right: 8px;
+}
+
+.add-link:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(14, 165, 233, 0.3);
+}
+
+.add-link:active {
+  transform: translateY(0);
+  box-shadow: var(--shadow-sm);
+}
+
+.switch-btn {
+  background: linear-gradient(135deg, #ff6600, #ff8533);
+}
+.switch-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(255, 102, 0, 0.25);
+}
+
+/* Improved grid layout */
+.water-grid {
+  --card-min: 380px;
   --gap: 18px;
-
   display: grid;
   grid-template-columns: repeat(2, minmax(var(--card-min), 1fr));
   gap: var(--gap);
-
-  /* Giới hạn tổng bề rộng lưới = 2 card + 1 khoảng cách */
   width: min(100%, calc(2 * var(--card-min) + var(--gap)));
-
-  /* Nếu cần chừa chỗ cho ô "Mẹo cho hồ Koi" bên phải: */
-  /* width: min(calc(100% - 320px), calc(2 * var(--card-min) + var(--gap))); */
-  /* (320px ≈ 260px card mẹo + 60px khoảng trống, bạn có thể chỉnh) */
 }
 
-
-/* ===== Fade-in không nuốt hover ===== */
-@keyframes cardIn{
-  from{opacity:0;translate:0 12px;scale:.96}
-  to{opacity:1;translate:0 0;scale:1}
+/* Enhanced card animations and hover effects */
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
 }
-@supports not (translate:0){
-  @keyframes cardIn{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+.water-card {
+  background: var(--card);
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  padding: 16px;
+  position: relative;
+  border: 2px solid transparent;
+  animation: cardIn .35s ease both;
+  transition: transform 0.25s cubic-bezier(0.2, 0.6, 0.3, 1.2), box-shadow 0.25s ease, border-color 0.25s ease;
+  will-change: transform, box-shadow;
 }
 
-/* ===== Card ===== */
-.water-card{
-  background:var(--card);border-radius:16px;box-shadow:0 4px 14px rgba(0,0,0,.10);
-  padding:14px 14px 12px;position:relative;border:2px solid transparent;
-  animation:cardIn .35s ease both;
-  transition:transform .25s cubic-bezier(.2,.6,.3,1.2), box-shadow .25s ease, border-color .25s ease;
-  will-change:transform,box-shadow;
+.water-card:hover {
+  transform: translateY(-6px) scale(1.02);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--blue);
 }
-.water-card:hover{transform:translateY(-6px) scale(1.02);box-shadow:0 10px 24px rgba(0,0,0,.18)}
-.water-card.good{border-color:var(--green)}
-.water-card.warn{border-color:var(--yellow);box-shadow:0 0 12px rgba(241,196,15,.35)}
-.water-card.bad{border-color:var(--red);box-shadow:0 0 12px rgba(231,76,60,.35)}
 
-.water-card h3{margin:0 0 8px 0;color:#009fe3;font-size:18px;display:flex;align-items:center;gap:8px}
-.water-card h3 small{font-size:12px;color:var(--muted);font-weight:500}
+/* Enhanced status borders with glow effects */
+.water-card.good {
+  border-color: var(--green);
+  box-shadow: var(--shadow-md);
+}
 
-/* ===== Actions ===== */
-.pond-actions{position:absolute;top:8px;right:8px;display:flex;gap:6px}
-.action-btn{width:32px;height:32px;border-radius:50%;background:#fff;border:1px solid #ddd;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s, transform .15s}
-.action-btn:hover{background:#f4f4f4;transform:scale(1.1)}
-.action-edit span{color:#ef6c00}.action-delete span{color:#d32f2f}
+.water-card.good:hover {
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
+}
 
-/* ===== Params (căn trên 1 dòng + bóng đèn không rơi xuống) ===== */
-.param-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:14px}
-.param{margin:0;position:relative;display:flex;align-items:baseline;gap:6px}
-.param b{font-weight:700;color:#333;margin-right:4px;white-space:nowrap}
-.param.good{color:var(--green);font-weight:600}
-.param.warn{color:var(--yellow);font-weight:600}
-.param.bad{color:var(--red);font-weight:600}
-.ai-hint{display:inline-block;vertical-align:middle;cursor:pointer;font-size:15px;opacity:0;transform:scale(.8);transition:opacity .25s, transform .25s}
-.param:hover .ai-hint{opacity:1;transform:scale(1);filter:drop-shadow(0 0 5px #f1c40f)}
+.water-card.warn {
+  border-color: var(--yellow);
+  box-shadow: var(--shadow-md);
+}
 
-/* ===== Alert ===== */
-.alert-box{margin-top:10px;background:#ffecec;color:#d32f2f;padding:6px 10px;border-radius:8px;font-size:14px}
+.water-card.warn:hover {
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.3);
+}
 
-/* ===== Pond select modal ===== */
-#pond-select-modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:9999}
-.pond-select-content{background:#fff;border-radius:20px;padding:20px;width:90%;max-width:860px;text-align:center;position:relative;box-shadow:0 6px 24px rgba(0,0,0,.2)}
-#pond-card-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px;margin-top:16px}
-.pond-card-select{background:#f9fafc;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.1);padding:10px;cursor:pointer;transition:transform .15s, box-shadow .15s}
-.pond-card-select:hover{transform:scale(1.03);box-shadow:0 4px 14px rgba(0,0,0,.18)}
-.pond-card-select img{width:100%;height:120px;object-fit:cover;border-radius:10px}
-.pond-card-select h4{margin:6px 0 0;font-size:15px;color:#009fe3}
-.close-btn{position:absolute;top:12px;right:16px;background:0;border:0;font-size:28px;color:#777;cursor:pointer;line-height:1}
-.close-btn:hover{color:#e74c3c}
+.water-card.bad {
+  border-color: var(--red);
+  box-shadow: var(--shadow-md);
+}
 
-/* ===== Form modal ===== */
-#water-form-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:9999;overflow-y:auto;padding:30px 0}
-.water-form-content{background:#fff;border-radius:16px;padding:20px 24px;width:92%;max-width:600px;box-shadow:0 8px 28px rgba(0,0,0,.25);position:relative;max-height:90vh;overflow-y:auto}
-#water-form-title{margin:0 0 10px;color:#111;text-align:center;font-weight:700;font-size:18px}
-.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px}
-#water-form label{display:flex;flex-direction:column;gap:4px;color:#333;font-size:14px}
-#water-form input,#water-form textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;font-size:14px}
-#water-form button{grid-column:span 2;margin-top:6px;padding:11px 14px;border-radius:12px;border:0;background:var(--blue);color:#fff;font-weight:700}
-@media(max-width:980px){.form-grid{grid-template-columns:1fr}}
+.water-card.bad:hover {
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.3);
+}
 
-/* ===== Tips ===== */
-#koi-tips{position:absolute;right:20px;top:150px;width:260px;background:#fff8e1;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.2);padding:10px 14px;z-index:5}
-#koi-tips .tips-header{display:flex;align-items:center;gap:6px;color:#f1c40f;font-weight:700;margin-bottom:6px}
-#koi-tips ul{padding-left:18px;margin:0;list-style:disc;font-size:13px;color:#333}
+.water-card h3 {
+  margin: 0 0 12px;
+  color: var(--blue);
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: -0.2px;
+}
 
-/* ===== Empty state ===== */
-.empty-wrap{width:100%;max-width:760px;margin:40px auto;background:#fff;border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.08);padding:24px;text-align:center}
-.empty-wrap h3{margin:12px 0 10px;color:#223}
-.empty-wrap p{margin:6px 0 12px;color:#444}
-.empty-wrap svg{display:block;margin:0 auto 8px}
+.water-card h3 small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
 
-/* ===== AI Popup & Overlay ===== */
-.ai-popup{position:absolute;background:#fff;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.15);padding:10px 12px;font-size:14px;max-width:320px;z-index:9999}
-.ai-popup.centered{top:50%;left:50%;transform:translate(-50%,-50%);animation:none} /* không “nhảy” */
-.ai-popup-content{color:#333;line-height:1.4}
+/* Enhanced action buttons with improved hover states */
+.pond-actions {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 6px;
+  z-index: 10;
+}
 
-.ai-overlay{position:fixed;inset:0;background:rgba(0,0,0,.25);backdrop-filter:blur(2px);z-index:9998}
+.action-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffffff, #f9fafb);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: var(--shadow-sm);
+}
 
-/* ===== Overlay loading (giống trang cart) ===== */
-#ai-global-loading{position:fixed;inset:0;background:rgba(255,255,255,.65);display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px);z-index:10000;opacity:0;transition:opacity .2s ease}
-#ai-global-loading.show{display:flex;opacity:1}
-.ai-spinner-container{position:relative;width:120px;height:120px}
-.ai-spinner{width:120px;height:120px;border:6px solid #ddd;border-top-color:#ff6600;border-radius:50%;animation:spin .9s linear infinite}
-.ai-logo-text{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-weight:700;color:#ff6600;font-size:18px;letter-spacing:.4px}
-.ai-logo-text span{color:#003580}
-.ai-analyzing{position:absolute;width:180px;left:50%;transform:translateX(-50%);bottom:-26px;font-size:13px;text-align:center;color:#444}
-@keyframes spin{to{transform:rotate(360deg)}}
+.action-btn:hover {
+  background: #ffffff;
+  transform: scale(1.12);
+  box-shadow: var(--shadow-md);
+  border-color: var(--blue);
+}
 
-/* ===== Responsive ===== */
-@media (max-width:768px){
-  .water-card:hover{transform:none;box-shadow:0 4px 12px rgba(0,0,0,.1)}
-  #koi-tips{display:none}
+.action-edit span {
+  color: #ff6600;
+  font-weight: 600;
+}
+.action-delete span {
+  color: var(--red);
+  font-weight: 600;
+}
+
+/* Enhanced params grid with better visual hierarchy */
+.param-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 18px;
+  font-size: 14px;
+}
+
+.param {
+  margin: 0;
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.param b {
+  font-weight: 700;
+  color: var(--ink);
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.param.good {
+  color: var(--green);
+  font-weight: 600;
+}
+.param.warn {
+  color: var(--yellow);
+  font-weight: 600;
+}
+.param.bad {
+  color: var(--red);
+  font-weight: 600;
+}
+
+/* Enhanced AI hint with smooth animations */
+.ai-hint {
+  display: inline-block;
+  vertical-align: middle;
+  cursor: pointer;
+  font-size: 15px;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.25s ease, transform 0.25s ease, filter 0.25s ease;
+}
+
+.param:hover .ai-hint {
+  opacity: 1;
+  transform: scale(1);
+  filter: drop-shadow(0 2px 8px rgba(245, 158, 11, 0.4));
+}
+
+/* Updated alert box styling */
+.alert-box {
+  margin-top: 10px;
+  background: linear-gradient(135deg, #fef2f2, #fee2e2);
+  color: #991b1b;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  border: 1px solid #fecaca;
+  border-left: 4px solid var(--red);
+}
+
+/* Enhanced modal styling with backdrop blur */
+#pond-select-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  backdrop-filter: blur(2px);
+}
+
+.pond-select-content {
+  background: #fff;
+  border-radius: 16px;
+  padding: 24px;
+  width: 90%;
+  max-width: 860px;
+  text-align: center;
+  position: relative;
+  box-shadow: 0 26px 70px rgba(15, 23, 42, 0.2);
+  border: 1px solid rgba(200, 212, 224, 0.3);
+  border-top: 4px solid var(--blue);
+  animation: popupOpen 0.3s ease;
+}
+
+@keyframes popupOpen {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+#pond-card-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.pond-card-select {
+  background: #f9fafb;
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+  padding: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: 1px solid var(--line);
+}
+
+.pond-card-select:hover {
+  transform: scale(1.05) translateY(-2px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--blue);
+  background: #ffffff;
+}
+
+.pond-card-select img {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.pond-card-select h4 {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.close-btn {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  background: none;
+  border: none;
+  font-size: 28px;
+  color: var(--muted);
+  cursor: pointer;
+  line-height: 1;
+  transition: all 0.2s ease;
+}
+
+.close-btn:hover {
+  color: var(--red);
+  transform: rotate(90deg);
+}
+
+/* Enhanced form modal with improved styling */
+#water-form-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  overflow-y: auto;
+  padding: 30px 0;
+  backdrop-filter: blur(2px);
+}
+
+.water-form-content {
+  background: #fff;
+  border-radius: 16px;
+  padding: 28px;
+  width: 92%;
+  max-width: 600px;
+  box-shadow: 0 26px 70px rgba(15, 23, 42, 0.25);
+  position: relative;
+  max-height: 90vh;
+  overflow-y: auto;
+  border: 1px solid rgba(200, 212, 224, 0.3);
+  border-top: 4px solid var(--blue);
+  animation: popupOpen 0.3s ease;
+}
+
+#water-form-title {
+  margin: 0 0 16px;
+  color: var(--ink);
+  text-align: center;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.3px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 18px;
+}
+
+#water-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+#water-form input,
+#water-form textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #f9fafb;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  transition: all 0.2s ease;
+  color: var(--ink);
+}
+
+#water-form input:focus,
+#water-form textarea:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+}
+
+#water-form button {
+  grid-column: span 2;
+  margin-top: 12px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, var(--blue), #0284c7);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  transition: all 0.2s ease;
+}
+
+#water-form button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(14, 165, 233, 0.3);
+}
+
+#water-form button:active {
+  transform: translateY(0);
+}
+
+@media (max-width: 980px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Enhanced tips box styling */
+#koi-tips {
+  position: absolute;
+  right: 20px;
+  top: 150px;
+  width: 260px;
+  background: linear-gradient(135deg, #fffbeb, #fef3c7);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 14px;
+  z-index: 5;
+  border: 1px solid #fde68a;
+  animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+#koi-tips .tips-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #d97706;
+  font-weight: 700;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+
+#koi-tips ul {
+  padding-left: 18px;
+  margin: 0;
+  list-style: disc;
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+/* Enhanced empty state styling */
+.empty-wrap {
+  width: 100%;
+  max-width: 760px;
+  margin: 40px auto;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+  padding: 32px;
+  text-align: center;
+  border: 1px solid var(--line);
+}
+
+.empty-wrap h3 {
+  margin: 12px 0 10px;
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 16px;
+}
+.empty-wrap p {
+  margin: 6px 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.empty-wrap svg {
+  display: block;
+  margin: 0 auto 12px;
+  opacity: 0.6;
+}
+
+/* Enhanced AI popup styling */
+.ai-popup {
+  position: absolute;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  padding: 12px 14px;
+  font-size: 13px;
+  max-width: 320px;
+  z-index: 9999;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--blue);
+  animation: popupOpen 0.3s ease;
+}
+
+.ai-popup.centered {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.ai-popup-content {
+  color: var(--ink);
+  line-height: 1.5;
+  font-weight: 500;
+}
+
+.ai-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.25);
+  backdrop-filter: blur(2px);
+  z-index: 9998;
+}
+
+/* Enhanced AI loading overlay */
+#ai-global-loading {
+  position: fixed;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.7);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+  z-index: 10000;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+#ai-global-loading.show {
+  display: flex;
+  opacity: 1;
+}
+
+.ai-spinner-container {
+  position: relative;
+  width: 120px;
+  height: 120px;
+}
+
+.ai-spinner {
+  width: 120px;
+  height: 120px;
+  border: 6px solid #ddd;
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+.ai-logo-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-weight: 700;
+  color: var(--blue);
+  font-size: 16px;
+  letter-spacing: 0.4px;
+}
+
+.ai-logo-text span {
+  color: #ff6600;
+}
+
+.ai-analyzing {
+  position: absolute;
+  width: 180px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: -26px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--muted);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Updated responsive design */
+@media (max-width: 768px) {
+  .water-card:hover {
+    transform: none;
+    box-shadow: var(--shadow-md);
+  }
+  #koi-tips {
+    display: none;
+  }
+  .main-content {
+    padding: 16px;
+  }
+  .water-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .main-content {
+    padding: 12px;
+  }
+  .table-header {
+    padding: 12px 14px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .add-link,
+  .switch-btn {
+    width: 100%;
+    padding: 10px 12px;
+  }
+  .water-form-content {
+    width: 95%;
+    padding: 20px;
+  }
 }

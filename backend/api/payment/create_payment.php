@@ -2,7 +2,7 @@
 /**
  * create_payment.php — Phiên bản ổn định (2025)
  * ✅ Hỗ trợ VNPay (sandbox) + PayOS (VietQR thật)
- * ✅ Có kiểm tra session, kết nối DB, ghi log lỗi SQL
+ * ✅ Kiểm tra session, quyền sở hữu đơn hàng, lấy amount từ Orders
  * ✅ Dùng cấu hình từ config.php (không hardcode)
  */
 
@@ -16,10 +16,18 @@ if (!isset($_SESSION['userid'])) {
 }
 
 $userID = (int)$_SESSION['userid'];
-$amountRaw = (int)($_GET['amount'] ?? 10000);
-$orderId = (int)($_GET['orderId'] ?? rand(10000, 99999));
+
+// 🔐 Lấy orderId từ query (bắt buộc, không random nữa)
+$orderIdParam = $_GET['orderId'] ?? null;
+if (!$orderIdParam || !ctype_digit($orderIdParam)) {
+  http_response_code(400);
+  die("❌ Thiếu hoặc sai orderId.");
+}
+$orderId = (int)$orderIdParam;
+
+// Phương thức thanh toán client chọn
 $paymentMethod = strtolower($_GET['payment_method'] ?? 'vietqr');
-$clientIp = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+$clientIp      = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
 
 // === Base URL ===
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
@@ -40,11 +48,59 @@ $PAYOS_CHECKSUM  = $config['payos']['checksum_key'];
 $returnUrl = $base . "/HeThongChamSocCaKoi/frontend/thanks.php?order={$orderId}";
 $cancelUrl = $base . "/HeThongChamSocCaKoi/frontend/cancel.php?order={$orderId}";
 
+// ====================================================
+// 🔎 LẤY THÔNG TIN ĐƠN HÀNG TỪ DB (và kiểm tra quyền)
+// ====================================================
+$stmtOrder = $conn->prepare("
+  SELECT OrderID, UserID, TotalAmount, Status, PaymentStatus
+  FROM Orders
+  WHERE OrderID = ?
+");
+$stmtOrder->bind_param("i", $orderId);
+$stmtOrder->execute();
+$orderRow = $stmtOrder->get_result()->fetch_assoc();
+$stmtOrder->close();
+
+if (!$orderRow) {
+  http_response_code(404);
+  die("❌ Đơn hàng không tồn tại.");
+}
+
+// 🚫 Không cho thanh toán đơn của người khác
+if ((int)$orderRow['UserID'] !== $userID) {
+  http_response_code(403);
+  die("❌ Bạn không có quyền thanh toán đơn hàng này.");
+}
+
+// 🚫 Không cho thanh toán lại đơn đã PAID
+if (strtoupper((string)$orderRow['PaymentStatus']) === 'PAID') {
+  http_response_code(400);
+  die("✅ Đơn hàng này đã được thanh toán.");
+}
+
+// 🔢 Lấy số tiền từ Orders (không tin GET ?amount)
+$amountFromDb = (float)$orderRow['TotalAmount'];
+if ($amountFromDb <= 0) {
+  http_response_code(400);
+  die("❌ Số tiền đơn hàng không hợp lệ.");
+}
+
+// Gateway yêu cầu integer VND
+$amountRaw = (int)round($amountFromDb);
+
+// (Optional) cập nhật PaymentMethod trong Orders cho khớp lựa chọn mới nhất
+$methodLabel = ($paymentMethod === 'vnpay') ? 'vnpay' : 'vietqr';
+$updMethod = $conn->prepare("UPDATE Orders SET PaymentMethod = ? WHERE OrderID = ?");
+$updMethod->bind_param("si", $methodLabel, $orderId);
+$updMethod->execute();
+$updMethod->close();
+
 
 // ====================================================
 // 🟢 XỬ LÝ PAYOS (VIETQR - chuyển khoản thật)
 // ====================================================
 if ($paymentMethod === 'vietqr') {
+  // Mô tả: KOI + 6 số cuối orderId
   $description = 'KOI' . substr((string)$orderId, -6);
 
   $baseSign = 'amount=' . $amountRaw
@@ -82,14 +138,20 @@ if ($paymentMethod === 'vietqr') {
   curl_close($ch);
 
   if ($httpCode < 200 || $httpCode >= 300) {
-    file_put_contents(__DIR__ . '/payos_error.log', "[" . date('Y-m-d H:i:s') . "] HTTP {$httpCode} - {$respBody}\n", FILE_APPEND);
+    file_put_contents(
+      __DIR__ . '/payos_error.log',
+      "[" . date('Y-m-d H:i:s') . "] HTTP {$httpCode} - {$respBody}\n",
+      FILE_APPEND
+    );
     die("⚠️ PayOS API ERROR (HTTP {$httpCode})<br><pre>{$respBody}</pre>");
   }
 
   $resp = json_decode($respBody, true);
   $checkoutUrl = $resp['data']['checkoutUrl'] ?? null;
 
-  if (!$checkoutUrl) die("⚠️ Không nhận được checkoutUrl từ PayOS");
+  if (!$checkoutUrl) {
+    die("⚠️ Không nhận được checkoutUrl từ PayOS");
+  }
 
   // ✅ Lưu vào bảng Payment
   $stmt = $conn->prepare("
@@ -99,7 +161,11 @@ if ($paymentMethod === 'vietqr') {
   $stmt->bind_param("iids", $userID, $orderId, $amountRaw, $checkoutUrl);
 
   if (!$stmt->execute()) {
-    file_put_contents(__DIR__ . '/sql_error.log', "[" . date('Y-m-d H:i:s') . "] SQL: " . $stmt->error . "\n", FILE_APPEND);
+    file_put_contents(
+      __DIR__ . '/sql_error.log',
+      "[" . date('Y-m-d H:i:s') . "] SQL: " . $stmt->error . "\n",
+      FILE_APPEND
+    );
     die("SQL ERROR: " . $stmt->error);
   }
 
@@ -112,7 +178,7 @@ if ($paymentMethod === 'vietqr') {
 // 💳 XỬ LÝ VNPAY (sandbox test)
 // ====================================================
 if ($paymentMethod === 'vnpay') {
-  $vnp_TxnRef     = $orderId;
+  $vnp_TxnRef     = $orderId; // dùng orderId làm mã tham chiếu
   $vnp_OrderInfo  = "Thanh toan don hang KOI #" . $orderId;
   $vnp_Amount     = $amountRaw * 100; // VNPAY yêu cầu đơn vị là VND * 100
   $vnp_IpAddr     = $clientIp;
@@ -135,23 +201,22 @@ if ($paymentMethod === 'vnpay') {
   ];
 
   ksort($inputData);
-$i = 0;
-$hashdata = "";
-$query = "";
+  $i = 0;
+  $hashdata = "";
+  $query = "";
 
-foreach ($inputData as $key => $value) {
-    if ($i == 1) {
-        $hashdata .= '&' . urlencode($key) . "=" . urlencode($value);
-    } else {
-        $hashdata .= urlencode($key) . "=" . urlencode($value);
-        $i = 1;
-    }
-    $query .= urlencode($key) . "=" . urlencode($value) . '&';
-}
+  foreach ($inputData as $key => $value) {
+      if ($i == 1) {
+          $hashdata .= '&' . urlencode($key) . "=" . urlencode($value);
+      } else {
+          $hashdata .= urlencode($key) . "=" . urlencode($value);
+          $i = 1;
+      }
+      $query .= urlencode($key) . "=" . urlencode($value) . '&';
+  }
 
-$vnpSecureHash = hash_hmac('sha512', $hashdata, $vnp_HashSecret);
-$vnp_Url_full = $vnp_Url . "?" . $query . 'vnp_SecureHash=' . $vnpSecureHash;
-
+  $vnpSecureHash = hash_hmac('sha512', $hashdata, $vnp_HashSecret);
+  $vnp_Url_full  = $vnp_Url . "?" . $query . 'vnp_SecureHash=' . $vnpSecureHash;
 
   // ✅ Lưu Payment
   $stmt = $conn->prepare("
@@ -160,7 +225,11 @@ $vnp_Url_full = $vnp_Url . "?" . $query . 'vnp_SecureHash=' . $vnpSecureHash;
   ");
   $stmt->bind_param("iid", $userID, $orderId, $amountRaw);
   if (!$stmt->execute()) {
-    file_put_contents(__DIR__ . '/sql_error.log', "[" . date('Y-m-d H:i:s') . "] SQL: " . $stmt->error . "\n", FILE_APPEND);
+    file_put_contents(
+      __DIR__ . '/sql_error.log',
+      "[" . date('Y-m-d H:i:s') . "] SQL: " . $stmt->error . "\n",
+      FILE_APPEND
+    );
     die("SQL ERROR: " . $stmt->error);
   }
 
@@ -171,5 +240,5 @@ $vnp_Url_full = $vnp_Url . "?" . $query . 'vnp_SecureHash=' . $vnpSecureHash;
 // ====================================================
 // ❌ Nếu không khớp cổng thanh toán
 // ====================================================
+http_response_code(400);
 die("Phương thức thanh toán không hợp lệ!");
-?>

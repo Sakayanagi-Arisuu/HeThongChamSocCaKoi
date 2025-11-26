@@ -1,6 +1,6 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
-require_once '../../includes/db.php';
+require_once '../../../includes/db.php';
 
 $username = $_SESSION['username'] ?? null;
 if (!$username) {
@@ -83,7 +83,7 @@ function humanOrderStatus($s) {
 </head>
 <body>
 
-<?php include '../../includes/header.php'; ?>
+<?php include '../../../includes/header.php'; ?>
 
 <div class="orders-page">
   <div class="orders-header">
@@ -144,7 +144,7 @@ function humanOrderStatus($s) {
   <?php endif; ?>
 </div>
 
-<?php include '../../includes/footer.php'; ?>
+<?php include '../../../includes/footer.php'; ?>
 
 </body>
 </html>

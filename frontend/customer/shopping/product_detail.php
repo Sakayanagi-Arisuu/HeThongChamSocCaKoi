@@ -2,7 +2,7 @@
 // D:\Xampp\htdocs\HeThongChamSocCaKoi\frontend\shop\product_detail.php
 
 if (session_status() === PHP_SESSION_NONE) session_start();
-require_once '../../includes/db.php';
+require_once '../../../includes/db.php';
 
 $productID = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 if ($productID <= 0) {
@@ -75,7 +75,7 @@ $stock = (int)($product['Stock'] ?? 0);
 </head>
 <body>
 
-<?php include '../../includes/header.php'; ?>
+<?php include '../../../includes/header.php'; ?>
 
 <div class="product-detail-page">
   <div class="product-detail-main">
@@ -296,7 +296,7 @@ $stock = (int)($product['Stock'] ?? 0);
   </div>
 </div>
 
-<?php include '../../includes/footer.php'; ?>
+<?php include '../../../includes/footer.php'; ?>
 
 <script>
   // role cho JS

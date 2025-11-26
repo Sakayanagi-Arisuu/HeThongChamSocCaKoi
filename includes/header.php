@@ -381,10 +381,10 @@ if ($username && isset($conn)) {
         <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="logo-link">
             <img src="/HeThongChamSocCaKoi/assets/images/logo_koi.png" alt="KoiCare"
                  onerror="this.style.display='none'">
-            <span>KoiCare Shop</span>
+            <span>KoiCareS</span>
         </a>
 
-        <form class="header-search"
+        <!-- <form class="header-search"
               action="/HeThongChamSocCaKoi/frontend/shop/products.php"
               method="get">
             <input type="text" name="q"
@@ -394,19 +394,19 @@ if ($username && isset($conn)) {
                 🔍
                 <span style="font-size:13px;">Tìm kiếm</span>
             </button>
-        </form>
+        </form> -->
     </div>
 
     <nav class="header-nav">
-        <a href="/HeThongChamSocCaKoi/frontend/shop/products.php">Cửa hàng</a>
-        <a href="/HeThongChamSocCaKoi/frontend/shop/wishlist.php">Yêu thích</a>
-        <a href="/HeThongChamSocCaKoi/frontend/shop/orders.php">Đơn hàng</a>
+        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php">Cửa hàng</a>
+        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/wishlist.php">Yêu thích</a>
+        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/orders.php">Đơn hàng</a>
         <a href="/HeThongChamSocCaKoi/frontend/account/profile.php">Tài khoản</a>
     </nav>
 
     <div class="header-right">
         <?php if (in_array($role, ['Customer', 'Shop', 'Admin'])): ?>
-            <a href="/HeThongChamSocCaKoi/frontend/shop/cart.php" class="icon-btn" title="Giỏ hàng" id="cart-icon">
+            <a href="/HeThongChamSocCaKoi/frontend/customer/shopping//cart.php" class="icon-btn" title="Giỏ hàng" id="cart-icon">
                 <img src="https://img.icons8.com/ios-glyphs/30/ffffff/shopping-cart.png" alt="cart">
                 <?php if ($cart_count > 0): ?>
                     <span class="cart-badge" id="cart-badge"><?= (int)$cart_count ?></span>

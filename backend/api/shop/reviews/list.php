@@ -1,5 +1,5 @@
 <?php
-require_once '../../../includes/db.php';
+require_once '../../../../includes/db.php';
 session_start();
 
 header('Content-Type: application/json; charset=utf-8');

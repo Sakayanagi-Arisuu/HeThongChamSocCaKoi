@@ -1,4 +1,5 @@
 <?php
+// D:\Xampp\htdocs\HeThongChamSocCaKoi\backend\api\shop\create_order_from_cart.php
 require_once '../../../includes/db.php';
 session_start();
 header('Content-Type: application/json');
@@ -12,18 +13,36 @@ if (!isset($_SESSION['userid'])) {
 $userID = (int)$_SESSION['userid'];
 
 // ✅ Lấy phương thức thanh toán từ request
-$data = json_decode(file_get_contents('php://input'), true);
+$data = json_decode(file_get_contents('php://input'), true) ?? [];
 $paymentMethod = $data['PaymentMethod'] ?? 'vietqr';
 
 try {
   $conn->begin_transaction();
 
-  // 🛒 Lấy danh sách sản phẩm trong giỏ hàng
+  // 🧾 Lấy thông tin nhận hàng mặc định từ Users
+  $receiverName = '';
+  $receiverPhone = '';
+  $receiverAddress = '';
+
+  $uStmt = $conn->prepare("SELECT FullName, Phone, Address FROM Users WHERE UserID = ?");
+  $uStmt->bind_param("i", $userID);
+  $uStmt->execute();
+  $userRow = $uStmt->get_result()->fetch_assoc();
+  $uStmt->close();
+
+  if (!empty($userRow)) {
+    $receiverName    = $userRow['FullName'] ?? '';
+    $receiverPhone   = $userRow['Phone'] ?? '';
+    $receiverAddress = $userRow['Address'] ?? '';
+  }
+
+  // 🛒 Lấy danh sách sản phẩm trong giỏ hàng + lock tồn kho
   $cartQuery = $conn->prepare("
-    SELECT c.ProductID, c.Quantity, p.Price, p.Stock
+    SELECT c.ProductID, c.Quantity, p.Price, p.Stock, p.Name
     FROM Cart c
     JOIN Product p ON c.ProductID = p.ProductID
     WHERE c.UserID = ?
+    FOR UPDATE
   ");
   $cartQuery->bind_param("i", $userID);
   $cartQuery->execute();
@@ -34,24 +53,44 @@ try {
   }
 
   $totalAmount = 0;
-  $cartItems = [];
+  $cartItems   = [];
 
   while ($row = $cartResult->fetch_assoc()) {
-    if ($row['Quantity'] > $row['Stock']) {
-      throw new Exception("Sản phẩm có ID {$row['ProductID']} vượt quá số lượng tồn kho!");
+    $productID = (int)$row['ProductID'];
+    $qty       = (int)$row['Quantity'];
+    $stock     = (int)$row['Stock'];
+
+    if ($qty <= 0) {
+      throw new Exception("Số lượng không hợp lệ cho sản phẩm ID {$productID}.");
     }
+
+    if ($qty > $stock) {
+      throw new Exception("Sản phẩm \"{$row['Name']}\" vượt quá số lượng tồn kho!");
+    }
+
     $cartItems[] = $row;
-    $totalAmount += $row['Price'] * $row['Quantity'];
+    $totalAmount += ((float)$row['Price']) * $qty;
   }
+
+  $cartQuery->close();
 
   // 🧾 Tạo đơn hàng
   $stmt = $conn->prepare("
-    INSERT INTO Orders (UserID, TotalAmount, PaymentMethod, Status)
-    VALUES (?, ?, ?, 'Pending')
+    INSERT INTO Orders (UserID, ReceiverName, ReceiverPhone, ReceiverAddress, TotalAmount, PaymentMethod, Status)
+    VALUES (?, ?, ?, ?, ?, ?, 'Pending')
   ");
-  $stmt->bind_param("ids", $userID, $totalAmount, $paymentMethod);
+  $stmt->bind_param(
+    "isssds",
+    $userID,
+    $receiverName,
+    $receiverPhone,
+    $receiverAddress,
+    $totalAmount,
+    $paymentMethod
+  );
   $stmt->execute();
   $orderID = $stmt->insert_id;
+  $stmt->close();
 
   // 📦 Thêm chi tiết đơn hàng
   $detailStmt = $conn->prepare("
@@ -60,32 +99,50 @@ try {
   ");
 
   foreach ($cartItems as $item) {
-    $detailStmt->bind_param("iiid", $orderID, $item['ProductID'], $item['Quantity'], $item['Price']);
+    $pid  = (int)$item['ProductID'];
+    $qty  = (int)$item['Quantity'];
+    $price = (float)$item['Price'];
+
+    $detailStmt->bind_param("iiid", $orderID, $pid, $qty, $price);
     $detailStmt->execute();
 
-    // Giảm tồn kho
+    // 📉 Giảm tồn kho
     $updateStock = $conn->prepare("UPDATE Product SET Stock = Stock - ? WHERE ProductID = ?");
-    $updateStock->bind_param("ii", $item['Quantity'], $item['ProductID']);
+    $updateStock->bind_param("ii", $qty, $pid);
     $updateStock->execute();
+    $updateStock->close();
   }
+
+  $detailStmt->close();
+
+  // 🕒 Lưu lịch sử trạng thái đơn
+  $note = 'Tạo đơn hàng từ giỏ hàng';
+  $stmtHist = $conn->prepare("
+    INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID)
+    VALUES (?, NULL, 'Pending', ?, ?)
+  ");
+  $stmtHist->bind_param("isi", $orderID, $note, $userID);
+  $stmtHist->execute();
+  $stmtHist->close();
 
   // 🗑️ Xóa giỏ hàng sau khi tạo đơn
   $delCart = $conn->prepare("DELETE FROM Cart WHERE UserID = ?");
   $delCart->bind_param("i", $userID);
   $delCart->execute();
+  $delCart->close();
 
   $conn->commit();
 
   echo json_encode([
-    'success' => true,
-    'order_id' => $orderID,
+    'success'      => true,
+    'order_id'     => $orderID,
     'total_amount' => $totalAmount
   ]);
 } catch (Exception $e) {
   $conn->rollback();
+  http_response_code(400);
   echo json_encode([
     'success' => false,
-    'error' => $e->getMessage()
+    'error'   => $e->getMessage()
   ]);
 }
-?>
