@@ -22,7 +22,9 @@ async function loadUserPosts(username) {
 
     if (!posts.length) {
       feed.innerHTML = `<div class="empty-feed">
-        <svg width="80" height="64" viewBox="0 0 24 24"><path fill="#cfd8dc" d="M5 20h14a2 2 0 0 0 2-2v-7h-4l-2-3H9L7 11H3v7a2 2 0 0 0 2 2"/></svg>
+        <svg width="80" height="64" viewBox="0 0 24 24">
+          <path fill="#cfd8dc" d="M5 20h14a2 2 0 0 0 2-2v-7h-4l-2-3H9L7 11H3v7a2 2 0 0 0 2 2"/>
+        </svg>
         <h3>Người dùng này chưa có bài viết nào.</h3>
       </div>`;
       return;
@@ -33,7 +35,10 @@ async function loadUserPosts(username) {
 
     feed.innerHTML = posts.map(renderPostCard).join("");
 
-    // 🟢 Nếu có highlight
+    // 🟢 Gán lại sự kiện Follow cho các nút
+    attachFollowEventHandlers();
+
+    // 🟡 Nếu có highlight → scroll vào bài đó
     if (HIGHLIGHT_ID) highlightPost(HIGHLIGHT_ID);
   } catch (err) {
     feed.innerHTML = `<p class="feed-error">Lỗi: ${err.message}</p>`;
@@ -47,4 +52,21 @@ function highlightPost(postId) {
     postEl.classList.add("highlighted-post");
     setTimeout(() => postEl.classList.remove("highlighted-post"), 3000);
   }
+}
+
+/* 🧩 Đồng bộ sự kiện Theo dõi sau khi render */
+function attachFollowEventHandlers() {
+  document.querySelectorAll("[data-user-follow]").forEach(btn => {
+    btn.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const targetId = btn.getAttribute("data-user-follow");
+      btn.disabled = true;
+      btn.textContent = "Đang xử lý...";
+      try {
+        await toggleFollow(targetId);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  });
 }

@@ -1,23 +1,40 @@
 <?php
-require_once '../../includes/check_login.php';
 session_start();
+require_once '../../includes/db.php';
+
+// 🔒 Kiểm tra đăng nhập
 if (!isset($_SESSION['username'])) {
-  header("Location: /HeThongChamSocCaKoi/frontend/auth/login.php"); exit;
+    header("Location: /HeThongChamSocCaKoi/frontend/auth/login_normal.php");
+    exit;
 }
+
+// 🟢 Nếu chưa có user_id trong session thì tự lấy từ database
+if (!isset($_SESSION['user_id'])) {
+    $u = $_SESSION['username'];
+    $st = $conn->prepare("SELECT UserID FROM Users WHERE Username=? LIMIT 1");
+    $st->bind_param("s", $u);
+    $st->execute();
+    $r = $st->get_result()->fetch_assoc();
+    if ($r) $_SESSION['user_id'] = (int)$r['UserID'];
+}
+
 $page_title = "Cộng đồng Koi";
 include '../../includes/header.php';
+
 $active_menu = 'community';
 include '../../includes/navbar.php';
 ?>
+
 <!-- Fonts -->
-<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"></link>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Icons&display=swap" rel="stylesheet">
+
 <!-- Styles -->
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community.css">
+
 <!-- FACEBOOK REACTION POPUP -->
 <div id="fb-reaction-popup" class="fb-popup">
   <div class="fb-popup-box">
-
       <div class="fb-popup-header">
           <div id="fb-reaction-tabs" class="fb-tabs">
               <!-- tab sẽ được JS load -->
@@ -28,7 +45,6 @@ include '../../includes/navbar.php';
       <div id="fb-reaction-list" class="fb-user-list">
           <!-- danh sách user sẽ load ở đây -->
       </div>
-
   </div>
 </div>
 
@@ -55,7 +71,7 @@ include '../../includes/navbar.php';
   <section class="community-composer">
     <form id="community-post-form" enctype="multipart/form-data">
       <textarea id="community-content" name="content" rows="3"
-        placeholder="Chia sẻ nhật ký hồ cá, hỏi đáp, khoe cá Koi của bạn..."></textarea>
+        placeholder=""></textarea>
 
       <div class="composer-footer">
         <div class="composer-left">
@@ -83,12 +99,13 @@ include '../../includes/navbar.php';
     </form>
   </section>
 
-
   <!-- Khu vực feed -->
   <section id="community-feed" aria-label="Bài viết cộng đồng">
     <!-- JS render -->
   </section>
 </div>
+
+<!-- Modal hiển thị người đã thả cảm xúc -->
 <div id="reaction-user-modal" class="reaction-user-modal">
   <div class="reaction-user-box">
     <div class="reaction-user-header">
@@ -100,7 +117,37 @@ include '../../includes/navbar.php';
     </div>
   </div>
 </div>
+
 <div id="reaction-tooltip"></div>
+
+<?php
+// Load full user info
+$u = $_SESSION['username'];
+$stm = $conn->prepare("SELECT AvatarURL, FullName FROM Users WHERE Username=? LIMIT 1");
+$stm->bind_param("s", $u);
+$stm->execute();
+$info = $stm->get_result()->fetch_assoc();
+
+$current_avatar = $info['AvatarURL'] ?? "";
+$current_fullname = trim($info['FullName'] ?? "") ?: $u;
+?>
+
+<script>
+    window.CURRENT_USER_ID    = <?= (int)($_SESSION['user_id'] ?? 0) ?>;
+    window.CURRENT_USERNAME   = "<?= addslashes($_SESSION['username']) ?>";   // username thật
+    window.CURRENT_FULLNAME   = "<?= addslashes($current_fullname) ?>";       // tên hiển thị
+    window.CURRENT_AVATAR     = "<?= addslashes($current_avatar) ?>";
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    var input = document.getElementById("community-content");
+    if (input && window.CURRENT_FULLNAME) {
+        input.placeholder = window.CURRENT_FULLNAME + ", bạn đang nghĩ gì?";
+    }
+});
+</script>
+
 <!-- JS Core: Post + Feed + Popup + Notifications -->
 <script src="/HeThongChamSocCaKoi/assets/js/community-main.js?v=2001"></script>
 

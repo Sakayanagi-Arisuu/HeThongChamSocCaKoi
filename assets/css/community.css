@@ -292,12 +292,13 @@
   border: 1px solid #e0e0e0;
   margin-bottom: 16px;
   box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+  overflow: visible !important;
 }
 
 .post-header {
-  display: flex;
-  align-items: center;
-  margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .post-avatar {
@@ -591,10 +592,6 @@
   }
   .community-composer {
     padding: 12px 12px;
-  }
-  .community-post {
-    padding: 12px 12px 8px;
-    margin-bottom: 12px;
   }
   .composer-footer {
     grid-template-columns: auto auto;
@@ -1726,4 +1723,1032 @@
   height: 18px;
   border: 2px solid #fff;
   border-radius: 50%;
+}
+/* Tắt hiệu ứng hover / click cho toàn khung bài chia sẻ */
+.shared-box,
+.shared-header,
+.shared-info,
+.shared-caption,
+.comment-item,
+.post-header {
+  cursor: default !important;
+}
+
+/* Chỉ những phần có thể click mới hiển thị con trỏ pointer */
+.post-avatar,
+.author-name,
+.shared-avatar,
+.shared-user-link,
+.shared-body {
+  cursor: pointer;
+}
+
+/* Khi hover vào phần không click → không đổi màu nền */
+.shared-header:hover,
+.shared-info:hover,
+.shared-box:hover {
+  background: inherit !important;
+}
+/* ========== POST MENU (NÚT 3 CHẤM FACEBOOK) ========== */
+
+.post-menu {
+  position: relative;
+  margin-left: 8px;
+}
+
+.post-menu-btn {
+  font-size: 22px;
+  color: #555;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 50%;
+  transition: background 0.2s;
+}
+
+.post-menu-btn:hover {
+  background: #f0f2f5;
+}
+
+.post-menu-dropdown {
+  position: absolute;
+  top: 26px;
+  right: 0;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+  border: 1px solid #ddd;
+  width: 180px;
+  display: none;
+  z-index: 50;
+  overflow: hidden;
+}
+
+.post-menu-dropdown button {
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.post-menu-dropdown button:hover {
+  background: #f5f5f5;
+}
+/* ============ EDIT POST POPUP ============ */
+.edit-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.edit-box {
+  width: 500px;
+  max-height: 90vh;
+  background: #fff;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.edit-header {
+  padding: 15px;
+  text-align: center;
+  border-bottom: 1px solid #ddd;
+  font-size: 20px;
+  font-weight: 600;
+  position: relative;
+}
+
+.edit-close {
+  position: absolute;
+  right: 15px;
+  top: 12px;
+  font-size: 22px;
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+.edit-user {
+  display: flex;
+  gap: 10px;
+  padding: 15px;
+  align-items: center;
+}
+
+.edit-user img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.edit-privacy {
+  background: #eee;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.edit-body {
+  padding: 15px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.edit-textarea {
+    max-height: none !important;
+    min-height: 36px !important;
+    height: auto !important;
+    overflow-y: hidden !important;
+    resize: none !important;
+    line-height: 1.4;
+}
+.edit-textarea:empty:before {
+    content: attr(data-placeholder);  /* 🔥 placeholder tuỳ ý */
+    color: #777;
+}
+/* ảnh / video bên trong */
+.edit-media-item {
+    position: relative;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+}
+.edit-remove-media {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  background: rgba(0,0,0,0.7);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 25px;
+  height: 25px;
+  text-align: center;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 25px;
+}
+
+.edit-footer {
+  padding: 15px;
+  border-top: 1px solid #ddd;
+  display: flex;
+  justify-content: space-between;
+}
+
+.edit-btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.edit-btn.save {
+  background: #1877f2;
+  color: white;
+}
+
+.edit-btn.cancel {
+  background: #ddd;
+}
+.edit-modal {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.6);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 9999;
+}
+
+.edit-box {
+    width: 600px;
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.edit-header {
+    padding: 16px;
+    font-size: 20px;
+    font-weight: bold;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #ddd;
+}
+
+.edit-close {
+    background: none;
+    font-size: 22px;
+    border: none;
+    cursor: pointer;
+}
+
+.edit-user {
+    display: flex;
+    padding: 15px 20px;
+    align-items: center;
+}
+
+.edit-user-avatar {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    margin-right: 10px;
+}
+
+.user-name {
+    font-weight: 600;
+}
+
+.privacy-select {
+    display: flex;
+    align-items: center;
+    background: #e4e6eb;
+    padding: 3px 8px;
+    border-radius: 8px;
+    margin-top: 2px;
+    cursor: pointer;
+    gap: 4px;
+    font-size: 13px;
+}
+
+.edit-body {
+    padding: 0 20px 20px;
+}
+.edit-media-list img,
+.edit-media-list video {
+    width: 100%;
+    margin-top: 10px;
+    border-radius: 10px;
+}
+
+.media-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.media-btn {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 12px;
+    background: #e4e6eb;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.edit-footer {
+    padding: 15px;
+    border-top: 1px solid #ddd;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.edit-save {
+    background: #1877f2;
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 8px;
+}
+
+/* Video thumbnail */
+.video-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Play icon */
+.play-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 48px;
+    height: 48px;
+    transform: translate(-50%, -50%);
+    opacity: 0.9;
+}
+
+/* Xóa media */ 
+.remove-media-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.65);
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+} 
+
+/* Nút sửa */
+.edit-media-actions {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.edit-media-btn {
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+    background: rgba(255,255,255,0.9);
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+/* ==== EDIT MEDIA – GIỐNG NHƯ FEED ==== */
+
+.edit-media-list {
+    display: grid !important;
+    gap: 8px !important;
+    margin-top: 10px;
+}
+
+/* 1 ảnh */
+.edit-media-list.grid-1 {
+    grid-template-columns: 1fr !important;
+}
+
+/* 2 ảnh */
+.edit-media-list.grid-2 {
+    grid-template-columns: 1fr 1fr !important;
+}
+
+/* 3 ảnh */
+.edit-media-list.grid-3 {
+    grid-template-columns: 1fr 1fr !important;
+}
+.edit-media-list.grid-3 .edit-media-item:first-child {
+    grid-column: span 2 !important;
+}
+
+/* 4 ảnh */
+.edit-media-list.grid-4 {
+    grid-template-columns: 1fr 1fr !important;
+}
+
+/* >=5 ảnh */
+.edit-media-list.grid-many {
+    grid-template-columns: 1fr 1fr !important;
+}
+
+.edit-media-item {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.edit-media-item img,
+.edit-media-item video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    border-radius: 10px !important;
+}
+
+.edit-media-item .extra-count {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    font-size: 36px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+}
+.edit-media-item {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+.edit-media-item img,
+.edit-media-item video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+}
+
+.edit-media-item .extra-count {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    font-size: 36px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+}
+
+/* Chỉ hiển thị 4 ảnh đầu */
+.edit-media-list.grid-many .edit-media-item {
+    width: 100%;
+    height: 200px;
+    overflow: hidden;
+    border-radius: 10px;
+    position: relative;
+}
+
+/* Ẩn toàn bộ ảnh từ số 6 trở đi */
+.edit-media-list.grid-many .edit-media-item:nth-child(n+6) {
+    display: none !important;
+}
+
+/* Ảnh thứ 5: hiển thị block nhỏ + overlay +x */
+.edit-media-list.grid-many .edit-media-item:nth-child(5) {
+    display: block !important;
+    position: relative;
+}
+
+/* Fix: không cho ảnh thứ 5 phóng to full container */
+.edit-media-list.grid-many .edit-media-item:nth-child(5) img,
+.edit-media-list.grid-many .edit-media-item:nth-child(5) video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Overlay +N */
+.edit-media-list.grid-many .edit-media-item:nth-child(5) .extra-count {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: #fff;
+    font-size: 32px;
+    font-weight: bold;
+    border-radius: 10px;
+}
+/* Grid giống feed cho EDIT MODAL */
+.edit-media-list.grid-6-fixed {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(3, 200px);
+    gap: 8px;
+}
+
+.edit-media-list.grid-6-fixed .edit-media-item {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    overflow: hidden;
+    border-radius: 10px;
+}
+
+.edit-media-list.grid-6-fixed img,
+.edit-media-list.grid-6-fixed video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Overlay +N */
+.edit-media-item .extra-count {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: rgba(0,0,0,0.55);
+    font-size: 40px;
+    font-weight: bold;
+    color: white;
+    border-radius: 10px;
+}
+
+
+.edit-media-item {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+}
+.media-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+}
+.edit-media-item.extra {
+    position: relative;
+}
+.extra-count {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 40px;
+    font-weight: 700;
+}
+.post-media-grid {
+    display: grid;
+    gap: 4px;
+}
+
+.grid-1 { grid-template-columns: 1fr; }
+
+.grid-2 { grid-template-columns: 1fr 1fr; }
+
+.grid-3 { grid-template-columns: 1fr 1fr; }
+
+.grid-4 { grid-template-columns: 1fr 1fr; }
+
+.grid-many { grid-template-columns: 1fr 1fr; }
+
+/* Lưới 2 cột × 3 dòng */
+.grid-6-fixed {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(3, 200px);
+    gap: 6px;
+}
+
+/* Ảnh item */
+.grid-6-fixed .media-item {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    border-radius: 10px;
+}
+
+.grid-6-fixed img, 
+.grid-6-fixed video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Overlay */
+.overlay-item {
+    position: relative;
+}
+
+.overlay-item .more-text {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    font-size:40px;
+    font-weight:700;
+    color:#fff;
+    border-radius:10px;
+}
+
+.media-item {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.media-item img,
+.media-item video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 8px;
+}
+/* KHÔNG ÁP DỤNG CHO VIDEO */
+.media-item video {
+    height: auto !important;
+    object-fit: contain !important;
+}
+.feed-video-play-icon {
+    z-index: 5;
+}
+
+.more-overlay {
+    position: relative;
+}
+
+.more-text {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    color: #fff;
+    font-size: 32px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+}
+.media-viewer {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 99999;
+}
+
+.mv-overlay {
+    position: absolute;
+    inset: 0;
+}
+
+.mv-box {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+}
+
+.mv-media img {
+    max-width: 90vw;
+    max-height: 90vh;
+    border-radius: 6px;
+}
+
+.mv-prev, .mv-next {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 40px;
+    background: rgba(255,255,255,0.2);
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    cursor: pointer;
+    border-radius: 50%;
+}
+
+.mv-prev { left: -70px; }
+.mv-next { right: -70px; }
+
+.mv-close {
+    position: absolute;
+    top: -50px;
+    right: -50px;
+    font-size: 40px;
+    background: none;
+    border: none;
+    color: white;
+    cursor: pointer;
+}
+.mv-video-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #000; /* khung đen 2 bên */
+}
+
+.mv-video {
+    max-height: 92vh !important;
+    max-width: 90vw !important;
+    object-fit: contain !important; /* giữ đúng tỷ lệ video */
+    background: #000;
+}
+.video-click-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    cursor: pointer;
+    background: transparent;
+}
+.media-video {
+    position: relative;
+}
+.feed-video-thumb {
+    position: relative;
+    z-index: 1;
+    pointer-events: none; /* video không nhận click nhưng vẫn hiện control */
+}
+.feed-video-play-icon {
+    position: absolute;
+    z-index: 6;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+/* FIX VIDEO BỊ HIỆN NHƯ ẢNH – GIỮ NGUYÊN GIAO DIỆN VIDEO */
+.post-media-grid .media-video video.feed-video-thumb {
+    width: 100% !important;
+    height: auto !important;
+    max-height: 500px;
+    object-fit: contain !important;
+    border-radius: 12px;
+}
+
+/* Cho khung chứa video auto height */
+.post-media-grid .media-video {
+    position: relative;
+    width: 100%;
+    height: auto !important;
+}
+.edit-privacy-display {
+    background: #eee;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 14px;
+}
+
+.edit-privacy-dropdown {
+    position: absolute;
+    background: #fff;
+    border-radius: 10px;
+    border: 1px solid #ddd;
+    margin-top: 6px;
+    width: 180px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+    display: none;
+    z-index: 9999;
+}
+
+.privacy-option {
+    padding: 10px 14px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.privacy-option:hover {
+    background: #f0f2f5;
+}
+/* BACKDROP */
+.privacy-modal {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 9999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.pm-overlay {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+}
+
+/* POPUP BOX */
+.pm-box {
+    position: relative;
+    width: 420px;
+    background: #fff;
+    border-radius: 12px;
+    padding: 0;
+    z-index: 10000;
+    overflow: hidden;
+    font-family: sans-serif;
+}
+
+/* HEADER */
+.pm-header {
+    font-size: 20px;
+    font-weight: bold;
+    padding: 14px;
+    border-bottom: 1px solid #e5e5e5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.pm-close {
+    cursor: pointer;
+    font-size: 22px;
+}
+
+/* LIST */
+.pm-list {
+    max-height: 340px;
+    overflow-y: auto;
+}
+
+.pm-item {
+    display: flex;
+    padding: 14px;
+    gap: 12px;
+    cursor: pointer;
+    align-items: center;
+    transition: 0.15s ease;
+}
+
+.pm-item:hover {
+    background: #f0f2f5;
+}
+
+.pm-item.selected {
+    background: #e7f3ff;
+}
+
+.pm-left-icon {
+    font-size: 26px;
+}
+
+.pm-text .pm-label {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.pm-text .pm-desc {
+    font-size: 13px;
+    color: #666;
+}
+
+.pm-radio .circle {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #1b74e4;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.pm-item.selected .circle {
+    background: #1b74e4;
+}
+
+/* FOOTER */
+.pm-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding: 12px;
+    gap: 10px;
+    border-top: 1px solid #e5e5e5;
+}
+
+.pm-btn {
+    padding: 8px 18px;
+    border-radius: 8px;
+    border: none;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.pm-btn.cancel {
+    background: #e4e6eb;
+}
+
+.pm-btn.save {
+    background: #1b74e4;
+    color: white;
+}
+/*xóa*/
+.delete-post-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 99999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.dp-overlay {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.55);
+}
+
+.dp-box {
+    position: relative;
+    width: 420px;
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    z-index: 100000;
+    animation: fadeIn 0.15s ease;
+}
+
+.dp-title {
+    font-size: 20px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.dp-text {
+    font-size: 15px;
+    color: #555;
+    margin-bottom: 25px;
+}
+
+.dp-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.dp-btn {
+    padding: 8px 18px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+.dp-btn.cancel {
+    background: #e4e6eb;
+}
+
+.dp-btn.delete {
+    background: #e53935;
+    color: white;
+    font-weight: bold;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+/* ==== PREVIEW MEDIA (UPLOAD BÀI VIẾT) ==== */
+.media-preview-grid {
+    width: 100%;
+    margin-top: 10px;
+    display: grid;
+    gap: 6px;
+}
+
+.media-preview-item {
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+}
+
+.media-preview-item img,
+.media-preview-item video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* ==== LƯỚI ẢNH FB STYLE ==== */
+.media-preview-grid.grid-1 {
+    grid-template-columns: 1fr;
+}
+
+.media-preview-grid.grid-2 {
+    grid-template-columns: 1fr 1fr;
+}
+
+.media-preview-grid.grid-3 {
+    grid-template-columns: 1fr 1fr;
+}
+
+.media-preview-grid.grid-4 {
+    grid-template-columns: 1fr 1fr;
+}
+
+.media-preview-grid.grid-5 {
+    grid-template-columns: 1fr 1fr 1fr;
+}
+
+.media-preview-grid.grid-6-fixed {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: 160px;
+}
+
+.media-preview-item .more-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    color: #fff;
+    font-size: 32px;
+    font-weight: bold;
+    display: flex;
+    justify-content: center;
+    align-items: center;
 }

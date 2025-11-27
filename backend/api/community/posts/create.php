@@ -13,23 +13,29 @@ function fail($m, $c = 400) {
 }
 
 try {
-  if (!isset($_SESSION['username'])) fail('Chưa đăng nhập', 401);
 
+  // Đăng nhập
+  if (!isset($_SESSION['username'])) fail('Chưa đăng nhập', 401);
   $u = $_SESSION['username'];
-  $st = $conn->prepare("SELECT UserID FROM Users WHERE Username=?");
+
+  $st = $conn->prepare("SELECT UserID FROM Users WHERE Username=? LIMIT 1");
   $st->bind_param("s", $u);
   $st->execute();
   $user = $st->get_result()->fetch_assoc();
+
   if (!$user) fail('Không tìm thấy tài khoản', 404);
   $uid = (int)$user['UserID'];
 
+  // INPUT
   $content  = isset($_POST['content']) ? trim($_POST['content']) : '';
   $privacy  = isset($_POST['privacy']) ? $_POST['privacy'] : 'public';
 
   $allowedPriv = ['public','followers','private'];
   if (!in_array($privacy, $allowedPriv, true)) $privacy = 'public';
 
-  $hasFile = isset($_FILES['media']) && is_array($_FILES['media']['name']) &&
+  // MEDIA?
+  $hasFile = isset($_FILES['media']) &&
+             is_array($_FILES['media']['name']) &&
              count(array_filter($_FILES['media']['name'])) > 0;
 
   if ($content === '' && !$hasFile) {
@@ -43,14 +49,18 @@ try {
   $st->execute();
   $postId = $st->insert_id;
 
-  // Xử lý media (nếu có)
+  // UPLOAD MEDIA
   if ($hasFile) {
-    $uploadRoot = dirname(__DIR__, 4) . '/uploads/community/';
+
+    // ĐÚNG ROOT (không được thêm /HeThongChamSocCaKoi phía trước)
+    $uploadRoot = $_SERVER['DOCUMENT_ROOT'] . "/HeThongChamSocCaKoi/uploads/community/";
+
     if (!is_dir($uploadRoot)) {
       mkdir($uploadRoot, 0777, true);
     }
 
     $allowedExt = ['jpg','jpeg','png','gif','webp','mp4','mov','avi','mkv','webm'];
+
     $mediaNames = $_FILES['media']['name'];
     $mediaTmp   = $_FILES['media']['tmp_name'];
     $mediaErr   = $_FILES['media']['error'];
@@ -58,22 +68,28 @@ try {
     $sort = 0;
     for ($i = 0; $i < count($mediaNames); $i++) {
       if ($mediaErr[$i] !== UPLOAD_ERR_OK) continue;
+
       $name = $mediaNames[$i];
       $tmp  = $mediaTmp[$i];
 
       $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
       if (!in_array($ext, $allowedExt, true)) continue;
 
-      $isVideo = in_array($ext, ['mp4','mov','avi','mkv','webm'], true);
+      $isVideo = in_array($ext, ['mp4','mov','avi','mkv','webm']);
       $mediaType = $isVideo ? 'video' : 'image';
 
-      $safeName = uniqid('cm_', true) . '.' . $ext;
-      $destPath = $uploadRoot . $safeName;
-      if (!move_uploaded_file($tmp, $destPath)) continue;
+      $safeName = uniqid("cm_", true) . "." . $ext;
+      $dest = $uploadRoot . $safeName;
 
-      $webPath = '/HeThongChamSocCaKoi/uploads/community/' . $safeName;
+      if (!move_uploaded_file($tmp, $dest)) continue;
 
-      $ins = $conn->prepare("INSERT INTO CommunityPostMedia (PostID, MediaType, FilePath, SortOrder) VALUES (?, ?, ?, ?)");
+      // ĐƯỜNG DẪN WEB CHUẨN (không có frontend/community)
+      $webPath = "/HeThongChamSocCaKoi/uploads/community/" . $safeName;
+
+      $ins = $conn->prepare("
+        INSERT INTO CommunityPostMedia (PostID, MediaType, FilePath, SortOrder)
+        VALUES (?, ?, ?, ?)
+      ");
       $ins->bind_param("issi", $postId, $mediaType, $webPath, $sort);
       $ins->execute();
       $sort++;
@@ -83,9 +99,10 @@ try {
   echo json_encode([
     'success' => true,
     'message' => 'Đã đăng bài thành công.',
-    'PostID'  => (int)$postId
+    'PostID'  => $postId
   ], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
   fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
 }
+?>

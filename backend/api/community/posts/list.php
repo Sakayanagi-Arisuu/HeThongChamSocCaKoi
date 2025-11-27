@@ -16,78 +16,88 @@ try {
   if (!isset($_SESSION['username'])) fail('Chưa đăng nhập', 401);
 
   $u = $_SESSION['username'];
-  $st = $conn->prepare("SELECT UserID, FullName, Username, AvatarURL, Role FROM Users WHERE Username=?");
+  $st = $conn->prepare("SELECT UserID, FullName, Username, AvatarURL, Role 
+                        FROM Users WHERE Username=? LIMIT 1");
   $st->bind_param("s", $u);
   $st->execute();
   $user = $st->get_result()->fetch_assoc();
   if (!$user) fail('Không tìm thấy tài khoản', 404);
+
   $uid = (int)$user['UserID'];
 
-  $page  = isset($_GET['page'])  ? max(1, (int)$_GET['page']) : 1;
-  $limit = isset($_GET['limit']) ? max(5, min(20, (int)$_GET['limit'])) : 10;
+  /* ====================== PAGINATION ====================== */
+  $page  = max(1, (int)($_GET['page'] ?? 1));
+  $limit = max(5, min(20, (int)($_GET['limit'] ?? 10)));
   $offset = ($page - 1) * $limit;
 
+  /* ====================== SCOPE ====================== */
   $scope = $_GET['scope'] ?? 'all';
   if (!in_array($scope, ['all','following','user'], true)) $scope = 'all';
 
-  // 🟢 Lấy bài viết theo từng phạm vi
+  /* ====================== QUERY PHẠM VI BÀI VIẾT ====================== */
+
   if ($scope === 'user' && !empty($_GET['username'])) {
-    $targetUsername = $_GET['username'];
-    $sql = "SELECT p.*, 
-                   u.FullName, u.Username, u.AvatarURL, u.Role,
-                   (SELECT 1 FROM CommunityFollow f WHERE f.FollowerID=? AND f.FollowingID=u.UserID LIMIT 1) AS IsFollowing
-            FROM CommunityPost p
-            JOIN Users u ON p.UserID = u.UserID
-            WHERE u.Username = ?
-              AND (p.Status IS NULL OR p.Status IN ('active','public','approved'))
-              AND (
-                p.Privacy='public'
-                OR p.UserID = ?
-                OR (p.Privacy='followers' AND EXISTS (
-                    SELECT 1 FROM CommunityFollow f2 WHERE f2.FollowerID=? AND f2.FollowingID=u.UserID
-                ))
-              )
-            ORDER BY p.CreatedAt DESC
-            LIMIT ?, ?";
-    $st = $conn->prepare($sql);
-    $st->bind_param("ssiiii", $uid, $targetUsername, $uid, $uid, $offset, $limit);
-  } 
+      // trang cá nhân
+      $targetUsername = $_GET['username'];
+      $sql = "SELECT p.*,
+                     u.FullName, u.Username, u.AvatarURL, u.Role,
+                     (SELECT 1 FROM CommunityFollow f 
+                      WHERE f.FollowerID=? AND f.FollowingID=u.UserID LIMIT 1) AS IsFollowing
+              FROM CommunityPost p
+              JOIN Users u ON p.UserID = u.UserID
+              WHERE u.Username = ?
+                AND (p.Status IS NULL OR p.Status IN ('active','public','approved'))
+                AND (
+                    p.Privacy='public'
+                    OR p.UserID = ?
+                    OR (p.Privacy='followers' AND EXISTS (
+                        SELECT 1 FROM CommunityFollow f2 
+                        WHERE f2.FollowerID=? AND f2.FollowingID=u.UserID
+                    ))
+                )
+              ORDER BY p.CreatedAt DESC
+              LIMIT ?, ?";
+      $st = $conn->prepare($sql);
+      $st->bind_param("ssiiii", $uid, $targetUsername, $uid, $uid, $offset, $limit);
+  }
   elseif ($scope === 'following') {
-    $sql = "SELECT p.*, 
-                   u.FullName, u.Username, u.AvatarURL, u.Role,
-                   f.FollowerID AS IsFollowing
-            FROM CommunityPost p
-            JOIN Users u ON p.UserID = u.UserID
-            LEFT JOIN CommunityFollow f
-              ON f.FollowerID = ? AND f.FollowingID = p.UserID
-            WHERE (p.Status IS NULL OR p.Status IN ('active','public','approved'))
-              AND (
-                p.UserID = ?
-                OR (f.FollowerID IS NOT NULL AND (p.Privacy='public' OR p.Privacy='followers'))
-              )
-            ORDER BY p.CreatedAt DESC
-            LIMIT ?, ?";
-    $st = $conn->prepare($sql);
-    $st->bind_param("iiii", $uid, $uid, $offset, $limit);
-  } 
+      // bài từ người đang theo dõi
+      $sql = "SELECT p.*,
+                     u.FullName, u.Username, u.AvatarURL, u.Role,
+                     f.FollowerID AS IsFollowing
+              FROM CommunityPost p
+              JOIN Users u ON p.UserID = u.UserID
+              LEFT JOIN CommunityFollow f
+                     ON f.FollowerID = ? AND f.FollowingID = p.UserID
+              WHERE (p.Status IS NULL OR p.Status IN ('active','public','approved'))
+                AND (
+                    p.UserID = ?
+                    OR (f.FollowerID IS NOT NULL AND (p.Privacy='public' OR p.Privacy='followers'))
+                )
+              ORDER BY p.CreatedAt DESC
+              LIMIT ?, ?";
+      $st = $conn->prepare($sql);
+      $st->bind_param("iiii", $uid, $uid, $offset, $limit);
+  }
   else {
-    $sql = "SELECT p.*, 
-                   u.FullName, u.Username, u.AvatarURL, u.Role,
-                   f.FollowerID AS IsFollowing
-            FROM CommunityPost p
-            JOIN Users u ON p.UserID = u.UserID
-            LEFT JOIN CommunityFollow f
-              ON f.FollowerID = ? AND f.FollowingID = p.UserID
-            WHERE (p.Status IS NULL OR p.Status IN ('active','public','approved'))
-              AND (
-                p.Privacy='public'
-                OR p.UserID = ?
-                OR (p.Privacy='followers' AND f.FollowerID IS NOT NULL)
-              )
-            ORDER BY p.CreatedAt DESC
-            LIMIT ?, ?";
-    $st = $conn->prepare($sql);
-    $st->bind_param("iiii", $uid, $uid, $offset, $limit);
+      // feed bình thường
+      $sql = "SELECT p.*,
+                     u.FullName, u.Username, u.AvatarURL, u.Role,
+                     f.FollowerID AS IsFollowing
+              FROM CommunityPost p
+              JOIN Users u ON p.UserID = u.UserID
+              LEFT JOIN CommunityFollow f
+                     ON f.FollowerID = ? AND f.FollowingID = p.UserID
+              WHERE (p.Status IS NULL OR p.Status IN ('active','public','approved'))
+                AND (
+                    p.Privacy='public'
+                    OR p.UserID = ?
+                    OR (p.Privacy='followers' AND f.FollowerID IS NOT NULL)
+                )
+              ORDER BY p.CreatedAt DESC
+              LIMIT ?, ?";
+      $st = $conn->prepare($sql);
+      $st->bind_param("iiii", $uid, $uid, $offset, $limit);
   }
 
   $st->execute();
@@ -95,15 +105,36 @@ try {
   $posts = $rs->fetch_all(MYSQLI_ASSOC);
 
   if (!$posts) {
-    echo json_encode(['posts' => [], 'page' => $page, 'hasMore' => false], JSON_UNESCAPED_UNICODE);
-    exit;
+      echo json_encode(['posts'=>[], 'page'=>$page, 'hasMore'=>false]);
+      exit;
   }
 
-  // ========= Truy vấn phụ =========
-  $stMedia = $conn->prepare("SELECT MediaID, MediaType, FilePath, ThumbnailPath, SortOrder FROM CommunityPostMedia WHERE PostID=? ORDER BY SortOrder ASC, MediaID ASC");
-  $stReactSummary = $conn->prepare("SELECT Type, COUNT(*) AS Cnt FROM CommunityReaction WHERE PostID=? GROUP BY Type");
-  $stReactUser = $conn->prepare("SELECT Type FROM CommunityReaction WHERE PostID=? AND UserID=? LIMIT 1");
-  $stCommentCount = $conn->prepare("SELECT COUNT(*) AS Cnt FROM CommunityComment WHERE PostID=? AND Status='active'");
+  /* ====================== STATEMENTS PHỤ ====================== */
+
+  $stMedia = $conn->prepare("
+      SELECT MediaID, MediaType, FilePath, ThumbnailPath, SortOrder 
+      FROM CommunityPostMedia 
+      WHERE PostID=? 
+      ORDER BY SortOrder ASC, MediaID ASC
+  ");
+
+  $stReactSummary = $conn->prepare("
+      SELECT Type, COUNT(*) AS Cnt 
+      FROM CommunityReaction 
+      WHERE PostID=? 
+      GROUP BY Type
+  ");
+
+  $stReactUser = $conn->prepare("
+      SELECT Type FROM CommunityReaction 
+      WHERE PostID=? AND UserID=? LIMIT 1
+  ");
+
+  $stCommentCount = $conn->prepare("
+      SELECT COUNT(*) AS Cnt 
+      FROM CommunityComment 
+      WHERE PostID=? AND Status='active'
+  ");
 
   $stOriginal = $conn->prepare("
       SELECT p.PostID, p.Content, p.CreatedAt, p.Status, p.Privacy,
@@ -115,122 +146,167 @@ try {
         AND (p.Privacy IN ('public','followers') OR p.UserID = ?)
   ");
 
+  /* ====================== HÀM FIX PATH MEDIA ====================== */
+  function fix_path($path) {
+      if (!$path) return $path;
+
+      // Nếu đã đúng dạng: /HeThongChamSocCaKoi/uploads/...
+      if (strpos($path, "/HeThongChamSocCaKoi/") === 0) return $path;
+
+      // Nếu dạng /uploads/...
+      if (strpos($path, "/uploads/") === 0) {
+          return "/HeThongChamSocCaKoi" . $path;
+      }
+
+      // Nếu chỉ là tên file
+      if ($path[0] !== "/") {
+          return "/HeThongChamSocCaKoi/uploads/community/" . $path;
+      }
+
+      return $path;
+  }
+
+  /* ====================== BUILD OUTPUT ====================== */
+
   $out = [];
 
   foreach ($posts as $p) {
-    $postId = (int)$p['PostID'];
 
-    $userInfo = [
-      'UserID'    => (int)$p['UserID'],
-      'FullName'  => $p['FullName'],
-      'Username'  => $p['Username'],
-      'AvatarURL' => $p['AvatarURL'],
-      'Role'      => $p['Role'],
-    ];
+      $postId = (int)$p['PostID'];
 
-    // Media
-    $mediaList = [];
-    $stMedia->bind_param("i", $postId);
-    $stMedia->execute();
-    $mrs = $stMedia->get_result();
-    while ($m = $mrs->fetch_assoc()) $mediaList[] = $m;
+      /* --- USER INFO --- */
+      $userInfo = [
+          'UserID'    => (int)$p['UserID'],
+          'FullName'  => $p['FullName'],
+          'Username'  => $p['Username'],
+          'AvatarURL' => $p['AvatarURL'],
+          'Role'      => $p['Role']
+      ];
 
-    // Reaction tổng
-    $summary = [];
-    $totalReact = 0;
-    $stReactSummary->bind_param("i", $postId);
-    $stReactSummary->execute();
-    $rrs = $stReactSummary->get_result();
-    while ($r = $rrs->fetch_assoc()) {
-      $summary[$r['Type']] = (int)$r['Cnt'];
-      $totalReact += (int)$r['Cnt'];
-    }
+      /* --- MEDIA LIST --- */
+      $media = [];
+      $stMedia->bind_param("i", $postId);
+      $stMedia->execute();
+      $mrs = $stMedia->get_result();
 
-    // Reaction user
-    $userReact = null;
-    $stReactUser->bind_param("ii", $postId, $uid);
-    $stReactUser->execute();
-    $urs = $stReactUser->get_result();
-    if ($row = $urs->fetch_assoc()) $userReact = $row['Type'];
-
-    // Comment count
-    $totalComment = 0;
-    $stCommentCount->bind_param("i", $postId);
-    $stCommentCount->execute();
-    $crs = $stCommentCount->get_result();
-    if ($row = $crs->fetch_assoc()) $totalComment = (int)$row['Cnt'];
-
-    // 🟢 Nếu là bài chia sẻ
-    $originalPost = null;
-    if (!empty($p['OriginalPostID'])) {
-      $oid = (int)$p['OriginalPostID'];
-      $stOriginal->bind_param("ii", $oid, $uid);
-      $stOriginal->execute();
-      $ors = $stOriginal->get_result();
-      if ($orig = $ors->fetch_assoc()) {
-        $stMedia->bind_param("i", $oid);
-        $stMedia->execute();
-        $mres = $stMedia->get_result();
-        $mediaOrig = [];
-        while ($mrow = $mres->fetch_assoc()) $mediaOrig[] = $mrow;
-        $orig['media'] = $mediaOrig;
-
-        $summaryOrig = [];
-        $totalOrigReact = 0;
-        $stReactSummary->bind_param("i", $oid);
-        $stReactSummary->execute();
-        $rrs2 = $stReactSummary->get_result();
-        while ($r2 = $rrs2->fetch_assoc()) {
-          $summaryOrig[$r2['Type']] = (int)$r2['Cnt'];
-          $totalOrigReact += (int)$r2['Cnt'];
-        }
-
-        // 🔹 Lấy cảm xúc người dùng cho bài gốc
-        $userReactOrig = null;
-        $stReactUser->bind_param("ii", $oid, $uid);
-        $stReactUser->execute();
-        $urs2 = $stReactUser->get_result();
-        if ($row2 = $urs2->fetch_assoc()) $userReactOrig = $row2['Type'];
-
-        $orig['reactions'] = [
-          'summary' => $summaryOrig,
-          'total'   => $totalOrigReact,
-          'user'    => $userReactOrig
-        ];
-        $originalPost = $orig;
+      while ($m = $mrs->fetch_assoc()) {
+          $m['FilePath'] = fix_path($m['FilePath']);
+          $media[] = $m;
       }
-    }
 
-    $out[] = [
-      'PostID'   => $postId,
-      'UserID'   => (int)$p['UserID'],
-      'Content'  => $p['Content'],
-      'Privacy'  => $p['Privacy'],
-      'Status'   => $p['Status'],
-      'OriginalPostID' => $p['OriginalPostID'] !== null ? (int)$p['OriginalPostID'] : null,
-      'OriginalPost'   => $originalPost,
-      'CreatedAt'      => $p['CreatedAt'],
-      'UpdatedAt'      => $p['UpdatedAt'],
-      'isOwner'        => ((int)$p['UserID'] === $uid),
-      'isFollowing'    => !empty($p['IsFollowing']),
-      'user'           => $userInfo,
-      'media'          => $mediaList,
-      'reactions'      => [
-        'summary' => $summary,
-        'total'   => $totalReact,
-        'user'    => $userReact
-      ],
-      'comments'       => [
-        'total' => $totalComment,
-        'items' => []
-      ]
-    ];
+      /* --- REACTIONS (SUMMARY) --- */
+      $summary = [];
+      $totalReact = 0;
+
+      $stReactSummary->bind_param("i", $postId);
+      $stReactSummary->execute();
+      $rrs = $stReactSummary->get_result();
+
+      while ($r = $rrs->fetch_assoc()) {
+          $summary[$r['Type']] = (int)$r['Cnt'];
+          $totalReact += (int)$r['Cnt'];
+      }
+
+      /* --- USER REACTION --- */
+      $userReact = null;
+      $stReactUser->bind_param("ii", $postId, $uid);
+      $stReactUser->execute();
+      $urs = $stReactUser->get_result();
+      if ($row = $urs->fetch_assoc()) $userReact = $row['Type'];
+
+      /* --- COMMENT COUNT --- */
+      $totalComment = 0;
+      $stCommentCount->bind_param("i", $postId);
+      $stCommentCount->execute();
+      $crs = $stCommentCount->get_result();
+      if ($row = $crs->fetch_assoc()) $totalComment = (int)$row['Cnt'];
+
+      /* --- ORIGINAL POST (SHARE) --- */
+      $originalPost = null;
+
+      if (!empty($p['OriginalPostID'])) {
+
+          $oid = (int)$p['OriginalPostID'];
+
+          $stOriginal->bind_param("ii", $oid, $uid);
+          $stOriginal->execute();
+          $ors = $stOriginal->get_result();
+
+          if ($orig = $ors->fetch_assoc()) {
+
+              /* MEDIA CỦA BÀI GỐC */
+              $origMedia = [];
+              $stMedia->bind_param("i", $oid);
+              $stMedia->execute();
+              $mres = $stMedia->get_result();
+
+              while ($mrow = $mres->fetch_assoc()) {
+                  $mrow['FilePath'] = fix_path($mrow['FilePath']);
+                  $origMedia[] = $mrow;
+              }
+
+              /* REACTIONS BÀI GỐC */
+              $sum2 = [];
+              $total2 = 0;
+
+              $stReactSummary->bind_param("i", $oid);
+              $stReactSummary->execute();
+              $rrs2 = $stReactSummary->get_result();
+
+              while ($r2 = $rrs2->fetch_assoc()) {
+                  $sum2[$r2['Type']] = (int)$r2['Cnt'];
+                  $total2 += (int)$r2['Cnt'];
+              }
+
+              $userReact2 = null;
+              $stReactUser->bind_param("ii", $oid, $uid);
+              $stReactUser->execute();
+              $urs2 = $stReactUser->get_result();
+              if ($row2 = $urs2->fetch_assoc()) $userReact2 = $row2['Type'];
+
+              $orig['media'] = $origMedia;
+              $orig['reactions'] = [
+                  'summary' => $sum2,
+                  'total'   => $total2,
+                  'user'    => $userReact2
+              ];
+
+              $originalPost = $orig;
+          }
+      }
+
+      /* BUILD FINAL OBJECT */
+
+      $out[] = [
+          'PostID'   => $postId,
+          'UserID'   => (int)$p['UserID'],
+          'Content'  => $p['Content'],
+          'Privacy'  => $p['Privacy'],
+          'Status'   => $p['Status'],
+          'OriginalPostID' => $p['OriginalPostID'] ? (int)$p['OriginalPostID'] : null,
+          'OriginalPost'   => $originalPost,
+          'CreatedAt'      => $p['CreatedAt'],
+          'UpdatedAt'      => $p['UpdatedAt'],
+          'isOwner'        => ($uid === (int)$p['UserID']),
+          'isFollowing'    => !empty($p['IsFollowing']),
+          'user'           => $userInfo,
+          'media'          => $media,
+          'reactions'      => [
+              'summary' => $summary,
+              'total'   => $totalReact,
+              'user'    => $userReact
+          ],
+          'comments'       => [
+              'total' => $totalComment,
+              'items' => []
+          ]
+      ];
   }
 
   echo json_encode([
-    'posts'   => $out,
-    'page'    => $page,
-    'hasMore' => count($out) === $limit
+      'posts' => $out,
+      'page'  => $page,
+      'hasMore' => count($out) === $limit
   ], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {

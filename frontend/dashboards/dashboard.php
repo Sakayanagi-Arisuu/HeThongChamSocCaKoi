@@ -1,27 +1,19 @@
 <?php
 session_start();
 
+// Kiểm tra đăng nhập
+if (!isset($_SESSION['username'])) {
+    header("Location: /HeThongChamSocCaKoi/frontend/auth/login_normal.php");
+    exit;
+}
+
 $page_title = "Koi Care System";
 include '../../includes/header.php';
 include '../../includes/navbar.php';
-// Lấy vai trò người dùng (mặc định là guest nếu chưa đăng nhập)
-$role = isset($_SESSION['role']) ? $_SESSION['role'] : 'guest';
 
-// Include navbar theo vai trò
-// switch ($role) {
-//     case 'Customer':
-//         include '../../includes/navbar_customer.php';
-//         break;
-//     case 'Admin':
-//         include '../../includes/navbar_admin.php';
-//         break;
-//     case 'Shop':
-//         include '../../includes/navbar_shop.php';
-//         break;
-//     default:
-//         include '../../includes/navbar_guest.php';
-// }
+$role = $_SESSION['role'] ?? 'guest';
 ?>
+
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/dashboards/dashboard.css">
 
 <div class="section">
@@ -29,9 +21,9 @@ $role = isset($_SESSION['role']) ? $_SESSION['role'] : 'guest';
         <div class="hero-text">
             <div class="hero-label">KOI CARE SYSTEM</div>
             <div class="hero-title">
-                Hệ Thống <span>Chăm Sóc Cá Koi</span>
+                Xin chào, <span><?= htmlspecialchars($_SESSION['username']) ?></span> 👋
             </div>
-            <div class="hero-desc">Giải pháp quản lý và chăm sóc hồ cá thông minh tại nhà</div>
+            <div class="hero-desc">Chào mừng bạn đến hệ thống chăm sóc hồ cá thông minh tại nhà</div>
             <div class="hero-btn-group">
                 <a href="#features" class="hero-btn">KHÁM PHÁ</a>
                 <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php" class="hero-btn hero-btn-outline">QUẢN LÝ HỒ</a>

@@ -5,6 +5,14 @@
 =========================== */
 
 /* ===== Reaction Toggle ===== */
+function displayName(u) {
+  if (!u) return "Người dùng";
+  const name = (u.FullName || "").trim();
+  if (!name || name.toLowerCase() === "người dùng mới") {
+    return u.Username || "Người dùng";
+  }
+  return name;
+}
 async function toggleCommentReaction(commentId, type) {
     try {
         const res = await fetch("/HeThongChamSocCaKoi/backend/api/community/comment_reactions/toggle.php", {
@@ -253,7 +261,7 @@ function buildAvatarURL(u) {
 ======================= */
 function renderReplyItem(r) {
     const u   = r.user || {};
-    const name = u.FullName || u.Username || "Người dùng";
+    const name = displayName(u);
     const avatarText = name[0].toUpperCase();
 
     const avatarUrl = buildAvatarURL(u) || null;
@@ -426,11 +434,21 @@ async function loadCommentReactionTab(commentId, type) {
         angry: "/HeThongChamSocCaKoi/assets/images/angry.png"
     };
 
-    listWrap.innerHTML = data.users.map(u => `
-        <div class="fb-user-item">
-            <img class="fb-user-avatar" src="${buildAvatarURL(u)}">
-            <span class="fb-user-name">${u.Username}</span>
-            <img class="fb-react-icon" src="${iconMap[u.Type]}">
-        </div>
-    `).join("");
+    listWrap.innerHTML = data.users.map(u => {
+    const name = displayName(u);
+    const avatar = buildAvatarURL(u);
+    const reactIcon = iconMap[u.Type] || "";
+
+    return `
+      <div class="fb-user-item">
+          ${avatar
+            ? `<img class="fb-user-avatar" src="${avatar}" 
+                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
+            : `<div class="avatar-letter">${(name[0] || "?").toUpperCase()}</div>`}
+          <span class="fb-user-name">${escapeHtml(name)}</span>
+          <img class="fb-react-icon" src="${reactIcon}">
+      </div>
+    `;
+}).join("");
+
 }
