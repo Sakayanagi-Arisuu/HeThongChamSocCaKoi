@@ -36,12 +36,14 @@ $sql = "
         p.Price,
         p.ImageURL,
         p.Stock,
-        p.SoldCount
+        p.SoldCount,
+        (SELECT COUNT(*) FROM Wishlist w2 WHERE w2.ProductID = w.ProductID) AS FavoriteCount
     FROM Wishlist w
     JOIN Product p ON w.ProductID = p.ProductID
     WHERE w.UserID = ?
     ORDER BY w.CreatedAt DESC
 ";
+
 $stmt = $conn->prepare($sql);
 $stmt->bind_param("i", $userId);
 $stmt->execute();
@@ -49,14 +51,15 @@ $res = $stmt->get_result();
 
 $items = [];
 while ($row = $res->fetch_assoc()) {
-    // Chuẩn hóa ImageURL
     if (!empty($row['ImageURL'])) {
         $row['ImageURL'] = '/' . ltrim($row['ImageURL'], '/');
     } else {
         $row['ImageURL'] = '/HeThongChamSocCaKoi/assets/images/default_product.png';
     }
+    $row['FavoriteCount'] = (int)($row['FavoriteCount'] ?? 0);
     $items[] = $row;
 }
+
 $stmt->close();
 
 echo json_encode([

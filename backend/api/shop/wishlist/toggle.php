@@ -36,7 +36,7 @@ if ($productId <= 0) {
     fail('Thiếu ProductID.');
 }
 
-// Kiểm tra sản phẩm có tồn tại không
+// Kiểm tra sản phẩm
 $chk = $conn->prepare("SELECT ProductID FROM Product WHERE ProductID = ? LIMIT 1");
 $chk->bind_param("i", $productId);
 $chk->execute();
@@ -54,6 +54,9 @@ $check->execute();
 $existsWl = $check->get_result()->num_rows > 0;
 $check->close();
 
+$favorited = false;
+$message   = '';
+
 if ($existsWl) {
     // Xóa khỏi wishlist
     $del = $conn->prepare("DELETE FROM Wishlist WHERE UserID = ? AND ProductID = ?");
@@ -61,11 +64,8 @@ if ($existsWl) {
     $del->execute();
     $del->close();
 
-    echo json_encode([
-        'success' => true,
-        'favorited' => false,
-        'message' => 'Đã bỏ khỏi danh sách yêu thích.'
-    ], JSON_UNESCAPED_UNICODE);
+    $favorited = false;
+    $message   = 'Đã bỏ khỏi danh sách yêu thích.';
 } else {
     // Thêm vào wishlist
     $ins = $conn->prepare("INSERT INTO Wishlist (UserID, ProductID, CreatedAt) VALUES (?, ?, NOW())");
@@ -73,9 +73,23 @@ if ($existsWl) {
     $ins->execute();
     $ins->close();
 
-    echo json_encode([
-        'success' => true,
-        'favorited' => true,
-        'message' => 'Đã thêm vào danh sách yêu thích.'
-    ], JSON_UNESCAPED_UNICODE);
+    $favorited = true;
+    $message   = 'Đã thêm vào danh sách yêu thích.';
 }
+
+// Đếm lại số người yêu thích sản phẩm này
+$countStmt = $conn->prepare("SELECT COUNT(*) AS cnt FROM Wishlist WHERE ProductID = ?");
+$countStmt->bind_param('i', $productId);
+$countStmt->execute();
+$countRes = $countStmt->get_result()->fetch_assoc();
+$countStmt->close();
+
+$favoriteCount = (int)($countRes['cnt'] ?? 0);
+
+echo json_encode([
+    'success'        => true,
+    'favorited'      => $favorited,      // true nếu vừa thêm, false nếu vừa bỏ
+    'favorite_count' => $favoriteCount,  // dùng cho UI
+    'message'        => $message
+], JSON_UNESCAPED_UNICODE);
+exit;

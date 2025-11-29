@@ -292,11 +292,26 @@ function updateToolbarResult(res, renderedCount) {
 
 /* ==== Hiển thị thẻ sản phẩm ==== */
 function cardHTML(p) {
+  const favCount = Number(p.FavoriteCount || 0);
   const imageUrl = p.ImageURL
     ? (String(p.ImageURL).startsWith('/') ? p.ImageURL : '/' + String(p.ImageURL).replace(/^\/+/, ''))
     : '/HeThongChamSocCaKoi/assets/images/default_product.png';
 
   const img = `<img src="${imageUrl}" alt="${escapeHtml(p.Name)}">`;
+
+  const isFavorite = Number(p.IsFavorite || 0) === 1;
+
+  // Chỉ hiển thị tim cho khách (Customer)
+  const wishlistBtn = (window.role === 'Admin' || window.role === 'Shop')
+    ? ''
+    : `
+      <button type="button"
+              class="wishlist-toggle ${isFavorite ? 'active' : ''}"
+              onclick="toggleWishlist(${p.ProductID}, this)"
+              aria-label="${isFavorite ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}">
+        ❤
+      </button>
+    `;
 
   let actionHTML = '';
 
@@ -341,9 +356,12 @@ function cardHTML(p) {
 
   return `
     <div class="product-card">
-      <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/product_detail.php?id=${p.ProductID}" class="thumb">
-        ${img}
-      </a>
+      <div class="thumb-wrapper">
+        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/product_detail.php?id=${p.ProductID}" class="thumb">
+          ${img}
+        </a>
+        ${wishlistBtn}
+      </div>
       <div class="info">
         <a class="name"
            href="/HeThongChamSocCaKoi/frontend/customer/shopping/product_detail.php?id=${p.ProductID}"
@@ -356,6 +374,7 @@ function cardHTML(p) {
         </div>
         <div class="meta meta-sub">
           ${ratingHtml}
+          <span class="fav-count">❤ ${favCount}</span>
           <span class="stock">${stockLabel}</span>
         </div>
         <div class="cate">${escapeHtml(p.CategoryName || '')}</div>
@@ -743,6 +762,71 @@ function addToCart(pid, qty = 1, imgOverride = null) {
     })
     .catch(() => toast("Lỗi kết nối máy chủ", "error"));
 }
+
+/* ==== ❤️ Wishlist: toggle yêu thích (trang list + trang detail) ==== */
+/* ==== ❤️ Wishlist: toggle yêu thích (trang list + trang detail) ==== */
+function toggleWishlist(pid, btn) {
+  const loader = document.getElementById('global-loading');
+  const MIN_OVERLAY_MS = 500;      // 👈 thời gian tối thiểu hiển thị overlay (0.5s)
+  const startTime = Date.now();
+
+  if (loader) loader.classList.add('show');
+
+  fetch('/HeThongChamSocCaKoi/backend/api/shop/wishlist/toggle.php', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ProductID: pid })
+  })
+    .then(r => r.json())
+    .then(res => {
+      // đảm bảo overlay không tắt quá nhanh
+      const elapsed = Date.now() - startTime;
+      const remain  = Math.max(0, MIN_OVERLAY_MS - elapsed);
+      setTimeout(() => {
+        if (loader) loader.classList.remove('show');
+      }, remain);
+
+      if (!res.success) {
+        toast(res.error || 'Không thể cập nhật yêu thích', 'error');
+        return;
+      }
+
+      // đổi trạng thái nút tim
+      if (btn) {
+        btn.classList.toggle('active');
+        const fav = btn.classList.contains('active');
+        btn.setAttribute(
+          'aria-label',
+          fav ? 'Bỏ khỏi danh sách yêu thích' : 'Thêm vào danh sách yêu thích'
+        );
+      }
+
+      // cập nhật realtime số người yêu thích
+      if (typeof res.favorite_count !== 'undefined') {
+        const favCountEl = document.querySelector('.pd-fav-block strong');
+        if (favCountEl) {
+          favCountEl.textContent = res.favorite_count;
+        }
+      }
+
+      if (res.favorited) {
+        toast('Đã thêm vào danh sách yêu thích ❤️', 'success');
+      } else {
+        toast('Đã bỏ khỏi danh sách yêu thích 💔', 'success');
+      }
+    })
+    .catch(() => {
+      const elapsed = Date.now() - startTime;
+      const remain  = Math.max(0, MIN_OVERLAY_MS - elapsed);
+      setTimeout(() => {
+        if (loader) loader.classList.remove('show');
+      }, remain);
+
+      toast('Lỗi kết nối máy chủ', 'error');
+    });
+}
+
+
 
 /* ==== ⚡ Mua ngay: tạo đơn + chuyển sang trang checkout (trang khách) ==== */
 /**

@@ -77,16 +77,33 @@ $total = (int)$st->get_result()->fetch_assoc()['cnt'];
 
 $offset = ($page - 1) * $per_page;
 
-// Lấy danh sách sản phẩm + tên loại + địa chỉ shop
+// Chuẩn bị phần SELECT dấu tim
+$wishlistSelect = $userId
+    ? "CASE WHEN W.ProductID IS NULL THEN 0 ELSE 1 END AS IsFavorite,"
+    : "0 AS IsFavorite,";
+
+// Chuẩn bị JOIN wishlist nếu đã đăng nhập
+$wishlistJoin = $userId
+    ? "LEFT JOIN Wishlist W ON W.ProductID = P.ProductID AND W.UserID = " . (int)$userId
+    : "";
+
+// Lấy danh sách sản phẩm + tên loại + địa chỉ shop + trạng thái yêu thích + tổng số người yêu thích
 $sql = "
-    SELECT P.*, C.CategoryName, U.Address AS ShopAddress
+    SELECT 
+        $wishlistSelect
+        (SELECT COUNT(*) FROM Wishlist W2 WHERE W2.ProductID = P.ProductID) AS FavoriteCount,
+        P.*, 
+        C.CategoryName, 
+        U.Address AS ShopAddress
     FROM Product P
     LEFT JOIN Category C ON P.CategoryID = C.CategoryID
     LEFT JOIN Users U ON P.ShopID = U.UserID
+    $wishlistJoin
     $where
     ORDER BY $order_by $order_dir
     LIMIT ? OFFSET ?
 ";
+
 $st = $conn->prepare($sql);
 if ($types) {
     $types2  = $types . 'ii';
@@ -103,6 +120,8 @@ while ($row = $res->fetch_assoc()) {
     if (!empty($row['ImageURL'])) {
         $row['ImageURL'] = '/' . ltrim($row['ImageURL'], '/');
     }
+    $row['IsFavorite']    = (int)($row['IsFavorite'] ?? 0);
+    $row['FavoriteCount'] = (int)($row['FavoriteCount'] ?? 0);
     $data[] = $row;
 }
 

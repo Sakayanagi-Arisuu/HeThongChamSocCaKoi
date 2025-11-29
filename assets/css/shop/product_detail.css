@@ -85,18 +85,54 @@ body {
   box-shadow: 0 12px 30px rgba(15,23,42,0.12);
 }
 
+/* Title + wishlist */
+.pd-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .pd-name {
   font-size: 22px;
   margin: 0 0 6px;
   font-weight: 700;
 }
 
+.pd-wishlist-btn {
+  min-width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: none;
+  background: #f3f4f6;
+  box-shadow: 0 2px 8px rgba(15,23,42,0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  cursor: pointer;
+  color: #9ca3af;
+  transition: transform .18s ease, box-shadow .18s ease, color .18s ease, background .18s ease;
+}
+
+.pd-wishlist-btn:hover {
+  transform: scale(1.05);
+  color: #f97373;
+}
+
+.pd-wishlist-btn.active {
+  color: #ef4444;
+  background: #fee2e2;
+}
+
+/* Meta: rating, sold, favorite */
 .pd-meta-top {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 10px;
   flex-wrap: wrap;
+  gap: 10px 20px;
+  align-items: center;
+  margin-top: 4px;
+  margin-bottom: 8px;
 }
 
 .pd-rating-block {
@@ -130,6 +166,15 @@ body {
   background: #eff6ff;
 }
 
+.pd-fav-block {
+  font-size: 13px;
+  color: #ef4444;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Giá */
 .pd-price-block {
   margin: 8px 0 10px;
 }
@@ -139,6 +184,7 @@ body {
   font-weight: 700;
 }
 
+/* info thêm */
 .pd-extra-info {
   font-size: 14px;
   color: var(--koi-text);
@@ -242,6 +288,7 @@ body {
   transform: translateY(-1px);
 }
 
+/* Trust row */
 .pd-trust-row {
   margin-top: 8px;
   padding-top: 10px;
@@ -500,8 +547,124 @@ body {
   transform: translateX(10px);
   transition: all .3s ease;
 }
+/* ===== GLOBAL LOADING OVERLAY – siêu xịn ===== */
+#global-loading {
+  position: fixed;
+  inset: 0;
+  display: flex;                   /* luôn flex, ẩn bằng opacity */
+  align-items: center;
+  justify-content: center;
 
-/* Modal xác nhận info + mua ngay đã có trong products.css / inline, không cần ở đây */
+  background: radial-gradient(circle at top, rgba(15,23,42,0.55), rgba(15,23,42,0.85));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+
+  transition:
+    opacity 0.25s ease-out,
+    visibility 0.25s ease-out;
+  z-index: 9999;
+}
+
+/* khi JS add .show → fade in + cho click-block */
+#global-loading.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Card giữa màn hình */
+#global-loading .spinner-container {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+
+  padding: 14px 20px;
+  border-radius: 999px;
+
+  background: linear-gradient(135deg, rgba(15,23,42,0.95), rgba(30,64,175,0.9));
+  box-shadow:
+    0 18px 45px rgba(15,23,42,0.65),
+    0 0 0 1px rgba(148,163,184,0.35);
+
+  animation: loading-pop 0.25s ease-out;
+}
+
+/* Spinner kiểu vòng gradient */
+#global-loading .spinner {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 3px solid transparent;
+  border-top-color: #38bdf8;   /* cyan */
+  border-right-color: #6366f1; /* indigo */
+
+  box-shadow: 0 0 0 1px rgba(15,23,42,0.9);
+  animation: loading-spin 0.7s linear infinite;
+  position: relative;
+}
+
+/* Glow nhẹ bên trong */
+#global-loading .spinner::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: inherit;
+  background: radial-gradient(circle at 30% 30%, rgba(248,250,252,0.18), transparent 55%);
+}
+
+/* Text logo */
+#global-loading .logo-text {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e5e7eb;
+  white-space: nowrap;
+}
+
+#global-loading .logo-text span {
+  color: #22c55e; /* xanh lá nổi bật cho chữ CareS */
+  font-weight: 700;
+}
+
+/* Animation keyframes */
+@keyframes loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes loading-pop {
+  from {
+    transform: translateY(6px) scale(0.96);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Nhỏ hơn một chút trên mobile */
+@media (max-width: 640px) {
+  #global-loading .spinner-container {
+    padding: 10px 16px;
+    gap: 10px;
+  }
+  #global-loading .spinner {
+    width: 22px;
+    height: 22px;
+  }
+  #global-loading .logo-text {
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+}
+
 
 /* Responsive */
 @media (max-width: 960px) {

@@ -32,17 +32,30 @@ $page_title = "Sản phẩm yêu thích - KoiCare Shop";
 <?php include '../../../includes/header.php'; ?>
 
 <div class="wishlist-page">
-  <h1>Sản phẩm yêu thích</h1>
-  <p>
-    Xin chào, <?= htmlspecialchars($fullName) ?>.
-    Đây là những sản phẩm bạn đã “thả tim” cho hồ Koi của mình.
-  </p>
+  <div class="wishlist-header">
+    <h1>Sản phẩm yêu thích</h1>
+    <p>
+      Xin chào, <?= htmlspecialchars($fullName) ?>.
+      Đây là những sản phẩm bạn đã “thả tim” cho hồ Koi của mình.
+    </p>
+  </div>
+
+  <div class="wishlist-toolbar">
+    <span id="wishlist-count" class="wishlist-count">Đang tải danh sách yêu thích...</span>
+    <select id="wishlist-sort" class="wishlist-sort">
+      <option value="created_desc">Mới thêm gần đây</option>
+      <option value="price_asc">Giá tăng dần</option>
+      <option value="price_desc">Giá giảm dần</option>
+      <option value="sold_desc">Đã bán nhiều</option>
+    </select>
+  </div>
 
   <!-- Khi không có sản phẩm, JS sẽ hiển thị block này -->
   <div id="wishlist-empty" class="wishlist-empty" style="display:none;">
     <img src="https://img.icons8.com/clouds/300/hearts.png" alt="Wishlist trống">
-    <p>Danh sách yêu thích của bạn đang trống.</p>
-    <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="btn primary">
+    <h3>Danh sách yêu thích của bạn đang trống</h3>
+    <p>Hãy bấm ❤ ở sản phẩm để lưu lại và so sánh sau.</p>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php" class="btn primary">
       Khám phá sản phẩm
     </a>
   </div>
@@ -50,6 +63,7 @@ $page_title = "Sản phẩm yêu thích - KoiCare Shop";
   <!-- Grid sản phẩm yêu thích – sẽ được fill bằng JS -->
   <div id="wishlist-grid" class="wishlist-grid" style="display:none;"></div>
 </div>
+
 
 <!-- Toast stack dùng chung -->
 <div id="toast-stack" class="toast-stack"></div>
