@@ -78,26 +78,18 @@ try {
     $order = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
-    // Không tìm thấy -> nhiều khả năng là webhook test của PayOS
+    // Không tìm thấy -> bỏ qua
     if (!$order) {
-        file_put_contents(
-            $logFile,
-            "⚠ OrderID $orderCode not found – có thể là webhook test, bỏ qua.\n",
-            FILE_APPEND
-        );
-        $conn->rollback();          // huỷ transaction cho sạch
-        http_response_code(200);    // vẫn trả 200 để PayOS chấp nhận webhook URL
+        file_put_contents($logFile, "⚠ OrderID $orderCode not found – Test webhook? Ignored.\n", FILE_APPEND);
+        $conn->rollback();
+        http_response_code(200);
         echo "IGNORED_NO_ORDER";
         exit;
     }
 
-    // Sai số tiền -> log lại nhưng cũng không trả lỗi 500
+    // Sai số tiền -> bỏ qua
     if (floatval($order['TotalAmount']) != $amount) {
-        file_put_contents(
-            $logFile,
-            "⚠ Amount mismatch for OrderID $orderCode. DB={$order['TotalAmount']} – PayOS={$amount}\n",
-            FILE_APPEND
-        );
+        file_put_contents($logFile, "⚠ Amount mismatch OrderID $orderCode.\n", FILE_APPEND);
         $conn->rollback();
         http_response_code(200);
         echo "IGNORED_AMOUNT_MISMATCH";
@@ -105,10 +97,11 @@ try {
     }
 
     if ($code === '00') {
-        // ✅ Thanh toán thành công
+        // ✅ THANH TOÁN THÀNH CÔNG
         $txnTimeEsc = $conn->real_escape_string($txnTime);
         $refEsc     = $conn->real_escape_string($reference);
 
+        // 1. Update bảng Payment
         $conn->query("
             UPDATE Payment 
             SET PaymentStatus='PAID',
@@ -118,13 +111,15 @@ try {
             WHERE OrderID = {$orderCode}
         ");
 
+        // 2. Update bảng Orders (QUAN TRỌNG: Thêm PaymentStatus='PAID')
         $conn->query("
             UPDATE Orders 
-            SET Status='Paid'
+            SET Status='Processing',       -- Chuyển trạng thái đơn sang 'Chờ xử lý'
+                PaymentStatus='PAID'       -- <--- BỔ SUNG DÒNG NÀY
             WHERE OrderID = {$orderCode}
         ");
 
-        // Trừ tồn kho
+        // 3. Trừ tồn kho (Stock)
         $conn->query("
             UPDATE Product p 
             JOIN OrderDetail od ON p.ProductID = od.ProductID
@@ -133,17 +128,15 @@ try {
         ");
 
         $conn->commit();
-        file_put_contents(
-            $logFile,
-            "✅ Payment success & stock updated for OrderID={$orderCode}\n",
-            FILE_APPEND
-        );
+        file_put_contents($logFile, "✅ Payment SUCCESS for OrderID={$orderCode}\n", FILE_APPEND);
         http_response_code(200);
         echo "OK";
+
     } else {
-        // ❌ Thanh toán huỷ / thất bại
+        // ❌ THANH TOÁN THẤT BẠI / HUỶ
         $refEsc = $conn->real_escape_string($reference);
 
+        // 1. Update bảng Payment
         $conn->query("
             UPDATE Payment 
             SET PaymentStatus='CANCELLED',
@@ -152,18 +145,16 @@ try {
             WHERE OrderID = {$orderCode}
         ");
 
+        // 2. Update bảng Orders
         $conn->query("
             UPDATE Orders 
-            SET Status='Cancelled'
+            SET Status='Cancelled',
+                PaymentStatus='CANCELLED'  -- <--- BỔ SUNG DÒNG NÀY (hoặc FAILED)
             WHERE OrderID = {$orderCode}
         ");
 
         $conn->commit();
-        file_put_contents(
-            $logFile,
-            "❌ Payment cancelled (code={$code}) for OrderID={$orderCode}\n",
-            FILE_APPEND
-        );
+        file_put_contents($logFile, "❌ Payment CANCELLED for OrderID={$orderCode}\n", FILE_APPEND);
         http_response_code(200);
         echo "CANCEL";
     }

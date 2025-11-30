@@ -20,8 +20,8 @@ try {
   $conn->begin_transaction();
 
   // 🧾 Lấy thông tin nhận hàng mặc định từ Users
-  $receiverName = '';
-  $receiverPhone = '';
+  $receiverName    = '';
+  $receiverPhone   = '';
   $receiverAddress = '';
 
   $uStmt = $conn->prepare("SELECT FullName, Phone, Address FROM Users WHERE UserID = ?");
@@ -99,18 +99,15 @@ try {
   ");
 
   foreach ($cartItems as $item) {
-    $pid  = (int)$item['ProductID'];
-    $qty  = (int)$item['Quantity'];
+    $pid   = (int)$item['ProductID'];
+    $qty   = (int)$item['Quantity'];
     $price = (float)$item['Price'];
 
     $detailStmt->bind_param("iiid", $orderID, $pid, $qty, $price);
     $detailStmt->execute();
 
-    // 📉 Giảm tồn kho
-    $updateStock = $conn->prepare("UPDATE Product SET Stock = Stock - ? WHERE ProductID = ?");
-    $updateStock->bind_param("ii", $qty, $pid);
-    $updateStock->execute();
-    $updateStock->close();
+    // ❌ KHÔNG GIẢM TỒN KHO Ở ĐÂY NỮA
+    // Tồn kho sẽ trừ sau khi thanh toán thành công (PayOS / VNPay / KoiPay...)
   }
 
   $detailStmt->close();

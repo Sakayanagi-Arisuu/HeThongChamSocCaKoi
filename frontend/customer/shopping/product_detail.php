@@ -604,7 +604,7 @@ async function loadReviews() {
   const pid = wrap.dataset.productId;
 
   try {
-    const res = await fetch(`/HeThongChamSocCaKoi/backend/api/shop/reviews/list.php?product_id=${pid}&per_page=10&page=1`);
+    const res = await fetch(`/HeThongChamSocCaKoi/backend/api/customer/reviews/list.php?product_id=${pid}&per_page=10&page=1`);
     const data = await res.json();
     if (!data.success) return;
 
@@ -731,13 +731,13 @@ function initReviewForm(productId) {
       const cmtEl  = document.getElementById('rv-comment');
       const comment = (cmtEl?.value || '').trim();
       try {
-        const res = await fetch('/HeThongChamSocCaKoi/backend/api/shop/reviews/add_or_update.php', {
+        const res = await fetch('/HeThongChamSocCaKoi/backend/api/customer/reviews/add_or_update.php', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            ProductID: productId,
-            Rating: rvCurrentRating,
-            Comment: comment
+            product_id: productId,
+            rating: rvCurrentRating,
+            comment: comment
           })
         });
         const data = await res.json();

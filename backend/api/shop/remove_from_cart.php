@@ -45,7 +45,7 @@ $del->bind_param("ii", $cartID, $userID);
 if ($del->execute() && $del->affected_rows > 0) {
     // Nếu gọi qua trình duyệt, chuyển hướng về trang giỏ hàng
     if (empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
-        header("Location: /HeThongChamSocCaKoi/frontend/shop/cart.php");
+        header("Location: /HeThongChamSocCaKoi/frontend/customer/shopping/cart.php");
         exit;
     }
 

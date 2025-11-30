@@ -522,7 +522,7 @@ if (!empty($username) && isset($conn)) {
         </li>
         <?php if (in_array($role, ['Admin', 'Shop'])): ?>
         <li>
-          <a href="/HeThongChamSocCaKoi/frontend/admin/users_management.php"
+          <a href="/HeThongChamSocCaKoi/frontend/admin/dashboard.php"
              class="kc-nav-link <?= $active_menu==='admin' ? 'is-active' : '' ?>">
             <span class="kc-nav-link-icon">⚙️</span><span>Quản trị</span>
           </a>
@@ -559,8 +559,8 @@ if (!empty($username) && isset($conn)) {
           <a href="/HeThongChamSocCaKoi/frontend/shop/orders.php">
             <span>📦</span><span>Đơn hàng của tôi</span>
           </a>
-          <a href="/HeThongChamSocCaKoi/frontend/shop/cart.php">
-            <span>🛒</span><span>Xem giỏ hàng</span>
+          <a href="/HeThongChamSocCaKoi/frontend/users/wallet.php">
+            <span>🛒</span><span>Ví của tôi</span>
           </a>
           <?php if (!empty($_SESSION['username'])): ?>
             <a href="/HeThongChamSocCaKoi/backend/api/auth/logout.php" class="is-danger">

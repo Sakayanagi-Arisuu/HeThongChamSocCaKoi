@@ -30,7 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($receiverPhone === '')   $errors[] = "Vui lòng nhập số điện thoại.";
     if ($receiverAddress === '') $errors[] = "Vui lòng nhập địa chỉ nhận hàng.";
 
-    if (!in_array($paymentMethod, ['vietqr', 'vnpay'], true)) {
+    // Thêm koipay vào danh sách payment method hợp lệ
+    if (!in_array($paymentMethod, ['vietqr', 'vnpay', 'koipay'], true)) {
         $paymentMethod = 'vietqr';
     }
 
@@ -188,11 +189,102 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            // Nếu không có lỗi (kể cả lỗi voucher) -> chuyển tới cổng thanh toán
+            // ==============================
+            // SAU KHI XỬ LÝ XONG, ĐI THEO TỪNG PAYMENT METHOD
+            // ==============================
             if (!$errors) {
-                $pm = urlencode($paymentMethod);
-                header("Location: /HeThongChamSocCaKoi/backend/api/payment/create_payment.php?orderId={$orderID}&payment_method={$pm}");
-                exit;
+
+                // ===== THANH TOÁN BẰNG VÍ KOIPAY =====
+                if ($paymentMethod === 'koipay') {
+                    // Lấy lại số tiền phải trả sau khi áp voucher
+                    $stmtTotal = $conn->prepare("
+                        SELECT TotalAmount 
+                        FROM Orders 
+                        WHERE OrderID = ? 
+                        LIMIT 1
+                    ");
+                    $stmtTotal->bind_param("i", $orderID);
+                    $stmtTotal->execute();
+                    $rowTotal = $stmtTotal->get_result()->fetch_assoc();
+                    $stmtTotal->close();
+
+                    $amountToPay = isset($rowTotal['TotalAmount']) ? (float)$rowTotal['TotalAmount'] : 0;
+
+                    if ($amountToPay <= 0) {
+                        $errors[] = "Số tiền thanh toán không hợp lệ.";
+                    } else {
+                        // Lấy số dư ví hiện tại của user
+                        $stmtBal = $conn->prepare("SELECT AccountBalance FROM Users WHERE UserID = ? LIMIT 1");
+                        $stmtBal->bind_param("i", $userID);
+                        $stmtBal->execute();
+                        $rowBal = $stmtBal->get_result()->fetch_assoc();
+                        $stmtBal->close();
+
+                        $currentBalance = isset($rowBal['AccountBalance']) ? (float)$rowBal['AccountBalance'] : 0;
+
+                        if ($currentBalance < $amountToPay) {
+                            $errors[] = "Số dư ví KoiPay không đủ để thanh toán đơn này. Vui lòng nạp thêm hoặc chọn phương thức khác.";
+                        } else {
+                            // Tiến hành trừ ví + tạo transaction + cập nhật trạng thái đơn
+                            $conn->begin_transaction();
+                            try {
+                                // 1. Trừ tiền ví
+                                $stmtUpdBal = $conn->prepare("
+                                    UPDATE Users 
+                                    SET AccountBalance = AccountBalance - ? 
+                                    WHERE UserID = ?
+                                ");
+                                $stmtUpdBal->bind_param("di", $amountToPay, $userID);
+                                $stmtUpdBal->execute();
+                                $stmtUpdBal->close();
+
+                                // 2. Ghi lịch sử giao dịch ví (CustomerTransactions)
+                                $type = 'payment';
+                                $desc = "Thanh toán đơn hàng #{$orderID} bằng ví KoiPay";
+                                $stmtTrans = $conn->prepare("
+                                    INSERT INTO CustomerTransactions (UserID, OrderID, Type, Amount, Description)
+                                    VALUES (?, ?, ?, ?, ?)
+                                ");
+                                $stmtTrans->bind_param("iisds", $userID, $orderID, $type, $amountToPay, $desc);
+                                $stmtTrans->execute();
+                                $stmtTrans->close();
+
+                                // 3. Cập nhật đơn: đã thanh toán bằng ví
+                                $paidStatus     = 'Processing';
+                                $paymentStatus2 = 'PAID';
+                                $paymentMethodK = 'koipay';
+
+                                $stmtUpdOrder = $conn->prepare("
+                                    UPDATE Orders
+                                    SET Status = ?, 
+                                        PaymentStatus = ?, 
+                                        PaymentMethod = ?
+                                    WHERE OrderID = ?
+                                ");
+                                $stmtUpdOrder->bind_param("sssi", $paidStatus, $paymentStatus2, $paymentMethodK, $orderID);
+                                $stmtUpdOrder->execute();
+                                $stmtUpdOrder->close();
+
+                                $conn->commit();
+
+                                // Chuyển tới trang ví (hoặc trang lịch sử đơn)
+                                header("Location: /HeThongChamSocCaKoi/frontend/users/wallet.php");
+                                exit;
+
+                            } catch (Throwable $e) {
+                                $conn->rollback();
+                                $errors[] = "Không thể thanh toán bằng ví KoiPay. Vui lòng thử lại sau.";
+                            }
+                        }
+                    }
+
+                    // Nếu có lỗi trong nhánh koipay thì KHÔNG redirect, để rơi xuống cuối render lại form
+                } else {
+                    // ===== CÁC CỔNG KHÁC (VietQR, VNPay) =====
+                    $pm = urlencode($paymentMethod);
+                    header("Location: /HeThongChamSocCaKoi/backend/api/payment/create_payment.php?orderId={$orderID}&payment_method={$pm}");
+                    exit;
+                }
             }
         }
     }
@@ -218,7 +310,8 @@ $stmtOrder = $conn->prepare("
     o.VoucherCodeSnapshot,
     u.FullName, 
     u.Phone, 
-    u.Address
+    u.Address,
+    u.AccountBalance
   FROM Orders o
   JOIN Users u ON u.UserID = o.UserID
   WHERE o.OrderID = ?
@@ -235,6 +328,9 @@ if (!$order) {
 if ((int)$order['UserID'] !== $userID && $role !== 'Admin') {
     die("❌ Bạn không có quyền xem đơn hàng này.");
 }
+
+// Số dư ví hiện tại của user (để hiển thị)
+$walletBalance = isset($order['AccountBalance']) ? (float)$order['AccountBalance'] : 0.0;
 
 // ===========================
 // LẤY DANH SÁCH SẢN PHẨM CỦA ĐƠN
@@ -606,7 +702,7 @@ include '../../../includes/navbar.php';
 
           <div class="checkout-card" style="margin-top: 14px;">
             <h2>Phương thức thanh toán</h2>
-            <small>Hiện tại hệ thống hỗ trợ thanh toán online qua VietQR và VNPay.</small>
+            <small>Hiện tại hệ thống hỗ trợ thanh toán online qua VietQR, VNPay và Ví KoiPay.</small>
 
             <div class="payment-methods">
               <label class="payment-method-option">
@@ -624,6 +720,15 @@ include '../../../includes/navbar.php';
                 <div>
                   <strong>💳 VNPay (môi trường test)</strong>
                   <span>Phù hợp dùng thử luồng thanh toán, không trừ tiền thật.</span>
+                </div>
+              </label>
+
+              <label class="payment-method-option">
+                <input type="radio" name="payment_method" value="koipay"
+                       <?= $currentMethod === 'koipay' ? 'checked' : '' ?>>
+                <div>
+                  <strong>💼 Ví KoiPay (sử dụng số dư ví)</strong>
+                  <span>Số dư hiện tại: <b><?= number_format($walletBalance, 0, ',', '.') ?> đ</b>. Thanh toán trực tiếp từ ví của bạn.</span>
                 </div>
               </label>
             </div>

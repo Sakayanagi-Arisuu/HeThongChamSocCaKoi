@@ -33,7 +33,7 @@ if ($productID <= 0 || $qty <= 0) {
 try {
   $conn->begin_transaction();
 
-  // 🔒 Lấy thông tin sản phẩm + lock tồn kho
+  // 🔒 Lấy thông tin sản phẩm + lock tồn kho để kiểm tra
   $stmt = $conn->prepare("
     SELECT Price, Stock
     FROM Product
@@ -80,7 +80,8 @@ try {
     INSERT INTO Orders (UserID, ReceiverName, ReceiverPhone, ReceiverAddress, TotalAmount, PaymentMethod, Status)
     VALUES (?, ?, ?, ?, ?, ?, 'Pending')
   ");
-  $stmtOrder->bind_param("isssds",
+  $stmtOrder->bind_param(
+    "isssds",
     $userID,
     $receiverName,
     $receiverPhone,
@@ -101,11 +102,8 @@ try {
   $stmtDetail->execute();
   $stmtDetail->close();
 
-  // 📉 Giảm tồn kho
-  $stmtStock = $conn->prepare("UPDATE Product SET Stock = Stock - ? WHERE ProductID = ?");
-  $stmtStock->bind_param("ii", $qty, $productID);
-  $stmtStock->execute();
-  $stmtStock->close();
+  // ❌ KHÔNG GIẢM TỒN KHO Ở ĐÂY NỮA
+  // Tồn kho sẽ chỉ trừ khi thanh toán THÀNH CÔNG (PayOS webhook / VNPay / KoiPay xử lý riêng)
 
   // 🕒 Ghi lịch sử trạng thái đơn
   $note = 'Tạo đơn hàng (mua ngay 1 sản phẩm)';

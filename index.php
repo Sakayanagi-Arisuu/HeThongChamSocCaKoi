@@ -1,248 +1,332 @@
 <?php
-ob_start(function($buffer) {
-    $base = (isset($_SERVER['HTTPS']) ? 'https' : 'http')
-          . '://' . $_SERVER['HTTP_HOST'] . '/HeThongChamSocCaKoi/';
-    return str_replace("<head>", "<head>\n<base href=\"$base\">", $buffer);
-});
+session_start();
+
+$page_title = "Koi Care System";
+include 'includes/header.php';
+include 'includes/navbar.php';
+
+// Lấy vai trò người dùng (mặc định là guest nếu chưa đăng nhập)
+$role = isset($_SESSION['role']) ? $_SESSION['role'] : 'guest';
 ?>
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/dashboards/dashboard.css">
 
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8">
-  <title>Đăng nhập KoiCare System</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<main class="dashboard-page">
 
-  <style>
-    * {
-      box-sizing: border-box;
-    }
+    <!-- HERO ================================================== -->
+    <section class="hero-section">
+        <div class="hero-inner container">
+            <div class="hero-left">
+                <p class="hero-label">KOI CARE SYSTEM</p>
+                <h1 class="hero-title">
+                    Nền tảng <span>quản lý & chăm sóc cá Koi</span> toàn diện
+                </h1>
+                <p class="hero-desc">
+                    Theo dõi sức khỏe cá, kiểm soát chất lượng nước, lịch cho ăn, tính toán lượng muối
+                    và kết nối với các cửa hàng Koi – tất cả trên một hệ thống duy nhất.
+                </p>
 
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: url('/HeThongChamSocCaKoi/assets/images/login-koi.jpg') center center / cover no-repeat fixed;
-      position: relative;
-      color: #fff;
-    }
+                <div class="hero-cta">
+                    <?php if ($role === 'guest'): ?>
+                        <a href="/HeThongChamSocCaKoi/frontend/auth/login.php" class="btn btn-primary">Bắt đầu ngay</a>
+                        <a href="#features" class="btn btn-ghost">Khám phá tính năng</a>
+                    <?php else: ?>
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php" class="btn btn-primary">
+                            Vào hệ thống của tôi
+                        </a>
+                        <a href="#features" class="btn btn-ghost">Xem thêm tính năng</a>
+                    <?php endif; ?>
+                </div>
 
-    /* Lớp phủ tối để chữ/nút nổi hơn */
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      background: linear-gradient(
-        135deg,
-        rgba(0, 0, 0, 0.7),
-        rgba(0, 0, 0, 0.4)
-      );
-      backdrop-filter: blur(2px);
-      z-index: 0;
-    }
+                <div class="hero-stats">
+                    <div class="stat-item">
+                        <div class="stat-value">24/7</div>
+                        <div class="stat-label">Theo dõi hồ cá</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">+20</div>
+                        <div class="stat-label">Thông số & chỉ số sức khỏe</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value">AI</div>
+                        <div class="stat-label">Phân tích hình ảnh cá Koi</div>
+                    </div>
+                </div>
+            </div>
 
-    .login-wrapper {
-      position: relative;
-      z-index: 1;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-    }
+            <div class="hero-right">
+                <div class="hero-image-card">
+                    <img src="../../assets/images/koi_hero.jpg" alt="Koi Care System" class="hero-image">
 
-    .login-card {
-      background: rgba(15, 24, 45, 0.9);
-      border-radius: 18px;
-      padding: 28px 32px 24px;
-      max-width: 780px;
-      width: 100%;
-      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.4);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
+                    <div class="floating-card floating-card-pond">
+                        <div class="floating-title">Hồ Koi nhà bạn</div>
+                        <div class="floating-metric">
+                            <span>26°C</span>
+                            <small>Nhiệt độ</small>
+                        </div>
+                        <div class="floating-inline">
+                            <span>pH 7.4</span>
+                            <span>Amoniac: an toàn</span>
+                        </div>
+                    </div>
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
+                    <div class="floating-card floating-card-schedule">
+                        <div class="floating-title">Lịch cho ăn hôm nay</div>
+                        <ul class="floating-list">
+                            <li>08:00 • Thức ăn tăng màu</li>
+                            <li>17:30 • Thức ăn duy trì</li>
+                        </ul>
+                    </div>
 
-    .brand-logo {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      overflow: hidden;
-      border: 2px solid rgba(255, 255, 255, 0.4);
-    }
+                    <div class="floating-badge">
+                        <span>Realtime</span> Monitor
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
 
-    .brand-logo img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
+    <!-- SECTION: LÝ DO / VALUE PROPOSITION ====================== -->
+    <section class="section section-why">
+        <div class="container">
+            <div class="section-header">
+                <h2>Vì sao chọn Koi Care System?</h2>
+                <p>
+                    Được thiết kế cho người chơi Koi và các cửa hàng chuyên nghiệp, tập trung vào độ chính xác,
+                    ổn định và trải nghiệm sử dụng đơn giản.
+                </p>
+            </div>
 
-    .brand-name {
-      font-size: 22px;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-    }
+            <div class="why-grid">
+                <div class="why-card">
+                    <div class="why-icon">🎛️</div>
+                    <h3>Trung tâm điều khiển cho hồ Koi</h3>
+                    <p>
+                        Toàn bộ thông tin về hồ, cá, lịch sử thay nước, dùng thuốc, cho ăn… được tập trung
+                        trong một dashboard trực quan.
+                    </p>
+                </div>
+                <div class="why-card">
+                    <div class="why-icon">📊</div>
+                    <h3>Chuẩn hóa & lưu trữ thông số nước</h3>
+                    <p>
+                        Nhập nhanh các chỉ số pH, nhiệt độ, NH3, NO2… và theo dõi xu hướng qua thời gian để
+                        phát hiện sớm vấn đề.
+                    </p>
+                </div>
+                <div class="why-card">
+                    <div class="why-icon">🔔</div>
+                    <h3>Nhắc nhở & cảnh báo thông minh</h3>
+                    <p>
+                        Tự động nhắc lịch cho ăn, thay nước, vệ sinh lọc; cảnh báo khi thông số vượt ngưỡng
+                        an toàn khuyến nghị.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
 
-    .login-title {
-      font-size: 26px;
-      font-weight: 700;
-      margin-bottom: 6px;
-    }
+    <!-- SECTION: TÍNH NĂNG NỔI BẬT ============================ -->
+    <section class="section section-features" id="features">
+        <div class="container">
+            <div class="section-header">
+                <h2>Tính năng cốt lõi</h2>
+                <p>
+                    Mỗi tính năng được xây dựng để giải quyết trực tiếp các vấn đề thực tế khi vận hành hồ cá Koi.
+                </p>
+            </div>
 
-    .login-subtitle {
-      font-size: 14px;
-      color: #cfd8ff;
-      margin-bottom: 22px;
-    }
+            <div class="features-grid">
+                <article class="feature-card">
+                    <div class="feature-icon">🐟</div>
+                    <h3>Hồ & Cá Koi</h3>
+                    <p>
+                        Quản lý nhiều hồ, từng cá trong hồ với hồ sơ chi tiết: nguồn gốc, kích thước,
+                        lịch sử bệnh, hình ảnh trước/sau.
+                    </p>
+                    <ul class="feature-list">
+                        <li>Hồ sơ cho từng cá</li>
+                        <li>Gắn tag & phân nhóm</li>
+                        <li>Lưu ảnh theo thời gian</li>
+                    </ul>
+                </article>
 
-    /* Hàng nút đăng nhập nằm ngang */
-    .login-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      justify-content: center;
-      margin-bottom: 14px;
-    }
+                <article class="feature-card">
+                    <div class="feature-icon">💧</div>
+                    <h3>Thông số nước</h3>
+                    <p>
+                        Ghi nhận, so sánh và phân tích các chỉ số môi trường nước theo chuẩn khuyến nghị
+                        cho cá Koi.
+                    </p>
+                    <ul class="feature-list">
+                        <li>Biểu đồ xu hướng</li>
+                        <li>Cảnh báo vượt ngưỡng</li>
+                        <li>Gợi ý hành động xử lý</li>
+                    </ul>
+                </article>
 
-    .login-btn {
-      flex: 1 1 0;
-      min-width: 210px;
-      max-width: 250px;
-      height: 52px;
-      border-radius: 999px;
-      border: none;
-      font-size: 16px;
-      font-weight: 600;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.35);
-      position: relative;
-      overflow: hidden;
-    }
+                <article class="feature-card">
+                    <div class="feature-icon">🍽️</div>
+                    <h3>Lịch cho ăn & thuốc</h3>
+                    <p>
+                        Thiết lập lịch cho ăn, dùng thuốc & vitamin theo từng nhóm cá, hạn chế quên hoặc cho ăn quá tay.
+                    </p>
+                    <ul class="feature-list">
+                        <li>Lịch lặp linh hoạt</li>
+                        <li>Nhắc qua dashboard</li>
+                        <li>Lưu lịch sử đã thực hiện</li>
+                    </ul>
+                </article>
 
-    .login-btn span {
-      position: relative;
-      z-index: 1;
-    }
+                <article class="feature-card">
+                    <div class="feature-icon">🧂</div>
+                    <h3>Tính toán & hướng dẫn xử lý</h3>
+                    <p>
+                        Tự động tính lượng muối, thuốc, thể tích hồ sử dụng… giảm sai số khi xử lý nước và bệnh.
+                    </p>
+                    <ul class="feature-list">
+                        <li>Tính toán theo thể tích hồ</li>
+                        <li>Hướng dẫn từng bước</li>
+                        <li>Gợi ý ghi chú cho từng lần xử lý</li>
+                    </ul>
+                </article>
 
-    .login-btn::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      opacity: 0;
-      background: radial-gradient(circle at top left,
-        rgba(255, 255, 255, 0.35), transparent 55%);
-      transition: opacity 0.2s ease;
-    }
+                <article class="feature-card">
+                    <div class="feature-icon">📰</div>
+                    <h3>Kho kiến thức & bài viết</h3>
+                    <p>
+                        Tổng hợp bài viết tiêu chuẩn về chăm sóc, xử lý bệnh, thiết kế hồ – cập nhật liên tục.
+                    </p>
+                    <ul class="feature-list">
+                        <li>Bài viết theo chủ đề</li>
+                        <li>Checklist thao tác</li>
+                        <li>Các case thực tế</li>
+                    </ul>
+                </article>
 
-    .login-btn:hover::after {
-      opacity: 1;
-    }
+                <article class="feature-card">
+                    <div class="feature-icon">🤖</div>
+                    <h3>AI hỗ trợ phân tích</h3>
+                    <p>
+                        Nhận diện nhanh tình trạng cá qua ảnh, đánh giá nguy cơ & gợi ý bước xử lý tiếp theo
+                        (tính năng nâng cao).
+                    </p>
+                    <ul class="feature-list">
+                        <li>Phát hiện dấu hiệu bất thường</li>
+                        <li>Lưu lại kết quả phân tích</li>
+                        <li>Đề xuất hành động ban đầu</li>
+                    </ul>
+                </article>
+            </div>
+        </div>
+    </section>
 
-    .login-btn img {
-      width: 22px;
-      height: 22px;
-    }
+    <!-- SECTION: WORKFLOW ===================================== -->
+    <section class="section section-flow">
+        <div class="container">
+            <div class="section-header">
+                <h2>Thiết lập trong 3 bước</h2>
+                <p>Được tối ưu để người mới dùng vẫn có thể khởi tạo hồ trong vài phút.</p>
+            </div>
 
-    .btn-koi {
-      background: linear-gradient(135deg, #f7d976, #cda034);
-      color: #3b2b04;
-    }
+            <div class="flow-grid">
+                <div class="flow-step">
+                    <div class="flow-number">1</div>
+                    <h3>Tạo hồ & nhập thể tích</h3>
+                    <p>
+                        Khai báo kích thước hồ, hệ lọc và số lượng cá hiện có. Hệ thống sẽ tính thể tích
+                        và các ngưỡng khuyến nghị.
+                    </p>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-number">2</div>
+                    <h3>Thêm cá & lịch trình</h3>
+                    <p>
+                        Thêm từng cá hoặc theo nhóm, gán lịch cho ăn, kiểm tra nước định kỳ – tất cả đều
+                        được nhắc tại một nơi.
+                    </p>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-number">3</div>
+                    <h3>Theo dõi & tối ưu vận hành</h3>
+                    <p>
+                        Ghi nhận các thông số, lịch sử thay nước, xử lý bệnh và sử dụng báo cáo để điều chỉnh
+                        thói quen chăm sóc.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
 
-    .btn-facebook {
-      background: #1877f2;
-    }
+    <!-- SECTION: ROLE BASED =================================== -->
+    <section class="section section-roles">
+        <div class="container">
+            <div class="section-header">
+                <h2>Phù hợp cho mọi đối tượng trong hệ sinh thái Koi</h2>
+                <p>Mỗi vai trò có một không gian làm việc riêng, nhưng vẫn kết nối mượt mà.</p>
+            </div>
 
-    .btn-google {
-      background: #db4437;
-    }
+            <div class="roles-grid">
+                <article class="role-card">
+                    <h3>Người chơi Koi</h3>
+                    <p>
+                        Lưu toàn bộ lịch sử hồ, cá và các lần xử lý để bảo vệ đàn Koi theo thời gian dài,
+                        không phụ thuộc vào trí nhớ.
+                    </p>
+                    <ul>
+                        <li>Quản lý nhiều hồ tại nhà</li>
+                        <li>Lịch nhắc thay nước & bảo trì</li>
+                        <li>Nhật ký sức khỏe & hình ảnh</li>
+                    </ul>
+                </article>
 
-    .footer-text {
-      font-size: 13px;
-      color: #e0e5ff;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      justify-content: center;
-      margin-top: 6px;
-    }
+                <article class="role-card">
+                    <h3>Cửa hàng & dịch vụ Koi</h3>
+                    <p>
+                        Theo dõi hồ khách hàng, gợi ý sản phẩm, dịch vụ phù hợp và xây dựng quy trình chăm sóc chuẩn hóa.
+                    </p>
+                    <ul>
+                        <li>Hồ của khách & lịch chăm sóc</li>
+                        <li>Lưu template phác đồ xử lý</li>
+                        <li>Tạo voucher & ưu đãi riêng</li>
+                    </ul>
+                </article>
 
-    .footer-text input {
-      cursor: pointer;
-    }
+                <article class="role-card">
+                    <h3>Quản trị hệ thống</h3>
+                    <p>
+                        Kiểm soát cấu hình, phân quyền, dữ liệu và các nội dung kiến thức trong hệ thống Koi Care.
+                    </p>
+                    <ul>
+                        <li>Phân quyền Admin / Shop / Customer</li>
+                        <li>Quản lý nội dung kiến thức</li>
+                        <li>Theo dõi hoạt động toàn hệ thống</li>
+                    </ul>
+                </article>
+            </div>
+        </div>
+    </section>
 
-    @media (max-width: 768px) {
-      .login-card {
-        padding: 22px 18px 20px;
-      }
-      .login-title {
-        font-size: 22px;
-      }
-      .login-row {
-        gap: 10px;
-      }
-      .login-btn {
-        min-width: 100%;
-      }
-    }
-  </style>
-</head>
-<body>
+    <!-- CTA CUỐI TRANG ======================================== -->
+    <section class="section section-final-cta">
+        <div class="container final-cta-inner">
+            <div class="final-cta-text">
+                <h2>Sẵn sàng chuẩn hóa việc chăm sóc hồ cá Koi của bạn?</h2>
+                <p>
+                    Hãy bắt đầu với một hồ đầu tiên, lưu lại toàn bộ thông tin và để Koi Care System đồng hành
+                    cùng bạn trên hành trình chơi Koi lâu dài.
+                </p>
+            </div>
+            <div class="final-cta-actions">
+                <?php if ($role === 'guest'): ?>
+                    <a href="/HeThongChamSocCaKoi/frontend/auth/login.php" class="btn btn-primary">Đăng nhập / Đăng ký</a>
+                <?php else: ?>
+                    <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php" class="btn btn-primary">Vào bảng điều khiển</a>
+                <?php endif; ?>
+                <a href="#top" class="btn btn-ghost">Quay lại đầu trang</a>
+            </div>
+        </div>
+    </section>
 
-<div class="login-wrapper">
-  <div class="login-card">
+</main>
 
-    <div class="brand">
-      <div class="brand-logo">
-        <!-- Nếu có logo riêng thì đổi src dưới đây -->
-        <img src="/HeThongChamSocCaKoi/assets/images/logo_koi.png" alt="KoiCare">
-      </div>
-      <div class="brand-name">KoiCare System</div>
-    </div>
-
-    <div class="login-title">Đăng nhập tài khoản</div>
-    <div class="login-subtitle">
-      Quản lý hồ cá Koi, lịch cho ăn và sức khỏe cá ngay trong một hệ thống.
-    </div>
-
-    <div class="login-row">
-      <!-- KOI ACCOUNT -->
-      <button class="login-btn btn-koi" onclick="location.href='frontend/auth/login_normal.php'">
-        <img src="https://cdn-icons-png.flaticon.com/512/7130/7130386.png" alt="">
-        <span>KoiCareS</span>
-      </button>
-
-      <!-- FACEBOOK -->
-      <button class="login-btn btn-facebook" onclick="location.href='backend/api/auth/facebook_login.php'">
-        <img src="https://cdn-icons-png.flaticon.com/512/124/124010.png" alt="">
-        <span>Facebook</span>
-      </button>
-
-      <!-- GOOGLE -->
-      <button class="login-btn btn-google"
-              onclick="location.href='backend/api/auth/google_login.php'">
-        <img src="https://cdn-icons-png.flaticon.com/512/2991/2991148.png" alt="">
-        <span>Google</span>
-      </button>
-    </div>
-
-    <label class="footer-text">
-      <input type="checkbox" checked>
-      Tôi đã đọc và đồng ý điều khoản sử dụng.
-    </label>
-
-  </div>
-</div>
-
-</body>
-</html>
+<?php include 'includes/footer.php'; ?>

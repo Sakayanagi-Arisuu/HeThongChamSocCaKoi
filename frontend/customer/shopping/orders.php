@@ -95,7 +95,7 @@ function humanOrderStatus($s) {
     <div class="orders-empty">
       <img src="https://img.icons8.com/clouds/300/shopping-cart.png" alt="No orders">
       <p>Bạn chưa có đơn hàng nào.</p>
-      <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="btn primary">Bắt đầu mua sắm</a>
+      <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php" class="btn primary">Bắt đầu mua sắm</a>
     </div>
   <?php else: ?>
     <div class="orders-list">
@@ -114,7 +114,7 @@ function humanOrderStatus($s) {
               default  => 'Khác',
           };
         ?>
-        <a href="/HeThongChamSocCaKoi/frontend/shop/order_detail.php?id=<?= (int)$o['OrderID'] ?>" class="order-card">
+        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/order_detail.php?id=<?= (int)$o['OrderID'] ?>" class="order-card">
           <div class="order-card-top">
             <div class="order-id">Đơn hàng #<?= (int)$o['OrderID'] ?></div>
             <div class="order-top-right">

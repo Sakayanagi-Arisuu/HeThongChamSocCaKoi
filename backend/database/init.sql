@@ -737,12 +737,6 @@ ALTER TABLE Product
 ALTER TABLE ProductImage
   ADD COLUMN MediaType ENUM('image','video') NOT NULL DEFAULT 'image' AFTER ProductID;
 
--- 3) Thêm loại sản phẩm "Khác" nếu chưa có
-INSERT INTO Category (CategoryName)
-SELECT 'Khác'
-WHERE NOT EXISTS (
-  SELECT 1 FROM Category WHERE CategoryName = 'Khác'
-);
 
 
 -- ===================================
@@ -806,7 +800,7 @@ CREATE TABLE IF NOT EXISTS OrderVoucher (
 );
 
 
-
+--Bổ sung tối ưu luồng thanh toán
 ALTER TABLE Orders
   ADD COLUMN SubTotal DECIMAL(10,2) DEFAULT NULL AFTER TotalAmount,
   ADD COLUMN VoucherDiscount DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER SubTotal,
@@ -815,3 +809,76 @@ ALTER TABLE Orders
 
 ALTER TABLE Voucher DROP INDEX uniq_voucher_code;
 ALTER TABLE Voucher ADD UNIQUE KEY uniq_voucher_code_scope (Code, Scope, ShopID);
+
+ALTER TABLE Orders
+-- Thông tin vận chuyển do Shop nhập
+ADD COLUMN ShippingCarrier VARCHAR(100) DEFAULT NULL AFTER PaymentStatus, -- Tên nhà xe/ĐVVC
+ADD COLUMN ShippingCode VARCHAR(50) DEFAULT NULL AFTER ShippingCarrier,   -- Mã vận đơn/Biển số xe
+ADD COLUMN ShippingFeeEstimate DECIMAL(10,2) DEFAULT 0 AFTER ShippingCode, -- Phí ship Shop báo (để hiển thị)
+ADD COLUMN DeliveryImage VARCHAR(255) DEFAULT NULL AFTER ShippingFeeEstimate, -- Ảnh chụp bill gửi hàng
+
+-- Thông tin tài chính (Sau khi hoàn thành đơn)
+ADD COLUMN PlatformFee DECIMAL(10,2) DEFAULT 0 AFTER DeliveryImage, -- Phí sàn thu được từ đơn này
+ADD COLUMN NetEarnings DECIMAL(10,2) DEFAULT 0 AFTER PlatformFee,   -- Số tiền thực nhận của Shop (Total - Fee)
+ADD COLUMN CompletedAt DATETIME DEFAULT NULL AFTER NetEarnings;     -- Thời điểm khách bấm "Đã nhận hàng"
+
+-- Thêm cột số dư vào bảng Users (cho đơn giản, đỡ phải join nhiều bảng)
+ALTER TABLE Users
+ADD COLUMN AccountBalance DECIMAL(15,2) DEFAULT 0.00 AFTER Role; 
+
+-- Bảng lưu lịch sử dòng tiền (Tiền vào, Tiền ra, Trừ phí)
+CREATE TABLE IF NOT EXISTS ShopTransactions (
+    TransactionID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,              -- Shop nhận/trừ tiền
+    OrderID INT DEFAULT NULL,         -- Liên quan đến đơn hàng nào (nếu có)
+    
+    Type ENUM('income', 'fee', 'withdraw', 'refund') NOT NULL, 
+    -- income: Tiền bán hàng cộng vào
+    -- fee: Phí sàn trừ đi
+    -- withdraw: Rút tiền về ngân hàng
+    -- refund: Hoàn tiền cho khách
+    
+    Amount DECIMAL(15,2) NOT NULL,    -- Số tiền (+ hoặc -)
+    Description VARCHAR(255),         -- VD: "Thu nhập đơn #10", "Phí sàn đơn #10"
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE SET NULL,
+    INDEX (UserID),
+    INDEX (Type)
+);
+
+ALTER TABLE Orders
+-- Thông tin vận chuyển chi tiết
+ADD COLUMN EstimatedArrival DATETIME DEFAULT NULL AFTER ShippingCode,
+ADD COLUMN CarrierContact VARCHAR(50) DEFAULT NULL AFTER EstimatedArrival,
+ADD COLUMN ShippingNote TEXT DEFAULT NULL AFTER CarrierContact,
+
+-- Thông tin khiếu nại (Dispute)
+ADD COLUMN DisputeReason TEXT DEFAULT NULL AFTER ShippingNote,
+ADD COLUMN DisputeEvidence VARCHAR(255) DEFAULT NULL AFTER DisputeReason;
+
+ALTER TABLE Orders 
+MODIFY COLUMN DisputeEvidence TEXT;
+
+-- ===================================
+-- LỊCH SỬ GIAO DỊCH KHÁCH HÀNG
+-- ===================================
+CREATE TABLE CustomerTransactions (
+    TransactionID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    OrderID INT DEFAULT NULL,
+    Type ENUM('payment', 'refund', 'deposit') NOT NULL, 
+    -- payment: Thanh toán đơn hàng (Trừ tiền)
+    -- refund: Hoàn tiền khiếu nại (Cộng tiền)
+    -- deposit: Nạp tiền vào ví (Cộng tiền)
+    
+    Amount DECIMAL(15,2) NOT NULL,
+    Description VARCHAR(255),
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE SET NULL,
+    INDEX (UserID),
+    INDEX (Type)
+);
