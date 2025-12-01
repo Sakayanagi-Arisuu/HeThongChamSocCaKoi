@@ -22,7 +22,7 @@ function createMailer(): PHPMailer
 
     // GIỮ NGUYÊN CONFIG CỦA BẠN
     $mail->Username = '9c2a8b001@smtp-brevo.com';
-    $mail->Password = 'xsmtpsib-bf272dfd562d7b95ba749f2909c6e736b5ad9f2f3b846d327dd997a6bac60891-8u4kGhhJqqa4HUbJ';
+    $mail->Password = 'xsmtpsib-bf272dfd562d7b95ba749f2909c6e736b5ad9f2f3b846d327dd997a6bac60891-zbT0Qfc8Mn35aldn';
 
     $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
     $mail->Port = 587;

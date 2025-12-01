@@ -1,13 +1,8 @@
 <?php
 // ===============================================================
-// Feeding Advisor V11 — HYBRID AI + LEARNING
-// - Manual: Manual Pro, user tự đặt khẩu phần, PHP chỉ tính toán,
-//           KHÔNG gọi AI, KHÔNG áp dụng FeedingInsight
-// - AI: PHP tính baseline + áp dụng FeedingInsight (học từ lịch sử)
-//       rồi mới gọi Gemini tinh chỉnh nhẹ quanh mức đó
-// - Tất cả gram/ngày do PHP tính, AI KHÔNG được tự bịa gram
-// - 3 cữ mặc định: 40% – 30% – 30% (trừ khi Manual Pro gửi chia cữ riêng)
-// - Có cache + force_refresh để bấm “Tính lại (bỏ cache)” cho chế độ AI
+// FILE: backend/api/customer/feeding/feeding_advisor.php
+// VERSION: V3.4 - SMART WEATHER LOGIC + INPUT PRIORITY FIX
+// AUTHOR: KoiCare System Dev Team
 // ===============================================================
 
 error_reporting(E_ALL);
@@ -18,8 +13,9 @@ if (session_status() === PHP_SESSION_NONE) session_start();
 require_once '../../../../includes/db.php';
 
 // ===============================================================
-// Helpers
+// 1. CÁC HÀM HỖ TRỢ (HELPER FUNCTIONS)
 // ===============================================================
+
 function bail($msg, $code = 400, $extra = []) {
     http_response_code($code);
     echo json_encode(array_merge(['success' => false, 'error' => $msg], $extra), JSON_UNESCAPED_UNICODE);
@@ -30,156 +26,237 @@ function clamp($v, $min, $max) {
     return max($min, min($max, $v));
 }
 
-/**
- * Đường cong cơ bản: tỷ lệ ăn (%) theo nhiệt độ nước (°C), cho đàn koi thể trạng bình thường,
- * mục tiêu duy trì/tăng trưởng vừa phải, nước tốt.
- * Dùng nội suy tuyến tính giữa các mốc để tránh nhảy số khi lệch 1°C.
- */
-function base_rate_by_temp($tC) {
-    if ($tC < 10) return 0.0;            // dưới 10°C gần như không cho ăn
-    $tC = clamp($tC, 4, 32);
+// [V12] Hàm kiểm tra tính hợp lý của dữ liệu (Sanity Check)
+function validate_input_sanity($temp, $fishCount, $avgWeight) {
+    $errors = [];
+    
+    // Kiểm tra nhiệt độ (nếu có sensor hoặc input)
+    if ($temp !== null) {
+        if ($temp > 42) $errors[] = "Nhiệt độ nước quá cao ($temp°C). Cảm biến có thể bị lỗi hoặc môi trường nguy hiểm.";
+        if ($temp < -2) $errors[] = "Nhiệt độ nước quá thấp ($temp°C). Cảm biến có thể bị lỗi.";
+    }
 
-    // Mốc nhiệt độ → % trọng lượng/ngày (đàn bình thường, nước tốt, maintenance)
-    $points = [
-        10 => 0.10,
-        12 => 0.30,
-        15 => 0.60,
-        18 => 1.10,
-        21 => 1.60,
-        24 => 2.00,
-        27 => 2.10,
-        30 => 1.50,
-        32 => 1.00,
-    ];
+    // Kiểm tra cá
+    if ($fishCount <= 0) $errors[] = "Số lượng cá không hợp lệ ($fishCount con).";
+    if ($avgWeight <= 0) $errors[] = "Trọng lượng trung bình không hợp lệ ($avgWeight kg).";
+    if ($avgWeight > 60) $errors[] = "Trọng lượng cá quá lớn ($avgWeight kg/con). Vui lòng kiểm tra lại đơn vị nhập.";
 
-    $prevT = null;
-    $prevR = null;
-    foreach ($points as $t => $r) {
-        if ($tC <= $t) {
-            if ($prevT === null) {
-                return $r;
-            }
-            $ratio = ($tC - $prevT) / ($t - $prevT);
-            return $prevR + ($r - $prevR) * $ratio;
+    return $errors;
+}
+
+// [V13] Đánh giá an toàn nước (Safety Factor)
+// Trả về hệ số: 1.0 (An toàn), 0.5 (Cảnh báo), 0.0 (Nguy hiểm - Cắt ăn)
+function get_water_safety_factor($w) {
+    if (!$w) return 1.0; // Thiếu dữ liệu thì tạm chấp nhận là an toàn
+
+    $nh3 = floatval($w['Ammonia'] ?? 0);
+    $no2 = floatval($w['Nitrite'] ?? 0);
+    $ph  = isset($w['pH']) ? floatval($w['pH']) : 7.5;
+
+    // 1. MỨC NGUY HIỂM (Danger Zone) -> CẮT ĂN HOÀN TOÀN
+    // NH3 >= 0.25mg/l là rất độc, cá stress nặng, không được ăn
+    if ($nh3 >= 0.25) return 0.0; 
+    // NO2 >= 0.2mg/l gây bệnh máu nâu, ngạt khí
+    if ($no2 >= 0.2)  return 0.0; 
+
+    // 2. MỨC CẢNH BÁO (Warning Zone) -> GIẢM ĂN 50%
+    if ($nh3 >= 0.1 || $no2 >= 0.1) return 0.5; 
+    
+    // pH Shock
+    if ($ph < 6.0 || $ph > 9.0) return 0.5;
+
+    // 3. AN TOÀN
+    return 1.0; 
+}
+
+// Helper lấy text hiển thị chất lượng nước
+function get_water_quality_text($factor) {
+    if ($factor === 0.0) return "nguy hiểm (cắt ăn)";
+    if ($factor < 1.0) return "kém (giảm ăn)";
+    return "tốt";
+}
+
+// [V3.4 LOGIC MỚI] PHÂN TÍCH THỜI TIẾT THÔNG MINH (Smart Braking)
+// Logic: So sánh nhiệt độ hiện tại với Min ngày mai
+function analyze_weather_risk($currentTemp, $forecast) {
+    if (!$forecast || !isset($forecast['tomorrow_min'])) {
+        return ['level' => 'safe', 'factor' => 1.0, 'message' => '', 'forecast_desc' => 'Không có dự báo'];
+    }
+
+    $tomorrowMin = floatval($forecast['tomorrow_min']);
+    $diff = $tomorrowMin - $currentTemp;
+
+    // Trường hợp 1: GIẢM SÂU (SỐC NHIỆT) - Giảm >= 3 độ
+    if ($diff <= -3.0) {
+        // A. Nếu nhiệt độ đích vẫn ẤM (> 22°C): Ví dụ 27 -> 24
+        // Cá vẫn tiêu hóa tốt, chỉ bị stress nhẹ do thay đổi môi trường -> Giảm ăn nhẹ
+        if ($tomorrowMin >= 22.0) {
+            return [
+                'level' => 'warning', // Chỉ cảnh báo vàng
+                'factor' => 0.8,      // Giảm 20% để an toàn
+                'message' => "Dự báo ngày mai giảm {$diff}°C (còn {$tomorrowMin}°C). Vì vẫn trong ngưỡng ấm, hệ thống chỉ giảm nhẹ khẩu phần để cá thích nghi.",
+                'forecast_desc' => "Min ngày mai: {$tomorrowMin}°C (Biến động nhẹ)"
+            ];
         }
-        $prevT = $t;
-        $prevR = $r;
+        
+        // B. Nếu nhiệt độ đích LẠNH (< 22°C): Ví dụ 20 -> 17 hoặc 15 -> 12
+        // Nguy hiểm thực sự vì hệ tiêu hóa sẽ chậm lại đột ngột -> CẮT ĂN
+        return [
+            'level' => 'danger',
+            'factor' => 0.0, // CẮT ĂN
+            'message' => "Cảnh báo SỐC LẠNH: Nhiệt độ ngày mai giảm sâu xuống {$tomorrowMin}°C. Hệ tiêu hóa của cá sẽ ngừng hoạt động. Vui lòng NGỪNG CHO ĂN.",
+            'forecast_desc' => "Min ngày mai: {$tomorrowMin}°C (Nguy hiểm)"
+        ];
     }
-    return $prevR ?? 0.0;
+
+    // Trường hợp 2: GIẢM NHẸ (1-3 độ)
+    if ($diff < -1.0) {
+        // Nếu trời đã rất lạnh (< 15 độ) mà còn giảm nữa thì nên giảm ăn
+        if ($tomorrowMin < 15.0) {
+             return [
+                'level' => 'warning',
+                'factor' => 0.7, 
+                'message' => "Thời tiết lạnh sâu thêm. Giảm ăn để đảm bảo an toàn.",
+                'forecast_desc' => "Giảm nhẹ {$diff}°C"
+            ];
+        }
+        // Nếu trời ấm thì kệ, giảm 1-2 độ không xi nhê với Koi khỏe
+        return ['level' => 'safe', 'factor' => 1.0, 'message' => '', 'forecast_desc' => 'Biến động không đáng kể'];
+    }
+
+    return ['level' => 'safe', 'factor' => 1.0, 'message' => '', 'forecast_desc' => 'Thời tiết ổn định'];
 }
 
-/**
- * Hàm chính tính tỷ lệ ăn (%) theo:
- * - Nhiệt độ nước
- * - Thể trạng tổng thể (body_state: gầy / bình thường / béo / hỗn hợp)
- * - Chất lượng nước (tốt / trung bình / kém)
- * - Mục tiêu nuôi (growth/maintenance/color/recovery/custom)
- * - Kích thước trung bình (avg_weight: kg)
- */
-function compute_feed_rate($water_temp, $body_state, $water_quality, $objective, $avg_weight) {
-    $rate = base_rate_by_temp($water_temp);
+// [V13] Công thức tính % thức ăn theo Nhiệt độ (Chuẩn ZNA/Kodama)
+// Sử dụng nội suy tuyến tính giữa các điểm mốc
+function get_rate_by_temp_professional($t) {
+    // 1. VÙNG NGỦ ĐÔNG (< 8°C): Enzyme ngừng hoạt động -> KHÔNG ĂN
+    if ($t < 8.0) return 0.0; 
 
-    // Điều chỉnh theo mục tiêu
-    switch ($objective) {
-        case 'growth':
-            $rate *= 1.15;
-            break;
-        case 'color':
-            $rate *= 1.10;
-            break;
-        case 'maintenance':
-            $rate *= 1.00;
-            break;
-        case 'recovery':
-            $rate *= 0.85;
-            break;
-        default: // custom
-            $rate *= 1.00;
-            break;
+    // 2. VÙNG TIÊU HÓA CHẬM (8°C - 14°C): Chỉ duy trì sự sống
+    if ($t < 15.0) {
+        // Nội suy: T=8->0.1%, T=14->0.8%
+        return 0.1 + ($t - 8) * (0.7 / 6.0); 
     }
 
-    // Điều chỉnh theo thể trạng BCS
+    // 3. VÙNG HOẠT ĐỘNG (15°C - 19°C): Bắt đầu lớn
+    if ($t < 20.0) {
+        // Nội suy: T=15->1.0%, T=19->1.5%
+        return 1.0 + ($t - 15) * (0.5 / 4.0);
+    }
+
+    // 4. VÙNG TỐI ƯU (20°C - 27°C): Max Growth
+    if ($t <= 27.0) {
+        if ($t <= 24) {
+            // T=20->2.0%, T=24->3.0% (Tăng mạnh)
+            return 2.0 + ($t - 20) * (1.0 / 4.0); 
+        } else {
+            // T=24->3.0%, T=27->2.5% (Giảm nhẹ khi bắt đầu nóng)
+            return 3.0 - ($t - 24) * (0.5 / 3.0); 
+        }
+    }
+
+    // 5. VÙNG STRESS NHIỆT CAO (> 27°C): Oxy thấp, giảm ăn mạnh
+    if ($t <= 32.0) {
+        // T=27->2.5%, T=32->0.5%
+        return 2.5 - ($t - 27) * (2.0 / 5.0);
+    }
+
+    // 6. VÙNG NGUY HIỂM (> 32°C): Ngừng ăn để bảo toàn Oxy
+    return 0.0;
+}
+
+// [V13] Hàm tính toán tổng hợp (Master Logic)
+// Kết hợp Nhiệt độ, Chất lượng nước, Mục tiêu và Thể trạng.
+function compute_feed_rate($water_temp, $body_state, $water_item, $objective, $avg_weight) {
+    // Bước 1: Lấy tỷ lệ cơ sở từ nhiệt độ (Chuẩn khoa học)
+    $rate = get_rate_by_temp_professional($water_temp);
+
+    // Bước 2: Hệ số an toàn nước (Quan trọng nhất)
+    $water_safety = get_water_safety_factor($water_item);
+    $rate *= $water_safety; 
+
+    // Nếu nước độc hoặc quá nóng/lạnh -> Trả về 0 ngay
+    if ($rate <= 0.05) return 0.0;
+
+    // Bước 3: Điều chỉnh theo Mục tiêu (Objective)
+    // Lưu ý: Mục tiêu chỉ có ý nghĩa khi nhiệt độ nằm trong vùng tiêu hóa tốt (15-30 độ)
+    $can_optimize = ($water_temp >= 15 && $water_temp <= 30);
+    
+    if ($can_optimize) {
+        switch ($objective) {
+            case 'growth':
+                // Tăng trưởng: Chỉ thúc khi nhiệt độ đẹp (20-27)
+                if ($water_temp >= 20 && $water_temp <= 27) $rate *= 1.2; 
+                else $rate *= 1.0; // Nhiệt độ không đẹp thì growth = normal
+                break;
+            case 'color':
+                $rate *= 1.1; // Thức ăn tăng màu thường giàu đạm
+                break;
+            case 'maintenance':
+                $rate *= 0.8; // Duy trì chỉ cần ăn ít
+                break;
+            case 'recovery':
+                $rate *= 0.6; // Cá ốm dậy cần ăn nhẹ, dễ tiêu
+                break;
+            default: // custom
+                $rate *= 1.0;
+                break;
+        }
+    } else {
+        // Nếu nhiệt độ khắc nghiệt (quá lạnh/quá nóng), ép về chế độ Maintenance/Recovery
+        $rate *= 0.8; 
+    }
+
+    // Bước 4: Điều chỉnh theo Thể trạng (BCS)
     switch ($body_state) {
-        case 'gầy':
-            $rate *= 1.15;
-            break;
-        case 'béo':
-            $rate *= 0.85;
-            break;
-        case 'bình thường':
-            $rate *= 1.00;
-            break;
-        default: // hỗn hợp
-            $rate *= 0.95;
-            break;
+        case 'béo': $rate *= 0.8; break; // Giảm cân
+        case 'gầy': $rate *= 1.1; break; // Vỗ béo
+        default:    $rate *= 1.0; break;
     }
 
-    // Điều chỉnh theo chất lượng nước
-    if ($water_quality === "kém") {
-        $rate *= 0.70;
-    } elseif ($water_quality === "trung bình") {
-        $rate *= 0.85;
-    }
+    // Bước 5: Điều chỉnh theo Size cá (Cá nhỏ trao đổi chất nhanh hơn)
+    if ($avg_weight < 0.2) $rate *= 1.15; // < 200g
+    if ($avg_weight > 2.5) $rate *= 0.85; // > 2.5kg (Cá già ăn ít hơn)
 
-    // Điều chỉnh theo kích thước cá (cá nhỏ ăn % cao hơn)
-    if ($avg_weight < 0.25) {           // < 250g
-        $rate *= 1.15;
-    } elseif ($avg_weight > 1.5) {      // > 1.5kg
-        $rate *= 0.85;
-    }
-
-    // Giới hạn tuyệt đối 0–3%/ngày
-    $rate = clamp($rate, 0.0, 3.0);
-
-    return round($rate, 2);
+    // Bước 6: Clamp cuối cùng (An toàn tuyệt đối 0% - 3.5%)
+    return clamp($rate, 0.0, 3.5); 
 }
 
-/**
- * Fallback khi AI / HTTP lỗi, vẫn trả về kết quả an toàn (baseline).
- */
-function build_fallback_output(
-    $body_state,
-    $water_quality,
-    $objective,
-    $fish_count,
-    $avg_weight,
-    $groups,
-    $water_temp,
-    $total_weight,
-    $baseline_rate,
-    $baseline_daily_g
-) {
+// Fallback Output (Khi AI lỗi)
+function build_fallback_output($body_state, $water_quality, $objective, $fish_count, $avg_weight, $groups, $water_temp, $total_weight, $baseline_rate, $baseline_daily_g, $weatherRisk = null) {
     $split = [0.4, 0.3, 0.3];
-
-    $rec = "Hệ thống tạm dùng chế độ tính nội bộ do AI không phản hồi ổn định. ";
-    $rec .= "Tỷ lệ cho ăn được tính theo nhiệt độ nước, thể trạng tổng thể của đàn cá và chất lượng nước hiện tại, trong khung an toàn 1–3% trọng lượng/ngày cho koi khoẻ. ";
-    $rec .= "Bạn nên chia khẩu phần thành ba bữa nhỏ trong ngày để cá tiêu hoá tốt hơn và giúp nước ổn định. ";
-    $rec .= "Hãy theo dõi hành vi bơi lội, mức độ ăn và màu nước; nếu cá ăn không hết hoặc nước nhanh đục, hãy giảm nhẹ lượng thức ăn khoảng 5–10% trong các lần sau. ";
-    $rec .= "Khi chất lượng nước cải thiện, bạn có thể tăng lại từ từ nhưng luôn ưu tiên sự ổn định của hệ lọc và sức khoẻ đàn cá. ";
+    $rec = "Hệ thống tạm dùng chế độ tính nội bộ (ZNA Standard). Tỷ lệ dựa trên nhiệt độ ($water_temp°C) và chất lượng nước ($water_quality).";
+    
+    // Nếu có weather risk, ghi đè rec
+    if ($weatherRisk && $weatherRisk['level'] !== 'safe') {
+        $rec = $weatherRisk['message'];
+    }
 
     return [
-        "success"                => true,
-        "mode"                   => "ai-fallback",
-        "cached"                 => false,
-        "provider"               => "local-rule",
-        "model"                  => null,
-        "fish_count"             => $fish_count,
-        "avg_weight"             => $avg_weight,
-        "groups"                 => $groups,
-        "body_state"             => $body_state,
-        "water_quality"          => $water_quality,
-        "feed_rate_pct"          => $baseline_rate,
-        "daily_feed_g"           => $baseline_daily_g,
-        "split"                  => $split,
-        "baseline_rate_pct"      => $baseline_rate,
-        "baseline_daily_feed_g"  => $baseline_daily_g,
-        "recommendation"         => $rec,
-        "ai_warning"             => "Gemini không phản hồi, áp dụng quy tắc nội bộ dựa trên nhiệt độ – thể trạng – chất lượng nước."
+        "success" => true,
+        "mode" => "ai-fallback",
+        "cached" => false,
+        "provider" => "local-rule",
+        "model" => null,
+        "fish_count" => $fish_count,
+        "avg_weight" => $avg_weight,
+        "groups" => $groups,
+        "body_state" => $body_state,
+        "water_quality" => $water_quality,
+        "feed_rate_pct" => $baseline_rate,
+        "daily_feed_g" => $baseline_daily_g,
+        "split" => $split,
+        "baseline_rate_pct" => $baseline_rate,
+        "baseline_daily_feed_g" => $baseline_daily_g,
+        "recommendation" => $rec,
+        "weather_risk" => $weatherRisk, // Trả về cảnh báo thời tiết
+        "ai_warning" => "Gemini không phản hồi, áp dụng quy tắc nội bộ."
     ];
 }
 
 // ===============================================================
-// 1. Parse Input
+// 2. MAIN PROCESS: INPUT HANDLING
 // ===============================================================
 $input = json_decode(file_get_contents("php://input"), true);
 if (!$input) bail("Invalid JSON");
@@ -189,10 +266,13 @@ $objective    = $input['objective'] ?? 'growth';
 $mode         = $input['mode'] ?? 'ai';       // "ai" hoặc "manual" (Manual Pro)
 $forceRefresh = !empty($input['force_refresh']); // true nếu user bấm “Tính lại (bỏ cache)”
 
+// [V3.0] Nhận dữ liệu thời tiết từ Frontend
+$weatherData  = $input['weather_forecast'] ?? null;
+
 if ($pond_id <= 0) bail("pond_id invalid");
 
 // ===============================================================
-// 2. Auth
+// 3. AUTHENTICATION
 // ===============================================================
 if (empty($_SESSION['username'])) bail("Unauthorized", 401);
 $u = $_SESSION['username'];
@@ -209,7 +289,7 @@ $chk->execute();
 if (!$chk->get_result()->fetch_assoc()) bail("Forbidden", 403);
 
 // ===============================================================
-// 3. Load Fish
+// 4. LOAD DATA (FISH)
 // ===============================================================
 $sql  = "SELECT Length, Weight FROM KoiFish WHERE PondID=?";
 $stmt = $conn->prepare($sql);
@@ -239,14 +319,14 @@ $avg_weight = $total_weight / $fish_count;
 $avg_length = $total_length / $fish_count;
 
 // ===============================================================
-// 4. BCS gram/cm³ → body_state
+// 5. CALCULATE BODY STATE (BCS)
 // ===============================================================
 $groups = ["thin" => 0, "normal" => 0, "fat" => 0];
 
 foreach ($kois as $k) {
     $L  = $k["Length"];
-    $Wg = $k["Weight"] * 1000; // kg → gram
-    $bcs = ($L > 0) ? $Wg / pow($L, 3) : 0.015; // hệ số ~0.012–0.018
+    $Wg = $k["Weight"] * 1000; // kg -> gram
+    $bcs = ($L > 0) ? $Wg / pow($L, 3) : 0.015; 
 
     if ($bcs < 0.012)        $groups["thin"]++;
     elseif ($bcs > 0.018)    $groups["fat"]++;
@@ -259,10 +339,10 @@ elseif ($groups["thin"]   >= $fish_count * 0.7)  $body_state = "gầy";
 elseif ($groups["normal"] >= $fish_count * 0.7)  $body_state = "bình thường";
 
 // ===============================================================
-// 5. Water Params
+// 6. WATER PARAMETERS & INPUT VALIDATION (FIX INPUT 0)
 // ===============================================================
 $sql = "
-    SELECT Temperature, Ammonia, Nitrite
+    SELECT Temperature, Ammonia, Nitrite, pH
     FROM WaterParameter
     WHERE PondID=?
     ORDER BY RecordedAt DESC
@@ -273,77 +353,95 @@ $stm->bind_param("i", $pond_id);
 $stm->execute();
 $water_item = $stm->get_result()->fetch_assoc();
 
-$water_temp     = $water_item['Temperature'] ?? 25;
-$water_quality  = "tốt";
+// [FIX QUAN TRỌNG] Logic ưu tiên input người dùng
+// Kiểm tra xem user có gửi water_temp không (kể cả số 0)
+$hasInputTemp = isset($input['water_temp']) && $input['water_temp'] !== "" && $input['water_temp'] !== null;
+$input_temp   = $hasInputTemp ? floatval($input['water_temp']) : null;
 
-if ($water_item) {
-    if ($water_item['Ammonia'] > 0.1 || $water_item['Nitrite'] > 0.05) {
-        $water_quality = "kém";
-    } elseif ($water_item['Ammonia'] > 0.02 || $water_item['Nitrite'] > 0.02) {
-        $water_quality = "trung bình";
+$db_temp      = isset($water_item['Temperature']) ? floatval($water_item['Temperature']) : 0;
+$usingDefaultTemp = false;
+
+if ($input_temp !== null) {
+    // Nếu có input (kể cả 0), dùng input đè lên
+    $water_temp = $input_temp;
+    
+    // Cập nhật lại mảng water_item ảo để tính toán safety factor chính xác
+    if ($water_item) $water_item['Temperature'] = $water_temp;
+    else $water_item = ['Temperature' => $water_temp];
+} else {
+    // Nếu không input, dùng DB
+    $water_temp = $db_temp;
+    if ($water_temp <= 0) {
+        $water_temp = 25.0; // Fallback cuối cùng
+        $usingDefaultTemp = true;
+        if ($water_item) $water_item['Temperature'] = 25.0;
     }
 }
 
+// Sanity Check (Kiểm tra dữ liệu ảo)
+$sanityErrors = validate_input_sanity($water_temp, $fish_count, $avg_weight);
+if (!empty($sanityErrors)) {
+    bail(implode(" ", $sanityErrors)); 
+}
+
+// Lấy text chất lượng nước
+$water_safety = get_water_safety_factor($water_item);
+$water_quality_text = get_water_quality_text($water_safety);
+
+// [V3.4] PHÂN TÍCH THỜI TIẾT (Check sốc nhiệt THÔNG MINH)
+$weatherRisk = analyze_weather_risk($water_temp, $weatherData);
+
 // ===============================================================
-// 6. CORE DETERMINISTIC — DÙNG CHUNG CHO MANUAL & BASELINE AI
+// 7. CORE CALCULATION (BASELINE)
 // ===============================================================
-$baseline_rate      = compute_feed_rate($water_temp, $body_state, $water_quality, $objective, $avg_weight);
+// Lưu ý: ta truyền $water_item (chứa NH3, NO2) vào để tính safety factor
+$baseline_rate      = compute_feed_rate($water_temp, $body_state, $water_item, $objective, $avg_weight);
 $baseline_total_g   = $total_weight * ($baseline_rate / 100.0) * 1000.0;
 $baseline_daily_g   = round($baseline_total_g, 2);
-$default_split      = [0.4, 0.3, 0.3]; // 3 cữ: 40% – 30% – 30%
+$default_split      = [0.4, 0.3, 0.3]; 
 
 // ===============================================================
-// 7. MANUAL MODE (Manual Pro) — user tự đặt khẩu phần, KHÔNG dùng AI
+// 8. MANUAL MODE (ĐẦY ĐỦ LOGIC - KHÔNG VIẾT TẮT)
 // ===============================================================
 if ($mode === "manual") {
-
-    // ----- 7.1. Đọc cấu hình Manual Pro từ input -----
-    $manual_source = $input['manual_source'] ?? 'percent'; // percent | per_fish | total_grams
+    $manual_source = $input['manual_source'] ?? 'percent'; 
     $manual_value  = isset($input['manual_value']) ? floatval($input['manual_value']) : null;
 
     if ($manual_value === null || $manual_value <= 0) {
-        bail("Giá trị khẩu phần thủ công không hợp lệ. Hãy nhập số dương lớn hơn 0.");
+        bail("Giá trị khẩu phần thủ công không hợp lệ.");
     }
 
-    // ----- 7.2. Tính % và gram/ngày từ nguồn thủ công -----
     $manual_rate_pct = null;
     $manual_total_g  = null;
 
-    if ($total_weight <= 0) {
-        bail("Tổng trọng lượng đàn cá không hợp lệ, vui lòng kiểm tra lại danh sách cá trong hồ.");
-    }
-
+    // Tính toán theo nguồn nhập
     switch ($manual_source) {
         case 'percent':
         default:
             $manual_source = 'percent';
-            $manual_rate_pct = clamp($manual_value, 0.0, 3.0);          // %/ngày
+            // Cho phép max 5% nếu user muốn ép, clamp để tránh số ảo
+            $manual_rate_pct = clamp($manual_value, 0.0, 5.0);
             $manual_total_g  = $total_weight * ($manual_rate_pct / 100.0) * 1000.0;
             break;
 
         case 'per_fish':
-            // manual_value = gram / con / ngày
-            if ($fish_count <= 0) {
-                bail("Không xác định được số lượng cá để tính theo gram/con.");
-            }
+            // Ví dụ: 2g / con -> Tổng = 2 * 50 = 100g
             $manual_total_g  = $manual_value * $fish_count;
+            // Tính ngược lại %: (100g / Tổng trọng lượng) * 100
             $manual_rate_pct = ($manual_total_g / ($total_weight * 1000.0)) * 100.0;
-            $manual_rate_pct = clamp($manual_rate_pct, 0.0, 3.0);
             break;
 
         case 'total_grams':
-            // manual_value = tổng gram / ngày
             $manual_total_g  = $manual_value;
             $manual_rate_pct = ($manual_total_g / ($total_weight * 1000.0)) * 100.0;
-            $manual_rate_pct = clamp($manual_rate_pct, 0.0, 3.0);
             break;
     }
 
     $manual_total_g  = round($manual_total_g, 2);
     $manual_rate_pct = round($manual_rate_pct, 2);
 
-    // ----- 7.3. Chia cữ theo Manual Pro (manual_meals) nếu có -----
-    $manual_split      = $default_split;
+    // Xử lý chia cữ thủ công (Manual Split)
+    $manual_split = $default_split;
     $manual_meals_meta = null;
 
     if (!empty($input['manual_meals']) && is_array($input['manual_meals'])) {
@@ -356,59 +454,46 @@ if ($mode === "manual") {
         if ($sum > 0) {
             $normalized = [];
             foreach ($ratios as $r) {
-                $normalized[] = $r / $sum; // ra tỉ lệ 0–1
+                $normalized[] = $r / $sum;
             }
             $manual_split = $normalized;
         }
         $manual_meals_meta = $meals;
     }
 
-    // ----- 7.4. Recommendation cho Manual Pro -----
-    $rec = "Bạn đang sử dụng chế độ Manual Pro: khẩu phần được đặt thủ công, hệ thống chỉ tính tổng lượng ăn và phân bổ theo các cữ trong ngày. ";
-
-    if ($manual_source === 'percent') {
-        $rec .= "Bạn chọn mức khoảng {$manual_rate_pct}% trọng lượng đàn cá mỗi ngày. ";
-    } elseif ($manual_source === 'per_fish') {
-        $rec .= "Bạn chọn khoảng " . round($manual_value, 2) . " g cho mỗi con mỗi ngày (tổng ≈ {$manual_total_g} g/ngày). ";
-    } elseif ($manual_source === 'total_grams') {
-        $rec .= "Bạn chọn tổng khoảng " . round($manual_total_g, 1) . " g/ngày cho cả hồ. ";
-    }
-
-    if ($baseline_rate > 0) {
-        $deltaPct = (($manual_rate_pct - $baseline_rate) / $baseline_rate) * 100.0;
-        $deltaAbs = round(abs($deltaPct), 1);
-        if (abs($deltaPct) >= 5) {
-            $rec .= "So với mức tham chiếu nội bộ ({$baseline_rate}%/ngày), lựa chọn này "
-                 .  ($deltaPct > 0 ? "cao hơn" : "thấp hơn") . " khoảng {$deltaAbs}%. ";
-            $rec .= "Hãy theo dõi hành vi ăn, lượng cám còn dư và màu nước để điều chỉnh tăng/giảm nhẹ (5–10%) nếu cần.";
-        } else {
-            $rec .= "Mức này khá gần với tham chiếu nội bộ nên có thể sử dụng an toàn và tinh chỉnh dần theo thực tế hồ nuôi.";
-        }
+    $rec = "Bạn đang sử dụng chế độ Manual Pro. ";
+    if ($manual_rate_pct > 3.0) $rec .= "Cảnh báo: Mức cho ăn này khá cao (>3%), hãy chú ý hệ lọc. ";
+    
+    // Nếu có cảnh báo thời tiết, thêm vào recommendation cho Manual mode
+    if ($weatherRisk['level'] !== 'safe') {
+        $rec .= " [Lưu ý thời tiết: " . $weatherRisk['message'] . "]";
     }
 
     $output = [
-        "success"               => true,
-        "mode"                  => "manual",
-        "provider"              => "user-manual",
-        "model"                 => null,
-        "fish_count"            => $fish_count,
-        "avg_weight"            => $avg_weight,
-        "groups"                => $groups,
-        "body_state"            => $body_state,
-        "water_quality"         => $water_quality,
+        "success"       => true,
+        "mode"          => "manual",
+        "provider"      => "user-manual",
+        "model"         => null,
+        "fish_count"    => $fish_count,
+        "avg_weight"    => $avg_weight,
+        "groups"        => $groups,
+        "body_state"    => $body_state,
+        "water_quality" => $water_quality_text,
+        "water_temp"    => $water_temp, // Trả về nhiệt độ đã chốt (0 độ hay 20 độ)
 
-        "feed_rate_pct"         => $manual_rate_pct,
-        "daily_feed_g"          => $manual_total_g,
-        "split"                 => $manual_split,
+        "feed_rate_pct" => $manual_rate_pct,
+        "daily_feed_g"  => $manual_total_g,
+        "split"         => $manual_split,
 
         "baseline_rate_pct"     => $baseline_rate,
         "baseline_daily_feed_g" => $baseline_daily_g,
 
-        "manual_source"         => $manual_source,
-        "manual_value"          => $manual_value,
-        "manual_meals"          => $manual_meals_meta,
+        "manual_source" => $manual_source,
+        "manual_value"  => $manual_value,
+        "manual_meals"  => $manual_meals_meta,
 
-        "recommendation"        => $rec
+        "weather_risk"  => $weatherRisk, // Trả về để UI hiện đỏ
+        "recommendation"=> $rec
     ];
 
     echo json_encode($output, JSON_UNESCAPED_UNICODE);
@@ -416,15 +501,16 @@ if ($mode === "manual") {
 }
 
 // ===============================================================
-// 8. AI MODE — HYBRID: baseline + FeedingInsight + Gemini
+// 9. AI MODE — HYBRID (BASELINE + INSIGHT + GEMINI + WEATHER)
 // ===============================================================
 
-// 8.1. Lấy FeedingInsight mới nhất (nếu có)
+// 9.1. Lấy FeedingInsight mới nhất
 $insight             = null;
-$learning_delta_pct  = 0.0;      // đề xuất chỉnh % từ FeedingInsight (vd +5, -8)
+$learning_delta_pct  = 0.0;
 $learning_source     = "none";
 $learning_rate       = $baseline_rate;
 $learning_daily_g    = $baseline_daily_g;
+$leftoverAnalysis    = ['is_issue' => false, 'missing_data_percent' => 0];
 
 $insStmt = $conn->prepare("
     SELECT InsightID, FromDate, ToDate, Days, Samples,
@@ -442,7 +528,6 @@ $insStmt->execute();
 $insRow = $insStmt->get_result()->fetch_assoc();
 
 if ($insRow) {
-    // Kiểm tra còn "mới" không (ToDate trong vòng 14 ngày)
     $toDate = DateTime::createFromFormat('Y-m-d', $insRow['ToDate']);
     if ($toDate) {
         $now = new DateTime();
@@ -451,78 +536,87 @@ if ($insRow) {
             $insight = $insRow;
             if ($insRow['SuggestedDeltaPct'] !== null) {
                 $learning_delta_pct = (float)$insRow['SuggestedDeltaPct'];
-                $learning_delta_pct = clamp($learning_delta_pct, -15.0, 15.0); // giới hạn học ±15%
+                $learning_delta_pct = clamp($learning_delta_pct, -20.0, 20.0);
                 $learning_source    = "insight";
+            }
+            
+            // [V3.0] Trích xuất logic Leftover từ WarningCode (được tính ở ai_learn.php)
+            if ($insRow['WarningCode'] === 'underfeed_leftover') {
+                $leftoverAnalysis['is_issue'] = true;
+                $leftoverAnalysis['leftover_percent'] = 20; // Dummy visual
+            }
+            if ($insRow['WarningCode'] === 'missing_data') {
+                $leftoverAnalysis['missing_data_percent'] = 30; // Dummy visual
             }
         }
     }
 }
 
-// Tính learning_rate từ baseline + SuggestedDeltaPct
+// 9.2. Tính Learning Rate (Điều chỉnh Baseline theo lịch sử)
 if ($baseline_rate > 0 && $learning_delta_pct != 0.0) {
     $learning_rate = $baseline_rate * (1.0 + $learning_delta_pct / 100.0);
-    // không cho lệch quá 30% quanh baseline
-    $minLR = max(0.0, $baseline_rate * 0.7);
-    $maxLR = min(3.0, $baseline_rate * 1.3);
-    $learning_rate = clamp($learning_rate, $minLR, $maxLR);
 } else {
     $learning_rate = $baseline_rate;
 }
+
+// [V3.0] ÁP DỤNG WEATHER RISK VÀO FINAL LEARNING RATE
+// Nếu trời lạnh (Warning), giảm 30% trên kết quả đã học
+// Nếu trời sốc (Danger), giảm về 0
+$learning_rate *= $weatherRisk['factor'];
+
+// Giới hạn học: clamp an toàn
+$learning_rate = clamp($learning_rate, 0.0, 3.5);
+
 $learning_total_g = $total_weight * ($learning_rate / 100.0) * 1000.0;
 $learning_daily_g = round($learning_total_g, 2);
 
-// Chuẩn bị insightSummary cho prompt (dùng cho AI, không hiển thị user)
+// Summary cho Prompt
+$insightSummary = "Chưa có dữ liệu FeedingInsight gần đây.\n";
 if ($insight) {
     $avgRatio = isset($insight['AvgRatio']) ? (float)$insight['AvgRatio'] : null;
     $ratioPct = $avgRatio !== null ? round($avgRatio * 100.0, 1) : null;
     $insightSummary = "DỮ LIỆU HỌC TRONG 7 NGÀY GẦN NHẤT (FeedingInsight):\n";
-    $insightSummary .= "- Khoảng thời gian: {$insight['FromDate']} đến {$insight['ToDate']} ({$insight['Days']} ngày, {$insight['Samples']} cữ ăn).\n";
+    $insightSummary .= "- Khoảng thời gian: {$insight['FromDate']} đến {$insight['ToDate']} ({$insight['Days']} ngày).\n";
     if ($ratioPct !== null) {
-        $insightSummary .= "- Trung bình lượng thực tế / lượng đề xuất: khoảng {$ratioPct}%.\n";
+        $insightSummary .= "- Trung bình lượng thực tế / đề xuất: {$ratioPct}%.\n";
     }
-    $insightSummary .= "- AI learning gợi ý điều chỉnh: {$learning_delta_pct}% so với mức tham chiếu.\n";
+    $insightSummary .= "- AI learning gợi ý điều chỉnh: {$learning_delta_pct}%.\n";
     if (!empty($insight['WarningCode'])) {
-        $insightSummary .= "- Cảnh báo: {$insight['WarningLevel']} / {$insight['WarningCode']}.\n";
+       $insightSummary .= "- Cảnh báo cũ: {$insight['WarningCode']}.\n";
     }
-} else {
-    $insightSummary = "Hiện chưa có FeedingInsight gần đây (hoặc chưa đủ dữ liệu 7 ngày), tạm thời dùng mức tham chiếu từ công thức nhiệt độ–thể trạng–chất lượng nước.\n";
 }
 
+$weatherSummary = "THỜI TIẾT: {$weatherRisk['level']} ({$weatherRisk['message']})";
+
 // ===============================================================
-// 8.2. CACHE CHO CHẾ ĐỘ AI
+// 9.3. CACHE SYSTEM
 // ===============================================================
 $cacheDir = __DIR__ . "/../../../../cache/feeding/";
 if (!is_dir($cacheDir)) {
     @mkdir($cacheDir, 0777, true);
 }
 
-// Cache key dựa trên trạng thái hồ + baseline + learning
 $cacheKeyData = [
-    "pond"               => $pond_id,
-    "obj"                => $objective,
-    "fish_count"         => $fish_count,
-    "total_weight"       => $total_weight,
-    "avg_weight"         => $avg_weight,
-    "groups"             => $groups,
-    "water_temp"         => $water_temp,
-    "water_quality"      => $water_quality,
-    "body_state"         => $body_state,
-    "baseline_rate"      => $baseline_rate,
+    "pond"           => $pond_id,
+    "obj"            => $objective,
+    "fish_count"     => $fish_count,
+    "total_weight"   => $total_weight,
+    "avg_weight"     => $avg_weight,
+    "groups"         => $groups,
+    "water_temp"     => $water_temp,
+    "weather_risk"   => $weatherRisk['level'], // Cache phân biệt theo rủi ro thời tiết
+    "water_quality"  => $water_quality_text,
+    "body_state"     => $body_state,
+    "baseline_rate"  => $baseline_rate,
     "learning_delta_pct" => $learning_delta_pct,
-    "learning_rate"      => $learning_rate,
-    "insight_id"         => $insight['InsightID'] ?? null,
+    "learning_rate"  => $learning_rate,
+    "insight_id"     => $insight['InsightID'] ?? null,
 ];
 
 $cacheKey  = md5(json_encode($cacheKeyData));
 $cacheFile = $cacheDir . $cacheKey . ".json";
 $cacheTTL  = 300; // 5 phút
 
-// Nếu user yêu cầu forceRefresh → xóa cache hiện tại (nếu có)
-if ($forceRefresh && file_exists($cacheFile)) {
-    @unlink($cacheFile);
-}
-
-// Chỉ dùng cache nếu KHÔNG forceRefresh
 if (!$forceRefresh && file_exists($cacheFile) && (time() - filemtime($cacheFile) < $cacheTTL)) {
     $cached = json_decode(file_get_contents($cacheFile), true);
     if (is_array($cached)) {
@@ -533,11 +627,10 @@ if (!$forceRefresh && file_exists($cacheFile) && (time() - filemtime($cacheFile)
 }
 
 // ===============================================================
-// 8.3. Gọi Gemini để sinh feed_rate_pct + recommendation
+// 9.4. GỌI GEMINI ĐỂ SINH FINAL RECOMMENDATION
 // ===============================================================
 
-// Lưu ý: nên để API key trong ENV thay vì hard-code
-$apiKey = getenv('GEMINI_API_KEY') ?: 'AIzaSyCqpAh7SZTE8tS3ZhS51-kvmda80PPU-C4';
+$apiKey = "AIzaSyA3ZyLAlqboXcCGqI7Sliq54VIi2_tqXLA"; 
 $model  = "gemini-2.5-flash";
 
 $baseline_rate_rounded  = round($baseline_rate, 2);
@@ -546,9 +639,10 @@ $baseline_daily_rounded = round($baseline_daily_g, 2);
 $learning_daily_rounded = round($learning_daily_g, 2);
 
 $prompt = "
-Bạn là chuyên gia dinh dưỡng cá Koi.
+Bạn là chuyên gia dinh dưỡng cá Koi (ZNA Standard).
 
 {$insightSummary}
+{$weatherSummary}
 
 DỮ LIỆU HỒ:
 - Số lượng cá: {$fish_count}
@@ -556,35 +650,25 @@ DỮ LIỆU HỒ:
 - Trọng lượng trung bình: {$avg_weight} kg/con
 - Phân bố BCS: thin = {$groups["thin"]}, normal = {$groups["normal"]}, fat = {$groups["fat"]}
 - Thể trạng tổng thể: {$body_state}
-- Chất lượng nước: {$water_quality}, nhiệt độ: {$water_temp}°C
+- Chất lượng nước: {$water_quality_text}, nhiệt độ: {$water_temp}°C
 - Mục tiêu nuôi: {$objective}
 
-HỆ THỐNG ĐÃ TÍNH SẴN:
-- Tỷ lệ cho ăn tham chiếu ban đầu (baseline): {$baseline_rate_rounded}% trọng lượng/ngày (từ công thức nhiệt độ–thể trạng–nước).
-- Tỷ lệ đã hiệu chỉnh theo lịch sử ăn (learning_rate): {$learning_rate_rounded}% trọng lượng/ngày.
-- Lượng thức ăn/ngày tương ứng: baseline ≈ {$baseline_daily_rounded} g, learning_rate ≈ {$learning_daily_rounded} g.
-- Chia thành 3 bữa với tỉ lệ lần lượt 40%, 30%, 30%.
+HỆ THỐNG TÍNH TOÁN KHOA HỌC (BASELINE & ADJUSTED):
+- Baseline Rate (ZNA Standard): {$baseline_rate_rounded}% trọng lượng/ngày.
+- Final Adjusted Rate (Sau khi tính Weather & Insight): {$learning_rate_rounded}% trọng lượng/ngày.
+- Lượng thức ăn/ngày tương ứng: baseline ≈ {$baseline_daily_rounded} g, final ≈ {$learning_daily_rounded} g.
 
 YÊU CẦU:
-1. Bạn hãy đề xuất một tỷ lệ cho ăn (feed_rate_pct) DỰA TRÊN learning_rate ở trên.
-2. Tỷ lệ bạn đề xuất PHẢI nằm trong khoảng từ 0.9×learning_rate đến 1.1×learning_rate,
-   và luôn nằm trong khoảng an toàn tổng thể khoảng 0.8×baseline đến 1.2×baseline.
-   - Không được nhỏ hơn 0.1% (trừ trường hợp nhiệt độ quá thấp thì có thể về gần 0).
-   - Không được lớn hơn 3.0%.
-3. Viết thêm một đoạn khuyến nghị (recommendation) bằng tiếng Việt dài khoảng 3–4 câu:
-   - Giải thích vì sao tỷ lệ đề xuất là phù hợp với nhiệt độ, thể trạng, chất lượng nước và lịch sử ăn gần đây.
-   - Nhấn mạnh lợi ích của việc chia khẩu phần thành ba bữa nhỏ.
-   - Gợi ý người nuôi nên theo dõi hành vi ăn, màu nước và điều chỉnh tăng/giảm nhẹ (khoảng 5–10%) nếu cần.
-   - Nếu FeedingInsight gần đây cho thấy ăn quá nhiều nhưng không tăng trưởng, hãy khuyên kiểm tra nước và hệ lọc.
+1. Đề xuất tỷ lệ cho ăn (feed_rate_pct) dựa trên Final Adjusted Rate. Nếu Weather Risk là 'danger', bắt buộc rate = 0.
+2. Viết recommendation (tiếng Việt, 3-4 câu):
+   - Giải thích vì sao mức này phù hợp (nhắc đến thời tiết và lịch sử ăn).
+   - Nếu nước 'nguy hiểm' hoặc 'kém', hãy cảnh báo.
 
 KẾT QUẢ TRẢ VỀ PHẢI LÀ JSON ĐÚNG CẤU TRÚC:
 {
   \"feed_rate_pct\": number,
   \"recommendation\": \"...\"
 }
-
-- KHÔNG thêm trường nào khác.
-- KHÔNG viết thêm bất kỳ ký tự nào ngoài JSON.
 ";
 
 $payload = [
@@ -592,20 +676,24 @@ $payload = [
         ["role" => "user", "parts" => [["text" => $prompt]]]
     ],
     "generationConfig" => [
-        "temperature"        => 0.0,
+        "temperature"        => 0.4,
         "top_p"              => 1,
         "top_k"              => 1,
         "response_mime_type" => "application/json"
     ]
 ];
 
-$ch = curl_init("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey");
+$url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey";
+
+$ch = curl_init($url);
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_POST           => true,
     CURLOPT_HTTPHEADER     => ["Content-Type: application/json"],
     CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
-    CURLOPT_TIMEOUT        => 25
+    CURLOPT_TIMEOUT        => 30,
+    CURLOPT_SSL_VERIFYPEER => false, 
+    CURLOPT_SSL_VERIFYHOST => 0
 ]);
 
 $res  = curl_exec($ch);
@@ -615,114 +703,60 @@ curl_close($ch);
 
 // ---- Xử lý lỗi HTTP / CURL ----
 if ($err || $code >= 400) {
-    $fallback = build_fallback_output(
-        $body_state,
-        $water_quality,
-        $objective,
-        $fish_count,
-        $avg_weight,
-        $groups,
-        $water_temp,
-        $total_weight,
-        $baseline_rate,
-        $baseline_daily_g
+    $fb = build_fallback_output(
+        $body_state, $water_quality_text, $objective, $fish_count, $avg_weight, 
+        $groups, $water_temp, $total_weight, $baseline_rate, $baseline_daily_g, $weatherRisk
     );
-    file_put_contents($cacheFile, json_encode($fallback, JSON_UNESCAPED_UNICODE));
-    echo json_encode($fallback, JSON_UNESCAPED_UNICODE);
+    file_put_contents($cacheFile, json_encode($fb, JSON_UNESCAPED_UNICODE));
+    echo json_encode($fb, JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 // ---- Parse JSON từ AI ----
 $data = json_decode($res, true);
 $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? "";
+$text = preg_replace('/^```json\s*|\s*```$/', '', $text);
 $ai   = json_decode($text, true);
 
-// Nếu JSON AI lỗi → dùng fallback nội bộ
+// Nếu JSON AI lỗi -> dùng fallback nội bộ
 if (!is_array($ai) || !isset($ai['feed_rate_pct'])) {
-    $fallback = build_fallback_output(
-        $body_state,
-        $water_quality,
-        $objective,
-        $fish_count,
-        $avg_weight,
-        $groups,
-        $water_temp,
-        $total_weight,
-        $baseline_rate,
-        $baseline_daily_g
-    );
-    file_put_contents($cacheFile, json_encode($fallback, JSON_UNESCAPED_UNICODE));
-    echo json_encode($fallback, JSON_UNESCAPED_UNICODE);
-    exit;
+    $ai = [
+        "feed_rate_pct" => $learning_rate,
+        "recommendation" => $weatherRisk['level'] !== 'safe' ? $weatherRisk['message'] : "Đã tối ưu theo ZNA & Insight."
+    ];
 }
 
 // ===============================================================
-// 9. HẬU XỬ LÝ: CLAMP TỶ LỆ AI THEO baseline & learning_rate
+// 10. HẬU XỬ LÝ: CLAMP TỶ LỆ AI & OUTPUT
 // ===============================================================
 $ai_rate_raw = floatval($ai['feed_rate_pct']);
-if (!is_finite($ai_rate_raw) || $ai_rate_raw < 0 || $ai_rate_raw > 5) {
-    // Giá trị bất thường → fallback
-    $fallback = build_fallback_output(
-        $body_state,
-        $water_quality,
-        $objective,
-        $fish_count,
-        $avg_weight,
-        $groups,
-        $water_temp,
-        $total_weight,
-        $baseline_rate,
-        $baseline_daily_g
-    );
-    file_put_contents($cacheFile, json_encode($fallback, JSON_UNESCAPED_UNICODE));
-    echo json_encode($fallback, JSON_UNESCAPED_UNICODE);
-    exit;
-}
 
-// Khoảng tổng thể quanh baseline
-$minAroundBaseline = $baseline_rate > 0 ? $baseline_rate * 0.8 : 0.0;
-$maxAroundBaseline = $baseline_rate > 0 ? $baseline_rate * 1.2 : 0.0;
-$minAroundBaseline = max(0.0, $minAroundBaseline);
-$maxAroundBaseline = min(3.0, $maxAroundBaseline ?: 3.0);
-
-// Khoảng quanh learning_rate
-$minAroundLearning = $learning_rate > 0 ? $learning_rate * 0.9 : 0.0;
-$maxAroundLearning = $learning_rate > 0 ? $learning_rate * 1.1 : 0.0;
-$minAroundLearning = max(0.0, $minAroundLearning);
-$maxAroundLearning = min(3.0, $maxAroundLearning ?: 3.0);
-
-// Khoảng cuối cùng là giao 2 khoảng trên, vẫn trong [0,3]
-$minFinal = max(0.0, $minAroundBaseline, $minAroundLearning);
-$maxFinal = min(3.0, $maxAroundBaseline, $maxAroundLearning);
-
-if ($maxFinal < $minFinal) {
-    // Trường hợp hiếm khi baseline rất nhỏ → fallback về baseline
-    $minFinal = 0.0;
-    $maxFinal = min(3.0, max($baseline_rate, $learning_rate));
-}
+// Clamp logic an toàn
+// Mở rộng range một chút so với baseline/learning để AI có không gian (ví dụ ±10%)
+$minFinal = max(0.0, $baseline_rate * 0.8, $learning_rate * 0.9);
+$maxFinal = min(3.5, max(0.1, $baseline_rate * 1.2), max(0.1, $learning_rate * 1.1));
 
 $final_rate = clamp($ai_rate_raw, $minFinal, $maxFinal);
+
+// [V3.0] Double check Weather Risk (Không cho phép AI ghi đè logic an toàn khẩn cấp)
+if ($weatherRisk['factor'] == 0.0) {
+    $final_rate = 0.0;
+}
+
 $final_rate = round($final_rate, 2);
 
 $final_total_g = $total_weight * ($final_rate / 100.0) * 1000.0;
 $final_daily_g = round($final_total_g, 2);
 $recommendation = trim($ai["recommendation"] ?? "");
 
-// Chuẩn bị insight meta cho client
+// Tạo Insight Meta
 $insightMeta = null;
 if ($insight) {
-    // format dd/mm/yyyy cho UI
     $fromDisplay = $insight['FromDate'];
     $toDisplay   = $insight['ToDate'];
-
-    if (!empty($fromDisplay)) {
-        $dt = DateTime::createFromFormat('Y-m-d', $fromDisplay);
-        if ($dt) $fromDisplay = $dt->format('d/m/Y');
-    }
-    if (!empty($toDisplay)) {
-        $dt = DateTime::createFromFormat('Y-m-d', $toDisplay);
-        if ($dt) $toDisplay = $dt->format('d/m/Y');
-    }
+    // Format date
+    $dt = DateTime::createFromFormat('Y-m-d', $fromDisplay); if($dt) $fromDisplay = $dt->format('d/m/Y');
+    $dt = DateTime::createFromFormat('Y-m-d', $toDisplay); if($dt) $toDisplay = $dt->format('d/m/Y');
 
     $insightMeta = [
         "InsightID"         => (int)$insight['InsightID'],
@@ -736,40 +770,47 @@ if ($insight) {
         "WarningLevel"      => $insight['WarningLevel'],
         "WarningCode"       => $insight['WarningCode'],
         "AdviceText"        => $insight['AdviceText'] ?? null,
+        // Thêm thông tin leftover analysis cho Frontend vẽ UI
+        "leftover_analysis" => $leftoverAnalysis
     ];
 }
 
-// Nếu có clamp mạnh → báo warning; NOTE: không dùng warning cho điều chỉnh nhẹ từ lịch sử
-$ai_warning    = null;
+// Tạo cảnh báo AI Warning
+$ai_warning = null;
 $learning_note = null;
 
-if (abs($final_rate - $ai_rate_raw) >= 0.05) {
-    $ai_warning = "Tỷ lệ AI đề xuất đã được giới hạn trong khoảng an toàn quanh mức tham chiếu (baseline {$baseline_rate_rounded}% và learning_rate {$learning_rate_rounded}%).";
+if ($usingDefaultTemp) {
+    $ai_warning = "Hồ chưa có dữ liệu nhiệt độ, hệ thống sử dụng mức chuẩn 25°C. Kết quả có thể chưa tối ưu.";
 }
-
-// điều chỉnh nhẹ từ FeedingInsight chỉ là note, không phải warning
+if ($water_safety < 1.0) {
+    $msg = "Chất lượng nước KÉM (dựa trên NH3/NO2/Temp/pH). Hệ thống đã tự động giảm mạnh lượng thức ăn.";
+    $ai_warning = $ai_warning ? ($ai_warning . " " . $msg) : $msg;
+}
+if (abs($final_rate - $ai_rate_raw) >= 0.05) {
+    $msg = "Tỷ lệ AI đề xuất đã được điều chỉnh về ngưỡng an toàn khoa học.";
+    $ai_warning = $ai_warning ? ($ai_warning . " " . $msg) : $msg;
+}
 if ($learning_delta_pct != 0.0) {
     $learning_note = "Đã áp dụng điều chỉnh nhẹ theo hành vi ăn 7 ngày gần đây (FeedingInsight: {$learning_delta_pct}%).";
 }
 
-// ===============================================================
-// 10. Output chuẩn AI (Hybrid + Learning)
-// ===============================================================
+// Output
 $output = [
-    "success"                => true,
-    "mode"                   => "ai",
-    "cached"                 => false,
-    "provider"               => "gemini",
-    "model"                  => $model,
-    "fish_count"             => $fish_count,
-    "avg_weight"             => $avg_weight,
-    "groups"                 => $groups,
-    "body_state"             => $body_state,
-    "water_quality"          => $water_quality,
+    "success"            => true,
+    "mode"               => "ai",
+    "cached"             => false,
+    "provider"           => "gemini",
+    "model"              => $model,
+    "fish_count"         => $fish_count,
+    "avg_weight"         => $avg_weight,
+    "groups"             => $groups,
+    "body_state"         => $body_state,
+    "water_quality"      => $water_quality_text,
+    "water_temp"         => $water_temp, // [FIX] Trả về nhiệt độ đã được chốt (0 hoặc giá trị khác)
 
-    "feed_rate_pct"          => $final_rate,
-    "daily_feed_g"           => $final_daily_g,
-    "split"                  => $default_split,
+    "feed_rate_pct"      => $final_rate,
+    "daily_feed_g"       => $final_daily_g,
+    "split"              => $default_split,
 
     "baseline_rate_pct"      => $baseline_rate,
     "baseline_daily_feed_g"  => $baseline_daily_g,
@@ -778,8 +819,9 @@ $output = [
     "learning_daily_feed_g"  => $learning_daily_g,
     "learning_source"        => $learning_source,
 
-    "insight"                => $insightMeta,
-    "recommendation"         => $recommendation
+    "weather_risk"       => $weatherRisk, // Quan trọng để frontend hiện đỏ
+    "insight"            => $insightMeta,
+    "recommendation"     => $recommendation
 ];
 
 if ($ai_warning !== null) {

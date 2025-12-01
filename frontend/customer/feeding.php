@@ -243,5 +243,5 @@ include '../../includes/navbar.php';
 
 <!-- jQuery phải đứng trước feeding.js -->
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="/HeThongChamSocCaKoi/assets/js/customer/feeding.js?v=3"></script>
+<script src="/HeThongChamSocCaKoi/assets/js/customer/feeding.js?v=<?php echo time(); ?>"></script>
 <?php include '../../includes/footer.php'; ?>

@@ -882,3 +882,30 @@ CREATE TABLE CustomerTransactions (
     INDEX (UserID),
     INDEX (Type)
 );
+
+-- ============================================================
+-- CẬP NHẬT DATABASE ĐỂ VÁ 5 LỖ HỔNG LOGIC
+-- ============================================================
+
+-- 1. Hỗ trợ Lỗ hổng 5 (Yếu tố môi trường/Thời tiết)
+-- Thêm cột lưu tình trạng thời tiết lúc tạo kế hoạch để AI học sau này
+ALTER TABLE FeedingPlan 
+ADD COLUMN WeatherCondition VARCHAR(50) DEFAULT NULL AFTER WaterTemp;
+-- Ví dụ values: 'sunny', 'rain', 'storm', 'overcast'
+
+-- 2. Hỗ trợ Lỗ hổng 3 (Chu kỳ kế hoạch - Copy Plan)
+-- Thêm cột TemplateID để biết Plan này được clone từ Plan gốc nào (nếu có)
+ALTER TABLE FeedingPlan 
+ADD COLUMN TemplateID INT DEFAULT NULL AFTER PlanID;
+
+-- 3. Hỗ trợ Lỗ hổng 4 (Dữ liệu cũ - Stale Data)
+-- Đảm bảo bảng KoiGrowthHistory có index tốt để query ngày cân gần nhất nhanh chóng
+-- (Đã có INDEX(FishID), thêm INDEX(MeasuredAt) để filter ngày nhanh hơn)
+ALTER TABLE KoiGrowthHistory
+ADD INDEX idx_measured_at (MeasuredAt);
+
+-- 4. Bổ sung cho Lỗ hổng 2 (Time Travel)
+-- Thêm cột PlanningDate vào FeedingPlan để biết Plan này dành cho ngày nào
+-- (Mặc định là CreatedAt, nhưng có thể user tạo tối nay cho ngày mai)
+ALTER TABLE FeedingPlan
+ADD COLUMN PlanningDate DATE DEFAULT (CURRENT_DATE) AFTER PondID;
