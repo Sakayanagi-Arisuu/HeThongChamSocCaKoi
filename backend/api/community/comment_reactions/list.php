@@ -12,8 +12,34 @@ if (!in_array($type, $valid, true)) {
     exit;
 }
 
+// Hàm kiểm tra trạng thái theo dõi (sử dụng CommunityFollow)
+function checkIfFollowing($followerId, $targetId) {
+    global $conn;
+    
+    if (!$followerId || !$targetId || $followerId == $targetId) {
+        return false;
+    }
+    
+    try {
+        // Kiểm tra trong bảng CommunityFollow
+        $sql = "SELECT 1 FROM CommunityFollow WHERE FollowerID = ? AND FollowingID = ?";
+        $stmt = $conn->prepare($sql);
+        $stmt->bind_param("ii", $followerId, $targetId);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
+        return $result->num_rows > 0;
+        
+    } catch (mysqli_sql_exception $e) {
+        error_log("Error checking follow status: " . $e->getMessage());
+        return false;
+    }
+}
+
 try {
     mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+    $currentUserId = $_SESSION['user_id'] ?? 0;
 
     // Lấy danh sách user theo type
     if ($type === 'all') {
@@ -43,7 +69,17 @@ try {
 
     $users = [];
     while ($row = $rs->fetch_assoc()) {
-        $users[] = $row;
+        // Kiểm tra trạng thái theo dõi cho mỗi user
+        $isFollowing = checkIfFollowing($currentUserId, $row['UserID']);
+        
+        $users[] = [
+            'UserID' => $row['UserID'],
+            'Username' => $row['Username'],
+            'FullName' => $row['FullName'],
+            'AvatarURL' => $row['AvatarURL'],
+            'Type' => $row['Type'],
+            'IsFollowing' => $isFollowing
+        ];
     }
 
     // Tổng số reaction
@@ -66,12 +102,12 @@ try {
         $total += intval($row['Cnt']);
     }
 
-    // reaction của user
+    // reaction của user hiện tại
     $userReact = null;
-    if (isset($_SESSION['user_id'])) {
+    if ($currentUserId) {
         $sql3 = "SELECT Type FROM CommunityCommentReaction WHERE CommentID=? AND UserID=?";
         $st3 = $conn->prepare($sql3);
-        $st3->bind_param("ii", $commentId, $_SESSION['user_id']);
+        $st3->bind_param("ii", $commentId, $currentUserId);
         $st3->execute();
         $rs3 = $st3->get_result();
         if ($r3 = $rs3->fetch_assoc()) {
@@ -85,9 +121,12 @@ try {
         'users' => $users,
         'summary' => $summary,
         'total' => $total,
-        'userReact' => $userReact
+        'userReact' => $userReact,
+        'currentUserId' => $currentUserId
     ]);
 
 } catch (Throwable $e) {
-    echo json_encode(['error' => $e->getMessage()]);
+    error_log("Error in comment_reactions/list.php: " . $e->getMessage());
+    echo json_encode(['success' => false, 'error' => 'Lỗi server: ' . $e->getMessage()]);
 }
+?>

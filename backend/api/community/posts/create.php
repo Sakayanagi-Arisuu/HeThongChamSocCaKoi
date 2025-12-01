@@ -52,13 +52,14 @@ try {
   // UPLOAD MEDIA
   if ($hasFile) {
 
-    // ĐÚNG ROOT (không được thêm /HeThongChamSocCaKoi phía trước)
+    // Thư mục gốc upload (KHÔNG thêm /frontend/community phía trước)
     $uploadRoot = $_SERVER['DOCUMENT_ROOT'] . "/HeThongChamSocCaKoi/uploads/community/";
 
     if (!is_dir($uploadRoot)) {
       mkdir($uploadRoot, 0777, true);
     }
 
+    // Cho phép ảnh + video
     $allowedExt = ['jpg','jpeg','png','gif','webp','mp4','mov','avi','mkv','webm'];
 
     $mediaNames = $_FILES['media']['name'];
@@ -83,7 +84,7 @@ try {
 
       if (!move_uploaded_file($tmp, $dest)) continue;
 
-      // ĐƯỜNG DẪN WEB CHUẨN (không có frontend/community)
+      // ĐƯỜNG DẪN WEB CHUẨN
       $webPath = "/HeThongChamSocCaKoi/uploads/community/" . $safeName;
 
       $ins = $conn->prepare("

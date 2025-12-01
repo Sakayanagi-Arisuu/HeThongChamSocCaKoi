@@ -52,34 +52,57 @@
   }
 
   /* ========= Khởi động ========= */
-  document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", () => {
+    // Thiết lập placeholder cho input khi người dùng đã đăng nhập
     const postInput = document.getElementById("community-content");
     if (postInput && window.CURRENT_USERNAME) {
         postInput.placeholder = `${window.CURRENT_USERNAME}, bạn đang nghĩ gì?`;
     }
+
+    // Lấy form và thiết lập sự kiện submit - CHỈ KHI FORM TỒN TẠI
     const form = document.getElementById("community-post-form");
+    if (form) {
+        form.addEventListener("submit", submitCommunityPost);
+    }
+
+    // Lắng nghe sự kiện change media - CHỈ KHI INPUT TỒN TẠI  
     const mediaInput = document.getElementById("community-media");
+    if (mediaInput) {
+        mediaInput.addEventListener("change", function() {
+            // Gộp file cũ + file mới
+            window.SELECTED_FILES = window.SELECTED_FILES.concat(Array.from(this.files));
+            renderCreatePreview();
+            // Reset input để có thể chọn lại cùng 1 file
+            this.value = "";
+        });
+    }
 
-    if (mediaInput) mediaInput.addEventListener("change", previewMedia);
+    // Khởi tạo thông báo - CHỈ KHI CÓ NÚT THÔNG BÁO
+    const notifyBtn = document.getElementById("community-notify-btn");
+    if (notifyBtn) {
+        initNotifications();
+    }
 
-    // Tab feed
-    document.querySelectorAll(".feed-tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const scope = btn.dataset.scope || "all";
-        document
-          .querySelectorAll(".feed-tab-btn")
-          .forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        loadCommunityFeed(1, scope);
-      });
-    });
+    // Tab feed - CHỈ KHI CÓ TAB
+    const tabButtons = document.querySelectorAll(".feed-tab-btn");
+    if (tabButtons.length > 0) {
+        tabButtons.forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const scope = btn.dataset.scope || "all";
+                // Đổi tab hoạt động
+                document.querySelectorAll(".feed-tab-btn").forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+                loadCommunityFeed(1, scope);
+            });
+        });
+    }
 
-    // Notifications
-    initNotifications();
-
-    // Load feed ban đầu
-    loadCommunityFeed();
-  });
+    // ⭐ QUAN TRỌNG: Load feed ban đầu - CHỈ KHI CÓ FEED
+    const feed = document.getElementById("community-feed");
+    if (feed) {
+        loadCommunityFeed();
+    }
+});
 
   // Đổi trạng thái nút gửi comment theo nội dung input
   document.addEventListener("input", function (e) {
@@ -177,11 +200,17 @@
   }
 
   /* ========= Tooltip REACTION cho COMMENT ========= */
-  async function showCommentReactionUsersTooltip(commentId, type, ev) {
+async function showCommentReactionUsersTooltip(commentId, type, ev) {
     clearTimeout(tooltipTimeout);
 
     const tooltip = document.getElementById("reaction-tooltip");
     const icon = ev.target.closest(".cmt-react-icon");
+    
+    if (!icon) {
+        console.error("Không tìm thấy icon reaction");
+        return;
+    }
+    
     const rect = icon.getBoundingClientRect();
 
     tooltip.style.display = "block";
@@ -189,49 +218,229 @@
 
     await new Promise(requestAnimationFrame);
 
-    const res = await fetch(
-      `${BASE_URL}/backend/api/community/comment_reactions/list.php?comment_id=${commentId}&type=${type}`
-    );
-    const data = await res.json();
+    try {
+        const url = `${BASE_URL}/backend/api/community/comment_reactions/list.php?comment_id=${commentId}&type=${type}`;
+        const res = await fetch(url);
+        
+        if (!res.ok) {
+            throw new Error(`HTTP error! status: ${res.status}`);
+        }
+        
+        const data = await res.json();
 
-    const reactionNames = {
-      like: "Thích",
-      love: "Yêu thích",
-      care: "Thương thương",
-      haha: "Haha",
-      wow: "Wow",
-      sad: "Buồn",
-      angry: "Phẫn nộ",
-    };
+        // Kiểm tra dữ liệu trả về
+        if (!data.success) {
+            tooltip.innerHTML = `<div class="tooltip-error">Lỗi: ${data.error || 'Không thể tải dữ liệu'}</div>`;
+            return;
+        }
 
-    const title = `<div class="tooltip-title">${
-      reactionNames[type] || "Cảm xúc"
-    }</div>`;
-    const divider = `<div class="tooltip-divider"></div>`;
+        const reactionNames = {
+            like: "Thích",
+            love: "Yêu thích", 
+            care: "Thương thương",
+            haha: "Haha",
+            wow: "Wow",
+            sad: "Buồn",
+            angry: "Phẫn nộ",
+        };
 
-    let users = "";
-    if (!data.users.length) {
-      users = "<div class='tooltip-user'>Không có ai</div>";
-    } else {
-      users = data.users
-        .slice(0, 30)
-        .map(
-          (u) =>
-            `<div class="tooltip-user">${displayName(u)}</div>`
-        )
-        .join("");
+        const title = `<div class="tooltip-title">${reactionNames[type] || "Cảm xúc"}</div>`;
+        const divider = `<div class="tooltip-divider"></div>`;
+
+        let users = "";
+        
+        // Kiểm tra data.users có tồn tại và là mảng
+        if (data.users && Array.isArray(data.users) && data.users.length > 0) {
+            users = data.users
+                .slice(0, 30)
+                .map(u => `<div class="tooltip-user">${displayName(u)}</div>`)
+                .join("");
+        } else {
+            users = "<div class='tooltip-user'>Không có ai</div>";
+        }
+
+        tooltip.innerHTML = title + divider + users;
+
+        await new Promise(requestAnimationFrame);
+
+        const tWidth = tooltip.offsetWidth;
+        const tHeight = tooltip.offsetHeight;
+
+        tooltip.style.left = Math.min(rect.left + rect.width / 2 - tWidth / 2, window.innerWidth - tWidth - 10) + "px";
+        tooltip.style.top = rect.top - tHeight - 10 + "px";
+
+    } catch (error) {
+        console.error("Lỗi khi tải tooltip:", error);
+        tooltip.innerHTML = `<div class="tooltip-error">Lỗi tải dữ liệu</div>`;
+    }
+}
+// Hiển thị reaction picker khi hover vào icon reaction
+function openCommentReactionPicker(commentId, ev) {
+    const picker = document.getElementById(`cmt-react-picker-${commentId}`);
+    if (picker) picker.classList.add("show");
+}
+
+// Ẩn reaction picker khi di chuột ra ngoài
+function closeCommentReactionPicker(commentId) {
+    const picker = document.getElementById(`cmt-react-picker-${commentId}`);
+    if (picker) picker.classList.remove("show");
+}
+
+// Thêm reaction vào comment
+
+async function toggleCommentReaction(commentId, type) {
+    try {
+        console.log("🟡 Toggle comment reaction:", commentId, type);
+        
+        const res = await fetch("/HeThongChamSocCaKoi/backend/api/community/comment_reactions/toggle.php", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+            body: `comment_id=${encodeURIComponent(commentId)}&type=${encodeURIComponent(type)}`
+        });
+
+        console.log("🟡 Response status:", res.status, res.statusText);
+        
+        if (!res.ok) {
+            throw new Error(`HTTP error! status: ${res.status}`);
+        }
+
+        const data = await res.json();
+        console.log("🟢 API Response:", data);
+        
+        if (!data.success) {
+            throw new Error(data.error || "Không thể cập nhật cảm xúc.");
+        }
+
+        console.log("🟢 Updating UI for comment:", commentId);
+        updateCommentReactionUI(commentId, data);
+
+    } catch (err) {
+        console.error("🔴 Lỗi toggle comment reaction:", err);
+        alert("Lỗi: " + err.message);
+    }
+}
+function updateFollowButtonInPopup(userId, isFollowing) {
+    const followButton = document.getElementById(`follow-btn-${userId}`);
+    if (followButton) {
+        followButton.classList.toggle("following", isFollowing);
+        followButton.textContent = isFollowing ? "Đang theo dõi" : "Theo dõi";
+    }
+}
+// Cập nhật UI reaction cho comment
+function updateCommentReactionUI(commentId, data) {
+    console.log("Updating comment reaction UI:", commentId, data);
+    
+    const comment = document.querySelector(`#comment-${commentId}`);
+    if (!comment) {
+        console.error("Không tìm thấy comment:", commentId);
+        return;
     }
 
-    tooltip.innerHTML = title + divider + users;
+    const reactIconMap = {
+        like: `${BASE_URL}/assets/images/like.png`,
+        love: `${BASE_URL}/assets/images/love.png`,
+        care: `${BASE_URL}/assets/images/care.png`,
+        haha: `${BASE_URL}/assets/images/haha.png`,
+        wow: `${BASE_URL}/assets/images/wow.png`,
+        sad: `${BASE_URL}/assets/images/sad.png`,
+        angry: `${BASE_URL}/assets/images/angry.png`,
+    };
 
-    await new Promise(requestAnimationFrame);
+    const reactTextMapLocal = {
+        like: "Thích",
+        love: "Yêu thích",
+        care: "Thương thương",
+        haha: "Haha",
+        wow: "Wow",
+        sad: "Buồn",
+        angry: "Tức giận",
+    };
 
-    const tWidth = tooltip.offsetWidth;
-    const tHeight = tooltip.offsetHeight;
+    const reactColorMapLocal = {
+        like: "#2078f4",
+        love: "#f53b57",
+        care: "#f7b125",
+        haha: "#f7b125",
+        wow: "#f7b125",
+        sad: "#f7b125",
+        angry: "#e03023",
+    };
 
-    tooltip.style.left = rect.left + rect.width / 2 - tWidth / 2 + "px";
-    tooltip.style.top = rect.top - tHeight - 10 + "px";
-  }
+    const type = (data.userReact || "").trim().toLowerCase();
+
+    // Cập nhật nút "Thích"
+    const btn = comment.querySelector(".cmt-action-like");
+    if (btn) {
+        // Xóa tất cả nội dung cũ
+        btn.innerHTML = '';
+        
+        // Tạo icon
+        const iconImg = document.createElement("img");
+        iconImg.className = "icon-sm";
+        
+        // Tạo span cho text
+        const labelSpan = document.createElement("span");
+        
+        if (!type) {
+            // Không có reaction
+            iconImg.src = `${BASE_URL}/assets/images/like-outline.png`;
+            labelSpan.textContent = " Thích";
+            labelSpan.style.color = "#6b6b6b";
+            btn.classList.remove("active");
+        } else {
+            // Có reaction
+            iconImg.src = reactIconMap[type] || `${BASE_URL}/assets/images/like.png`;
+            labelSpan.textContent = " " + (reactTextMapLocal[type] || "Thích");
+            labelSpan.style.color = reactColorMapLocal[type] || "#2078f4";
+            btn.classList.add("active");
+        }
+        
+        btn.appendChild(iconImg);
+        btn.appendChild(labelSpan);
+    }
+
+    // Cập nhật vùng hiển thị reaction icons
+    let display = comment.querySelector(".comment-react-right");
+    if (!display) {
+        // Tạo mới nếu chưa có
+        const commentFooter = comment.querySelector(".comment-footer");
+        if (commentFooter) {
+            display = document.createElement("div");
+            display.className = "comment-react-right";
+            display.id = `cmt-react-${commentId}`;
+            commentFooter.appendChild(display);
+        }
+    }
+
+    if (display) {
+        let html = "";
+        
+        // Hiển thị icon reaction nếu có
+        if (data.total > 0 && data.summary) {
+            // Lọc các reaction có số lượng > 0
+            const activeReactions = Object.entries(data.summary)
+                .filter(([_, count]) => count > 0)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 3);
+
+            activeReactions.forEach(([reactType]) => {
+                html += `
+                    <img class="cmt-react-icon"
+                        src="${reactIconMap[reactType]}"
+                        onmouseenter="showCommentReactionUsersTooltip(${commentId}, '${reactType}', event)"
+                        onmouseleave="hideReactionUsersTooltip()"
+                        onclick="openCommentReactionUserModal(${commentId}, '${reactType}')">
+                `;
+            });
+            
+            html += `<span class="react-total">${data.total}</span>`;
+        }
+        
+        display.innerHTML = html;
+    }
+
+    console.log("Comment reaction UI updated successfully");
+}
 
   function hideReactionUsersTooltip() {
     tooltipTimeout = setTimeout(() => {
@@ -241,45 +450,43 @@
   }
 
   /* ========= Load feed ========= */
-  async function loadCommunityFeed(page = 1, scope = COMMUNITY_SCOPE) {
+ /* ========= Load feed ========= */
+async function loadCommunityFeed(page = 1, scope = COMMUNITY_SCOPE) {
     COMMUNITY_SCOPE = scope;
     const feed = document.getElementById("community-feed");
-    if (!feed) return;
+    if (!feed) return; // ⭐ DI CHUYỂN DÒNG NÀY LÊN ĐẦU
+    
     feed.innerHTML = `<p class="feed-loading">Đang tải bài viết...</p>`;
 
     try {
-      const res = await fetch(
-        `${BASE_URL}/backend/api/community/posts/list.php?page=${page}&scope=${encodeURIComponent(
-          scope
-        )}`
-      );
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
+        const res = await fetch(
+            `${BASE_URL}/backend/api/community/posts/list.php?page=${page}&scope=${encodeURIComponent(scope)}`
+        );
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
 
-      const posts = data.posts || [];
-      if (!posts.length) {
-        feed.innerHTML = `<div class="empty-feed">
-          <svg width="80" height="64" viewBox="0 0 24 24"><path fill="#cfd8dc" d="M5 20h14a2 2 0 0 0 2-2v-7h-4l-2-3H9L7 11H3v7a2 2 0 0 0 2 2"/></svg>
-          <h3>Chưa có bài viết nào.</h3>
-          <p>Hãy là người đầu tiên chia sẻ câu chuyện về hồ Koi của bạn!</p>
-        </div>`;
-        return;
-      }
+        const posts = data.posts || [];
+        if (!posts.length) {
+            feed.innerHTML = `<div class="empty-feed">
+                <svg width="80" height="64" viewBox="0 0 24 24"><path fill="#cfd8dc" d="M5 20h14a2 2 0 0 0 2-2v-7h-4l-2-3H9L7 11H3v7a2 2 0 0 0 2 2"/></svg>
+                <h3>Chưa có bài viết nào.</h3>
+                <p>Hãy là người đầu tiên chia sẻ câu chuyện về hồ Koi của bạn!</p>
+            </div>`;
+            return;
+        }
 
-      feed.innerHTML = posts.map(renderPostCard).join("");
-      window._communityPosts = {};
-      posts.forEach(p => window._communityPosts[p.PostID] = p);
+        feed.innerHTML = posts.map(renderPostCard).join("");
+        window._communityPosts = {};
+        posts.forEach(p => window._communityPosts[p.PostID] = p);
 
-      // ⭐ FIX FOLLOW BUTTON NOT WORKING
-      if (typeof attachFollowEventHandlers === "function") {
-          attachFollowEventHandlers();
-      }
+        // ⭐ FIX FOLLOW BUTTON NOT WORKING
+        if (typeof attachFollowEventHandlers === "function") {
+            attachFollowEventHandlers();
+        }
     } catch (e) {
-      feed.innerHTML = `<p class="feed-error">Lỗi tải dữ liệu: ${escapeHtml(
-        e.message
-      )}</p>`;
+        feed.innerHTML = `<p class="feed-error">Lỗi tải dữ liệu: ${escapeHtml(e.message)}</p>`;
     }
-  }
+}
 
   function renderReactionIcons(summary, postId) {
     if (!summary || Object.keys(summary).length === 0) return "";
@@ -312,7 +519,8 @@
   }
 
   /* ========= Render COMMENT ITEM dùng chung ========= */
-  function renderCommentItem(c, postId) {
+  // Render một comment item (một bình luận)
+function renderCommentItem(c, postId) {
     const cu = c.user || {};
     const name = displayName(cu);
     const avatarUrl = buildAvatarURL(cu);
@@ -332,6 +540,7 @@
       angry: `${BASE_URL}/assets/images/angry.png`,
     };
 
+    // Hiển thị biểu cảm trong comment
     const reactIconsHtml =
       total > 0
         ? Object.entries(sum)
@@ -352,24 +561,19 @@
     return `
     <div class="comment-item" id="comment-${c.CommentID}">
       <div class="comment-avatar">
-          ${
-            avatarUrl
-              ? `
-              <img class="comment-avatar-img"
-                  src="${avatarUrl}"
-                  onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+          ${avatarUrl
+            ? `
+            <img class="comment-avatar-img"
+                src="${avatarUrl}"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
           `
-              : ""
-          }
-          <div class="avatar-circle" style="${
-            avatarUrl ? "display:none;" : ""
-          }">
+            : ""}
+          <div class="avatar-circle" style="${avatarUrl ? "display:none;" : ""}">
               ${firstChar}
           </div>
       </div>
 
       <div class="comment-body">
-
         <div class="comment-bubble">
           <div class="comment-name">${escapeHtml(name)}</div>
           <div class="comment-text">${escapeHtml(c.Content)}</div>
@@ -380,26 +584,15 @@
             <span class="comment-time">${escapeHtml(ctime)}</span>
 
             <div class="cmt-like-wrap">
-              <span class="cmt-action cmt-action-like ${
-                c.reactions && c.reactions.user ? "active" : ""
-              }"
-                    style="${
-                      c.reactions && c.reactions.user
-                        ? `color:${reactColorMap[c.reactions.user]}`
-                        : ""
-                    }"
+              <span class="cmt-action cmt-action-like ${c.reactions && c.reactions.user ? "active" : ""}"
+                    style="${c.reactions && c.reactions.user ? `color:${reactColorMap[c.reactions.user]}` : ""}"
                     onmouseenter="openCommentReactionPicker(${c.CommentID}, event)"
                     onclick="toggleCommentReaction(${c.CommentID}, 'like')">
-                    ${
-                      c.reactions && c.reactions.user
-                        ? reactTextMap[c.reactions.user]
-                        : "Thích"
-                    }
+                    ${c.reactions && c.reactions.user ? reactTextMap[c.reactions.user] : "Thích"}
               </span>
 
               <div class="cmt-react-picker" id="cmt-react-picker-${c.CommentID}"
                   onmouseleave="closeCommentReactionPicker(${c.CommentID})">
-
                 ${["like", "love", "care", "haha", "wow", "sad", "angry"]
                   .map(
                     (t) => `
@@ -413,8 +606,7 @@
               </div>
             </div>
 
-            <span class="cmt-action"
-                  onclick="showReplyBox(${c.CommentID}, ${postId})">
+            <span class="cmt-action" onclick="showReplyBox(${c.CommentID}, ${postId})">
               Trả lời
             </span>
           </div>
@@ -425,14 +617,10 @@
           </div>
         </div>
 
-        ${
-          replyCount > 0
-            ? `
+        ${replyCount > 0 ? `
           <div class="view-replies" onclick="loadReplies(${c.CommentID})">
             Xem ${replyCount} phản hồi
-          </div>`
-            : ""
-        }
+          </div>` : ""}
 
         <div class="reply-list" id="reply-list-${c.CommentID}"></div>
 
@@ -449,7 +637,8 @@
 
       </div>
     </div>`;
-  }
+}
+
 
   /* ========= REACTION POPUP cho POST ========= */
   async function openReactionUserModal(postId, typeClicked = "all") {
@@ -541,8 +730,9 @@
 
     listWrap.innerHTML = data.users
     .map((u) => {
-      const name = displayName(u);
-      const avatar =
+        const name = displayName(u); // ✅ SỬA: 'u' thay vì 'user'
+        console.log("🔍 Display name result:", name);
+        const avatar =
         u.AvatarURL && u.AvatarURL.trim() !== ""
           ? `${BASE_URL}/uploads/avatars/${u.AvatarURL}`
           : null;
@@ -588,7 +778,7 @@
         </div>`;
     })
     .join("");
-  }
+}
 
   function closeFbReactionPopup() {
     document.getElementById("fb-reaction-popup").classList.remove("show");
@@ -641,8 +831,21 @@ function renderPostMediaLayout(media, postId) {
     return html;
 }
   /* ========= Render post ========= */
-  function renderPostCard(post) {
+ function renderPostCard(post) {
     const user = post.user || {};
+    
+    // 🟢 DEBUG CHI TIẾT
+    console.log("🎨 Rendering post - User data:", user);
+    console.log("🎨 FullName:", user.FullName);
+    console.log("🎨 Username:", user.Username);
+    
+    const name = displayName(user);
+    console.log("🎨 displayName result:", name);
+    
+    // 🟢 TEST TRỰC TIẾP
+    const testName = user.Username || user.FullName || "Người dùng";
+    console.log("🎨 Direct test result:", testName);
+    
     const media = post.media || [];
     const reactions = post.reactions || {};
     const comments = post.comments || { total: 0, items: [] };
@@ -951,8 +1154,8 @@ function renderPostMediaLayout(media, postId) {
           <div class="post-meta">
             <div class="post-author">
               <span class="author-name" onclick="openUserProfile('${user.Username}')">
-                ${escapeHtml(displayName(user))}
-              </span>
+                ${escapeHtml(user.Username)} 
+            </span>
               ${
                 user.Role
                   ? `<span class="author-role role-${escapeHtml(user.Role.toLowerCase())}">
@@ -1094,9 +1297,14 @@ function renderPostMediaLayout(media, postId) {
     }
   }
 
-  function openUserProfile(username) {
+ function openUserProfile(username) {
+  // 🟢 NẾU LÀ CHÍNH MÌNH THÌ KHÔNG CẦN USERNAME
+  if (username === window.CURRENT_USERNAME) {
+    window.location.href = `${BASE_URL}/frontend/community/user_posts.php`;
+  } else {
     window.location.href = `${BASE_URL}/frontend/community/user_posts.php?u=${encodeURIComponent(username)}`;
   }
+}
 
 function getMediaGridClass(count) {
     if (count === 1) return "grid-1";
@@ -1106,40 +1314,144 @@ function getMediaGridClass(count) {
     if (count >= 5) return "grid-many";
     return "";
 }
-  /* ========= Preview media upload ========= */
-  function previewMedia(e) {
-    const files = Array.from(e.target.files || []);
+
+// Lưu file chọn
+// Lưu file đã chọn
+window.SELECTED_FILES = [];
+
+// Khi chọn ảnh
+const mediaInputElement = document.getElementById("community-media");
+if (mediaInputElement) {
+    mediaInputElement.addEventListener("change", function () {
+        // Gộp file cũ + file mới
+        window.SELECTED_FILES = window.SELECTED_FILES.concat(Array.from(this.files));
+        renderCreatePreview();
+        // Reset input để có thể chọn lại cùng 1 file
+        this.value = "";
+    });
+}
+
+
+// Xoá 1 ảnh
+function removePreviewImage(index) {
+    window.SELECTED_FILES.splice(index, 1);
+    renderCreatePreview();
+}
+
+
+// Render preview
+// ========= PREVIEW MEDIA KHI ĐĂNG BÀI =========
+function renderCreatePreview() {
     const wrap = document.getElementById("community-media-preview");
-    if (!wrap) return;
-    if (!files.length) {
-      wrap.innerHTML = "";
-      return;
+    if (!wrap) {
+        console.error("❌ Không tìm thấy #community-media-preview");
+        return;
     }
 
-    const items = files
-      .map((f) => {
-        const isVideo = f.type.startsWith("video/");
-        const label = escapeHtml(f.name);
-        return `<div class="preview-item">
-        <span class="material-icons">${isVideo ? "videocam" : "image"}</span>
-        <span class="preview-name">${label}</span>
-      </div>`;
-      })
-      .join("");
-    wrap.innerHTML = items;
-  }
-// ========= Đăng bài (caption KHÔNG bắt buộc nếu có media) =========
+    const files = window.SELECTED_FILES;
+    console.log("🟡 Rendering preview với", files.length, "files");
+    
+    wrap.innerHTML = "";
+
+    if (files.length === 0) return;
+
+    // Reset class
+    wrap.className = "media-preview-grid";
+    console.log("🟡 CSS Class được áp dụng:", wrap.className);
+
+    if (files.length === 1) {
+        // 1 ảnh: full width
+        wrap.classList.add("grid-1");
+        renderMediaItem(files[0], 0, wrap);
+        
+    } else if (files.length === 2) {
+        // 2 ảnh: 2 cột bằng nhau
+        wrap.classList.add("grid-2");
+        files.forEach((file, i) => renderMediaItem(file, i, wrap));
+        
+    } else if (files.length === 3) {
+        // 3 ảnh: 1 to trên, 2 nhỏ dưới
+        wrap.classList.add("grid-3");
+        files.forEach((file, i) => renderMediaItem(file, i, wrap));
+        
+    } else if (files.length === 4) {
+        // 4 ảnh: lưới 2x2
+        wrap.classList.add("grid-4");
+        files.forEach((file, i) => renderMediaItem(file, i, wrap));
+        
+    } else if (files.length === 5) {
+        // 5 ảnh: 1 to trái, 4 nhỏ phải
+        wrap.classList.add("grid-5");
+        files.forEach((file, i) => renderMediaItem(file, i, wrap));
+        
+    } else if (files.length === 6) {
+        // 6 ảnh: lưới 3x2
+        wrap.classList.add("grid-6");
+        files.forEach((file, i) => renderMediaItem(file, i, wrap));
+        
+    } else {
+        // 7+ ảnh: lưới 2x3 với overlay
+        wrap.classList.add("grid-6-fixed");
+        
+        files.slice(0, 6).forEach((file, i) => {
+            const isLast = i === 5;
+            const remaining = files.length - 6;
+            
+            const itemDiv = document.createElement("div");
+            itemDiv.className = `media-preview-item ${isLast ? 'overlay-item' : ''}`;
+            
+            const url = URL.createObjectURL(file);
+            const isVideo = file.type.startsWith("video");
+            
+            itemDiv.innerHTML = `
+                ${isVideo ? 
+                    `<video src="${url}" muted controls class="media-preview-media"></video>` : 
+                    `<img src="${url}" class="media-preview-media">`
+                }
+                ${isLast && remaining > 0 ? 
+                    `<div class="more-overlay">
+                        <div class="more-text">+${remaining}</div>
+                    </div>` : 
+                    ""
+                }
+                <button class="remove-preview-btn" onclick="removePreviewImage(${i})">×</button>
+            `;
+            
+            wrap.appendChild(itemDiv);
+        });
+    }
+}
+
+// Hàm render từng media item
+function renderMediaItem(file, index, container) {
+    const url = URL.createObjectURL(file);
+    const isVideo = file.type.startsWith("video");
+    
+    const itemDiv = document.createElement("div");
+    itemDiv.className = "media-preview-item";
+    
+    itemDiv.innerHTML = `
+        ${isVideo ? 
+            `<video src="${url}" muted controls class="media-preview-media"></video>` : 
+            `<img src="${url}" class="media-preview-media">`
+        }
+        <button class="remove-preview-btn" onclick="removePreviewImage(${index})">×</button>
+    `;
+    
+    container.appendChild(itemDiv);
+}
+// GỬI BÀI
 async function submitCommunityPost(e) {
     e.preventDefault();
 
-    const form = e.target;
+    const form = document.getElementById("community-post-form");
     const btn = document.getElementById("community-submit-btn");
 
     const content = form.content.value.trim();
     const files = window.SELECTED_FILES;
 
     if (!content && files.length === 0) {
-        alert("Hãy nhập nội dung hoặc chọn ảnh/video.");
+        alert("Hãy nhập nội dung hoặc chọn ảnh.");
         return;
     }
 
@@ -1147,32 +1459,30 @@ async function submitCommunityPost(e) {
     fd.append("content", content);
     fd.append("privacy", form.privacy.value);
 
-    files.forEach(f => fd.append("media[]", f)); // dùng file gốc
+    files.forEach(f => fd.append("media[]", f));
 
     btn.disabled = true;
-    btn.innerHTML = "Đang đăng...";
+    btn.innerText = "Đang đăng...";
 
-    const res = await fetch(
-        "/HeThongChamSocCaKoi/backend/api/community/posts/create.php",
-        { method: "POST", body: fd }
-    );
+    const res = await fetch("/HeThongChamSocCaKoi/backend/api/community/posts/create.php", {
+        method: "POST",
+        body: fd
+    });
 
     const data = await res.json();
 
-    if (!data.success) {
-        alert(data.error);
-    } else {
-        form.reset();
-        document.getElementById("create-media-preview").innerHTML = "";
-        window.SELECTED_FILES = [];
-
-        loadCommunityFeed(1, "all");
-    }
-
     btn.disabled = false;
-    btn.innerHTML = "Đăng bài";
-}
+    btn.innerText = "Đăng bài";
 
+    if (data.success) {
+        form.reset();
+        window.SELECTED_FILES = [];
+        document.getElementById("community-media-preview").innerHTML = "";
+        loadCommunityFeed();
+    } else {
+        alert(data.error);
+    }
+}
   /* ========= Reaction POST ========= */
   async function toggleReaction(postId, type) {
     try {
@@ -1590,81 +1900,72 @@ async function submitCommunityPost(e) {
 
 
   /* ========= Follow ========= */
-  async function toggleFollow(targetUserId) {
-    const btns = document.querySelectorAll(`[data-user-follow="${targetUserId}"]`);
-    if (!btns.length) return;
-
-    btns.forEach(b => b.disabled = true);
-
-    try {
-      const res = await fetch(`${BASE_URL}/backend/api/community/follow/toggle.php`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
-        body: `target_id=${encodeURIComponent(targetUserId)}`
-      });
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || "Không thể cập nhật theo dõi.");
-
-      btns.forEach(el => {
-        if (data.isFollowing) {
-          el.classList.add("following");
-          el.textContent = "Đang theo dõi";
-        } else {
-          el.classList.remove("following");
-          el.textContent = "Theo dõi";
-        }
-      });
-
-    } catch (err) {
-      alert("Lỗi: " + err.message);
-    } finally {
-      btns.forEach(b => b.disabled = false);
-    }
-  }
-
-
-  async function toggleFollowInPopup(userId) {
+  async function toggleFollow(userId) {
     const btn = document.getElementById(`follow-btn-${userId}`);
     if (!btn) return;
 
+    btn.disabled = true; // Disable button to prevent multiple clicks
+
     try {
-      btn.disabled = true;
+        const res = await fetch("/HeThongChamSocCaKoi/backend/api/community/follow/toggle.php", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            },
+            body: `target_id=${encodeURIComponent(userId)}`
+        });
 
-      const res = await fetch(`${BASE_URL}/backend/api/community/follow/toggle.php`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
-        body: `target_id=${encodeURIComponent(userId)}`
-      });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || "Lỗi theo dõi.");
 
-      const data = await res.json();
-      if (!data.success) throw new Error(data.error || "Lỗi theo dõi.");
-
-      // ✅ Cập nhật trực tiếp nút vừa bấm
-      if (data.isFollowing) {
-        btn.classList.add("following");
-        btn.textContent = "Đang theo dõi";
-      } else {
-        btn.classList.remove("following");
-        btn.textContent = "Theo dõi";
-      }
-
-      // ✅ Cập nhật toàn bộ các nút khác có cùng user-id (trong feed, popup khác)
-      document.querySelectorAll(`[data-user-follow="${userId}"]`).forEach(el => {
-        if (data.isFollowing) {
-          el.classList.add("following");
-          el.textContent = "Đang theo dõi";
-        } else {
-          el.classList.remove("following");
-          el.textContent = "Theo dõi";
-        }
-      });
+        // Cập nhật lại trạng thái "Theo dõi" cho nút trong comment
+        updateFollowButton(btn, data.isFollowing);
 
     } catch (err) {
-      alert(err.message);
+        alert("Lỗi: " + err.message);
     } finally {
-      btn.disabled = false;
+        btn.disabled = false;  // Re-enable the button after request
     }
-  }
+}
+
+
+// Hàm khi người dùng nhấn "Theo dõi" hoặc "Bỏ theo dõi"
+async function toggleFollowInPopup(userId) {
+    const btn = document.getElementById(`follow-btn-${userId}`);
+    if (!btn) return;
+
+    btn.disabled = true;
+
+    try {
+        const res = await fetch("/HeThongChamSocCaKoi/backend/api/community/follow/toggle.php", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            },
+            body: `target_id=${encodeURIComponent(userId)}`
+        });
+
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || "Lỗi theo dõi.");
+
+        // Cập nhật trạng thái nút
+        updateFollowButton(btn, data.isFollowing);
+
+        // Đồng bộ trạng thái với các nút theo dõi khác nếu có
+        const otherButtons = document.querySelectorAll(`[data-user-follow="${userId}"]`);
+        otherButtons.forEach(otherBtn => {
+            if (otherBtn !== btn) {
+                updateFollowButton(otherBtn, data.isFollowing);
+            }
+        });
+
+    } catch (err) {
+        alert("Lỗi: " + err.message);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
 
   /* ========= Notifications ========= */
   function initNotifications() {
@@ -1679,19 +1980,14 @@ async function submitCommunityPost(e) {
         await loadNotifications();
       }
     });
-
-    document.addEventListener("click", (e) => {
-      if (
-        !dropdown.contains(e.target) &&
-        e.target !== btn &&
-        !btn.contains(e.target)
-      ) {
-        dropdown.classList.remove("open");
-      }
+     document.addEventListener("click", function(e) {
+        if (!dropdown.contains(e.target) && !btn.contains(e.target)) {
+            dropdown.classList.remove("open");
+        }
     });
 
     refreshNotificationBadge();
-  }
+}
 
   async function loadNotifications() {
     const dropdown = document.getElementById("community-notify-dropdown");
@@ -1730,6 +2026,10 @@ async function submitCommunityPost(e) {
       )}</div>`;
     }
   }
+function updateFollowButton(btn, isFollowing) {
+    btn.classList.toggle("following", isFollowing);
+    btn.textContent = isFollowing ? "Đang theo dõi" : "Theo dõi";
+}
 
   function renderNotificationItem(n) {
     const actor = n.actor || {};
@@ -1817,15 +2117,24 @@ async function submitCommunityPost(e) {
       alert("Lỗi: " + err.message);
     }
   }
-  function displayName(u) {
-    if (!u) return "Người dùng";
-    const name = (u.FullName || "").trim();
-    // Nếu FullName trống hoặc mặc định "Người dùng mới" → ưu tiên Username
-    if (!name || name.toLowerCase() === "người dùng mới") {
-      return u.Username || "Người dùng";
+ function displayName(u) {
+    if (!u) {
+        console.log("❌ displayName: user is null");
+        return "Người dùng";
     }
-    return name;
-  }
+    
+    console.log("🔍 displayName input:", u);
+    
+    // 🟢 LUÔN trả về Username nếu có
+    if (u.Username && u.Username.trim() !== "") {
+        console.log("✅ Returning Username:", u.Username);
+        return u.Username;
+    }
+    
+    // Fallback
+    console.log("❌ No Username, using FullName:", u.FullName);
+    return u.FullName || "Người dùng";
+}
   function togglePostMenu(postId) {
     document.querySelectorAll(".post-menu-dropdown").forEach(m => m.style.display = "none");
     const menu = document.getElementById(`post-menu-${postId}`);
@@ -2457,56 +2766,4 @@ async function confirmDeletePost(postId) {
 
     closeDeletePostModal();
     loadCommunityFeed(1, COMMUNITY_SCOPE);
-}
-document.getElementById("create-media-input").addEventListener("change", function () {
-    const files = Array.from(this.files);
-    const preview = document.getElementById("create-media-preview");
-
-    preview.innerHTML = "";
-    if (files.length === 0) return;
-
-    // Tạo danh sách URL preview
-    let previews = files.map(file => ({
-        url: URL.createObjectURL(file),
-        type: file.type.startsWith("video") ? "video" : "image"
-    }));
-
-    buildCreateMediaLayout(previews);
-});
-
-
-function buildCreateMediaLayout(list) {
-    const wrap = document.getElementById("create-media-preview");
-    if (!wrap) return;
-
-    const count = list.length;
-    wrap.className = "media-preview-grid";
-
-    if (count <= 5) {
-        wrap.classList.add(`grid-${count}`);
-    } else {
-        wrap.classList.add("grid-6-fixed");
-    }
-
-    wrap.innerHTML = "";
-
-    list.forEach((m, i) => {
-        if (count > 6 && i > 5) return; // Ẩn từ ảnh thứ 7
-
-        let html = `
-            <div class="media-preview-item">
-                ${
-                    m.type === "video"
-                    ? `<video src="${m.url}" muted></video>`
-                    : `<img src="${m.url}">`
-                }
-        `;
-
-        if (i === 5 && count > 6) {
-            html += `<div class="more-overlay">+${count - 6}</div>`;
-        }
-
-        html += `</div>`;
-        wrap.innerHTML += html;
-    });
 }

@@ -78,6 +78,7 @@ include '../../includes/navbar.php';
           <label class="upload-btn">
             <span class="material-icons">image</span>
             Ảnh / Video
+            <!-- multiple để chọn nhiều ảnh/video -->
             <input type="file" id="community-media" name="media[]" accept="image/*,video/*" multiple hidden>
           </label>
         </div>
@@ -95,6 +96,7 @@ include '../../includes/navbar.php';
         </div>
       </div>
 
+      <!-- Preview file đã chọn (JS render) -->
       <div id="community-media-preview"></div>
     </form>
   </section>

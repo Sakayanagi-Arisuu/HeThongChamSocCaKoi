@@ -1,4 +1,5 @@
 <?php
+// API để thêm hoặc bỏ theo dõi
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
 require_once '../../../../includes/db.php';
@@ -28,13 +29,13 @@ try {
   if ($targetId <= 0) fail('Thiếu target_id');
   if ($targetId === $uid) fail('Không thể theo dõi chính mình.');
 
-  // kiểm tra người dùng mục tiêu có tồn tại không
+  // Kiểm tra người dùng mục tiêu có tồn tại không
   $st = $conn->prepare("SELECT UserID FROM Users WHERE UserID=? LIMIT 1");
   $st->bind_param("i", $targetId);
   $st->execute();
   if (!$st->get_result()->fetch_assoc()) fail('Người dùng không tồn tại.', 404);
 
-  // kiểm tra trạng thái theo dõi hiện tại
+  // Kiểm tra trạng thái theo dõi hiện tại - SỬA THÀNH CommunityFollow
   $check = $conn->prepare("SELECT 1 FROM CommunityFollow WHERE FollowerID=? AND FollowingID=? LIMIT 1");
   $check->bind_param("ii", $uid, $targetId);
   $check->execute();
@@ -54,14 +55,6 @@ try {
     $ins->bind_param("ii", $uid, $targetId);
     $ins->execute();
     $isFollowingNow = true;
-
-    // Gửi thông báo tới người bị theo dõi
-    $notify = $conn->prepare("
-      INSERT INTO CommunityNotification (UserID, ActorID, Type, IsRead, CreatedAt)
-      VALUES (?, ?, 'follow', 0, NOW())
-    ");
-    $notify->bind_param("ii", $targetId, $uid);
-    $notify->execute();
   }
 
   echo json_encode([

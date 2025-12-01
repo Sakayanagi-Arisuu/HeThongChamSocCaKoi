@@ -8,14 +8,17 @@ if (!isset($_SESSION['username'])) {
     exit;
 }
 
-// 🟢 Nếu chưa có user_id trong session thì tự lấy từ database
-if (!isset($_SESSION['user_id'])) {
+// 🟢 Lấy thông tin đầy đủ từ database nếu chưa có trong session
+if (!isset($_SESSION['user_id']) || !isset($_SESSION['avatar_url'])) {
     $u = $_SESSION['username'];
-    $st = $conn->prepare("SELECT UserID FROM Users WHERE Username=? LIMIT 1");
+    $st = $conn->prepare("SELECT UserID, AvatarURL FROM Users WHERE Username=? LIMIT 1");
     $st->bind_param("s", $u);
     $st->execute();
     $r = $st->get_result()->fetch_assoc();
-    if ($r) $_SESSION['user_id'] = (int)$r['UserID'];
+    if ($r) {
+        $_SESSION['user_id'] = (int)$r['UserID'];
+        $_SESSION['avatar_url'] = $r['AvatarURL'] ?? '';
+    }
 }
 
 $page_title = "Bài viết người dùng";
@@ -25,12 +28,36 @@ $active_menu = 'community';
 include '../../includes/navbar.php';
 
 $username = $_GET['u'] ?? '';
+
+// 🟢 XÁC ĐỊNH CHÍNH XÁC ĐÂY CÓ PHẢI TRANG CÁ NHÂN KHÔNG
+$is_own_profile = false;
+$display_username = '';
+
+if (empty($username)) {
+    // Không có tham số u -> trang cá nhân
+    $display_username = $_SESSION['username'];
+    $is_own_profile = true;
+} else if ($username === $_SESSION['username']) {
+    // Có tham số u nhưng trùng với user đang đăng nhập -> trang cá nhân
+    $display_username = $_SESSION['username'];
+    $is_own_profile = true;
+} else {
+    // Có tham số u và khác với user đang đăng nhập -> trang người khác
+    $display_username = $username;
+    $is_own_profile = false;
+}
+
 $highlight = $_GET['highlight'] ?? '';
 ?>
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community.css">
 
 <div class="main-content community-wrapper">
-  <h2>Bài viết của <span id="user-post-name"><?= htmlspecialchars($username) ?></span></h2>
+  <?php if ($is_own_profile): ?>
+    <h2>Bài viết của bạn</h2>
+  <?php else: ?>
+    <h2>Bài viết của <span id="user-post-name"><?= htmlspecialchars($display_username) ?></span></h2>
+  <?php endif; ?>
+  
   <button onclick="history.back()" class="btn small-btn">⬅ Quay lại</button>
 
   <section id="user-post-feed" aria-label="Bài viết người dùng"></section>
@@ -52,13 +79,25 @@ $highlight = $_GET['highlight'] ?? '';
 
 <!-- 🧩 Gắn biến PHP sang JS -->
 <script>
-  const USERNAME = "<?= htmlspecialchars($username) ?>";
+  // 🟢 QUAN TRỌNG: Đặt biến này TRƯỚC khi load các file JS khác
+  const TARGET_USERNAME = "<?= htmlspecialchars($display_username) ?>";
   const HIGHLIGHT_ID = "<?= htmlspecialchars($highlight) ?>";
+  const IS_OWN_PROFILE = <?= $is_own_profile ? 'true' : 'false' ?>;
   window.CURRENT_USER_ID = <?= isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0 ?>;
+  window.CURRENT_USERNAME = "<?= htmlspecialchars($_SESSION['username']) ?>";
+  window.CURRENT_AVATAR = "<?= isset($_SESSION['avatar_url']) ? htmlspecialchars($_SESSION['avatar_url']) : '' ?>";
+  
+  console.log("🔍 DEBUG INFO:");
+  console.log("TARGET_USERNAME:", TARGET_USERNAME);
+  console.log("IS_OWN_PROFILE:", IS_OWN_PROFILE);
+  console.log("CURRENT_USERNAME:", window.CURRENT_USERNAME);
+  console.log("CURRENT_AVATAR:", window.CURRENT_AVATAR);
+  console.log("URL u param:", "<?= htmlspecialchars($username) ?>");
 </script>
 
 <!-- ⚙️ JS Core -->
 <script src="/HeThongChamSocCaKoi/assets/js/community-main.js?v=2001"></script>
 <script src="/HeThongChamSocCaKoi/assets/js/community-user.js?v=2001"></script>
+<script src="/HeThongChamSocCaKoi/assets/js/community-comments.js?v=2001"></script>
 
 <?php include '../../includes/footer.php'; ?>

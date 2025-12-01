@@ -355,7 +355,7 @@ function renderReplyItem(r) {
    6. POPUP DANH SÁCH NGƯỜI REACT (COMMENT)
 ======================= */
 async function openCommentReactionUserModal(commentId, typeClicked = "all") {
-    const popup   = document.getElementById("fb-reaction-popup");
+    const popup = document.getElementById("fb-reaction-popup");
     const tabWrap = document.getElementById("fb-reaction-tabs");
     const listWrap = document.getElementById("fb-reaction-list");
 
@@ -363,7 +363,7 @@ async function openCommentReactionUserModal(commentId, typeClicked = "all") {
     tabWrap.innerHTML = "Đang tải...";
     listWrap.innerHTML = "";
 
-    const res  = await fetch(`/HeThongChamSocCaKoi/backend/api/community/comment_reactions/list.php?comment_id=${commentId}&all=1`);
+    const res = await fetch(`/HeThongChamSocCaKoi/backend/api/community/comment_reactions/list.php?comment_id=${commentId}&all=1`);
     const data = await res.json();
 
     if (!data || !data.summary) {
@@ -372,36 +372,44 @@ async function openCommentReactionUserModal(commentId, typeClicked = "all") {
     }
 
     const icons = {
-        like:  "/HeThongChamSocCaKoi/assets/images/like.png",
-        love:  "/HeThongChamSocCaKoi/assets/images/love.png",
-        care:  "/HeThongChamSocCaKoi/assets/images/care.png",
-        haha:  "/HeThongChamSocCaKoi/assets/images/haha.png",
-        wow:   "/HeThongChamSocCaKoi/assets/images/wow.png",
-        sad:   "/HeThongChamSocCaKoi/assets/images/sad.png",
+        like: "/HeThongChamSocCaKoi/assets/images/like.png",
+        love: "/HeThongChamSocCaKoi/assets/images/love.png",
+        care: "/HeThongChamSocCaKoi/assets/images/care.png",
+        haha: "/HeThongChamSocCaKoi/assets/images/haha.png",
+        wow: "/HeThongChamSocCaKoi/assets/images/wow.png",
+        sad: "/HeThongChamSocCaKoi/assets/images/sad.png",
         angry: "/HeThongChamSocCaKoi/assets/images/angry.png"
     };
 
     let tabs = [];
 
-    tabs.push({ key: "all", label: "Tất cả", icon: null });
+    tabs.push({
+        key: "all",
+        label: "Tất cả",
+        icon: null,
+    });
 
     for (let key of Object.keys(data.summary)) {
         if (data.summary[key] > 0) {
             tabs.push({
                 key,
                 label: data.summary[key],
-                icon: icons[key]
+                icon: icons[key],
             });
         }
     }
 
-    tabWrap.innerHTML = tabs.map(t => `
-        <div class="fb-tab ${(t.key === typeClicked ? "active" : "")}"
+    tabWrap.innerHTML = tabs
+        .map(
+            (t) => `
+        <div class="fb-tab ${t.key === typeClicked ? "active" : ""}"
              onclick="loadCommentReactionTab(${commentId}, '${t.key}')">
             ${t.icon ? `<img src="${t.icon}">` : ""}
             ${t.label}
         </div>
-    `).join("");
+    `
+        )
+        .join("");
 
     loadCommentReactionTab(commentId, typeClicked);
 }
@@ -410,7 +418,7 @@ async function loadCommentReactionTab(commentId, type) {
     const listWrap = document.getElementById("fb-reaction-list");
     const allTabs  = document.querySelectorAll(".fb-tab");
 
-    allTabs.forEach(t => t.classList.remove("active"));
+    allTabs.forEach((t) => t.classList.remove("active"));
     document.querySelector(`.fb-tab[onclick="loadCommentReactionTab(${commentId}, '${type}')"]`)
         ?.classList.add("active");
 
@@ -434,21 +442,70 @@ async function loadCommentReactionTab(commentId, type) {
         angry: "/HeThongChamSocCaKoi/assets/images/angry.png"
     };
 
-    listWrap.innerHTML = data.users.map(u => {
-    const name = displayName(u);
-    const avatar = buildAvatarURL(u);
-    const reactIcon = iconMap[u.Type] || "";
+    listWrap.innerHTML = data.users.map((u) => {
+        const name = displayName(u);
+        const avatar = buildAvatarURL(u);
+        const reactIcon = iconMap[u.Type] || "";
 
-    return `
-      <div class="fb-user-item">
-          ${avatar
-            ? `<img class="fb-user-avatar" src="${avatar}" 
-                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
-            : `<div class="avatar-letter">${(name[0] || "?").toUpperCase()}</div>`}
-          <span class="fb-user-name">${escapeHtml(name)}</span>
-          <img class="fb-react-icon" src="${reactIcon}">
-      </div>
-    `;
-}).join("");
+        const isOwnProfile = u.UserID === CURRENT_USER_ID;  // Kiểm tra nếu là chính người dùng đang xem
+        const followButtonHtml = !isOwnProfile
+            ? `
+                <button class="follow-btn ${u.IsFollowing ? 'following' : ''}" 
+                        id="follow-btn-${u.UserID}" 
+                        onclick="event.stopPropagation(); toggleFollowInPopup(${u.UserID})">
+                    ${u.IsFollowing ? 'Đang theo dõi' : 'Theo dõi'}
+                </button>
+                `
+            : '';  // Không hiển thị nút "Theo dõi" nếu là chính người dùng
 
+        return `
+        <div class="fb-user-item">
+            <div class="fb-avatar-wrap" onclick="openUserProfile('${u.Username}')">
+                ${
+                    avatar
+                        ? `<img class="fb-user-avatar" src="${avatar}" 
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
+                        : `<div class="avatar-letter">${(name[0] || "?").toUpperCase()}</div>`
+                }
+                <img class="fb-react-icon" src="${reactIcon}">
+            </div>
+
+            <div class="fb-user-info" onclick="openUserProfile('${u.Username}')">
+                <span class="fb-user-name">${escapeHtml(name)}</span>
+            </div>
+
+            ${followButtonHtml}  <!-- Nút theo dõi chỉ hiển thị cho người khác -->
+        </div>`;
+    }).join("");
+}
+
+async function toggleFollowInPopup(userId) {
+    const btn = document.getElementById(`follow-btn-${userId}`);
+    if (!btn) return;
+
+    try {
+        btn.disabled = true;
+
+        const res = await fetch(`${BASE_URL}/backend/api/community/follow/toggle.php`, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: `target_id=${encodeURIComponent(userId)}`
+        });
+        const data = await res.json();
+
+        if (!data.success) throw new Error(data.error || "Lỗi theo dõi.");
+
+        // Cập nhật lại nút theo dõi
+        if (data.isFollowing) {
+            btn.classList.add("following");
+            btn.textContent = "Đang theo dõi";
+        } else {
+            btn.classList.remove("following");
+            btn.textContent = "Theo dõi";
+        }
+    } catch (err) {
+        alert(err.message);
+    } finally {
+        btn.disabled = false;
+    }
 }
