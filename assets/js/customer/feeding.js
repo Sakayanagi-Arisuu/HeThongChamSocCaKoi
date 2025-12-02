@@ -1,7 +1,7 @@
 // =============================================================================
 // FILE: /assets/js/customer/feeding.js
 // MODULE: Feeding Advisor System (Core Logic)
-// VERSION: V6.0 - PROFESSIONAL STANDARD (Smart Warnings & Robust Error Handling)
+// VERSION: V6.4 - FIX MODAL OPEN ON ERROR (Sanity Check First)
 // AUTHOR: KoiCare System Dev Team
 // DESCRIPTION: 
 //    - Quản lý tính toán thức ăn cho cá Koi dựa trên AI và công thức ZNA.
@@ -255,10 +255,9 @@ $(function () {
   function getLastPond()   { return localStorage.getItem(SKEY.lastPond) || ""; }
 
   // ===========================================================================
-  // 3. WEATHER SERVICE (DỊCH VỤ THỜI TIẾT THÔNG MINH)
+  // 3. WEATHER SERVICE (DỊCH VỤ THỜI TIẾT THÔNG MINH - UPDATED V6.2)
   // ===========================================================================
   // Sử dụng API Open-Meteo để lấy dự báo thời tiết chính xác tại vị trí hồ cá.
-  // Không cần API Key, hoạt động ổn định toàn cầu.
   
   async function fetchWeatherData() {
     // 1. Kiểm tra Cache (trong vòng 10 phút)
@@ -281,7 +280,6 @@ $(function () {
                 const lon = position.coords.longitude;
                 
                 // URL API Open-Meteo
-                // daily=temperature_2m_max,temperature_2m_min: Lấy nhiệt độ ngày đêm
                 const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto`;
 
                 try {
@@ -290,21 +288,26 @@ $(function () {
                     
                     if (data && data.daily) {
                         // Data index: 0 = Hôm nay, 1 = Ngày mai
-                        // Chúng ta quan tâm ngày mai vì thức ăn hôm nay ảnh hưởng đến tiêu hóa ngày mai
                         const todayMax = data.daily.temperature_2m_max[0];
                         const todayMin = data.daily.temperature_2m_min[0];
                         
+                        const tomorrowMax = data.daily.temperature_2m_max[1];
                         const tomorrowMin = data.daily.temperature_2m_min[1];
                         const weatherCode = data.daily.weathercode[1];
 
+                        // [LOGIC MỚI] Tính nhiệt độ trung bình (Avg) thay vì chỉ Min
+                        const todayAvg = (todayMax + todayMin) / 2;
+                        const tmAvg    = (tomorrowMax + tomorrowMin) / 2;
+
+                        // [FIX] So sánh Avg ngày mai với Avg hôm nay -> Xu hướng chính xác hơn
+                        const diffCheck = tmAvg - todayAvg;
+
                         const result = {
-                            current_avg: (todayMax + todayMin) / 2,
-                            tomorrow_min: tomorrowMin,
+                            current_avg: todayAvg,
+                            tomorrow_min: tomorrowMin, // Vẫn giữ Min để check ngưỡng lạnh tuyệt đối
                             weather_code: weatherCode,
-                            // Tính độ chênh lệch nhiệt độ Min ngày mai so với TB hôm nay
-                            // Nếu giảm > 3 độ -> Nguy cơ sốc nhiệt
-                            diff_check: tomorrowMin - ((todayMax + todayMin) / 2),
-                            forecast_desc: `Dự báo Min ngày mai: ${tomorrowMin}°C`
+                            diff_check: diffCheck, // Sử dụng chênh lệch trung bình
+                            forecast_desc: `TB mai: ${tmAvg.toFixed(1)}°C (Min: ${tomorrowMin}°C)`
                         };
                         
                         // Lưu cache kèm timestamp
@@ -322,7 +325,6 @@ $(function () {
             },
             function(err) {
                 console.warn("[Weather] User denied location access:", err);
-                // Nếu user từ chối location, hệ thống vẫn chạy bình thường (chỉ thiếu tính năng thời tiết)
                 resolve(null); 
             }
         );
@@ -433,6 +435,7 @@ $(function () {
 
   // Tải danh sách kế hoạch (Chạy & Lịch sử)
   function loadPlans(renderMini = true) {
+    // Chỉ tải plan của hồ đang chọn để tránh nhầm lẫn
     const params = selectedPond ? { pond_id: selectedPond } : {};
 
     $.get(apiBase + "list_plans.php", params, function (res) {
@@ -444,33 +447,35 @@ $(function () {
       
       if (renderMini) renderMiniPlans();
 
-      // === LOGIC GỢI Ý THÔNG MINH ===
+      // === LOGIC GỢI Ý THÔNG MINH (SMART SUGGESTION) ===
       
       if (!selectedPond) return;
-      if (suggestionShown) return; // Chỉ hiện 1 lần
+      if (suggestionShown) return; // Chỉ hiện 1 lần mỗi phiên
       if (activePlans.length > 0) return; // Đang chạy plan thì không gợi ý
 
-      // Kiểm tra xem hôm nay đã hoàn thành plan nào chưa
-      const todayStr = new Date().toISOString().slice(0,10);
+      // Kiểm tra xem hôm nay đã hoàn thành plan nào chưa (tránh spam)
+      const todayStr = new Date().toISOString().slice(0,10); // YYYY-MM-DD
       const doneToday = historyPlans.some(p => {
           if (!p.CreatedAt) return false; 
           return p.CreatedAt.startsWith(todayStr) && p.Status === 'done';
       });
 
-      if (doneToday) return;
+      if (doneToday) return; // Hôm nay đã làm rồi, nghỉ ngơi thôi!
 
-      // Nếu chưa có plan hôm nay, gợi ý Clone
+      // Nếu chưa có plan hôm nay, kiểm tra lịch sử để gợi ý Clone
       if (historyPlans.length > 0) {
-         const lastPlan = historyPlans[0];
+         const lastPlan = historyPlans[0]; // Plan gần nhất
          suggestionShown = true;
          
-         // [MỚI] Gọi API thời tiết để kiểm tra rủi ro trước khi hiện popup
+         // [NÂNG CẤP] KIỂM TRA THỜI TIẾT TRƯỚC KHI HIỆN GỢI Ý
          fetchWeatherData().then(weather => {
              let warningHtml = "";
              
-             // Logic cảnh báo rủi ro nhiệt độ
+             // Logic cảnh báo chuyên nghiệp:
+             // Nếu nhiệt độ trung bình ngày mai giảm quá sâu (> 3 độ) so với hôm nay
              if (weather && weather.diff_check <= -3) {
-                 const isColdShock = (weather.tomorrow_min < 22);
+                 const isColdShock = (weather.tomorrow_min < 22); // Nếu Min < 22 độ là ngưỡng lạnh
+                 
                  let title = isColdShock ? "⚠️ NGUY HIỂM: SỐC NHIỆT LẠNH" : "⚠️ LƯU Ý: BIẾN ĐỘNG NHIỆT";
                  let color = isColdShock ? "#c0392b" : "#f39c12"; 
                  let bg    = isColdShock ? "#fff5f5" : "#fef9e7";
@@ -479,12 +484,22 @@ $(function () {
 
                  warningHtml = `
                     <div style="margin-top:12px; padding:12px; background:${bg}; color:${color}; border:1px solid ${border}; border-radius:8px; font-size:13px; text-align:left; line-height:1.5;">
-                        <div style="font-weight:700; margin-bottom:4px;">${title}</div>
-                        <div>Dự báo ngày mai giảm ${Math.abs(weather.diff_check).toFixed(1)}°C (Còn ${weather.tomorrow_min}°C).</div>
-                        <div style="margin-top:6px; font-style:italic;">${act}</div>
+                        <div style="font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+                            <span class="material-icons" style="font-size:18px">warning</span>
+                            ${title}
+                        </div>
+                        <div>
+                            Dự báo ngày mai giảm trung bình ${Math.abs(weather.diff_check).toFixed(1)}°C.
+                            <br/>
+                            (Min ngày mai: ${weather.tomorrow_min}°C).
+                        </div>
+                        <div style="margin-top:6px; font-style:italic; font-weight:600;">
+                            ${act}
+                        </div>
                     </div>
                  `;
              } else {
+                 // Cảnh báo tiêu chuẩn
                  warningHtml = `
                     <div style="margin-top:10px; font-size:12px; color:#666; font-style:italic;">
                         Lưu ý: Chức năng này sẽ sao chép <b>nguyên bản</b> kế hoạch cũ.
@@ -495,7 +510,8 @@ $(function () {
              const msg = `
                 <div style="font-size:15px; color:#2c3e50;">Hôm nay hồ này chưa có lịch ăn.</div>
                 <div style="margin-top:6px; font-size:14px;">
-                    Dùng lại thực đơn gần nhất (<b>${lastPlan.Objective}</b> • <b>${lastPlan.DailyFeedGrams}g</b>)?
+                    Bạn có muốn áp dụng lại thực đơn gần nhất:<br/>
+                    <b>${lastPlan.Objective}</b> • <b>${lastPlan.DailyFeedGrams}g</b> / ngày?
                 </div>
                 ${warningHtml}
              `;
@@ -507,6 +523,7 @@ $(function () {
       }
     });
   }
+
   // Hàm thực hiện Clone (Sao chép)
   function cloneLastPlan() {
     if (!selectedPond) {
@@ -541,17 +558,17 @@ $(function () {
     });
   }
 
-  // [YÊU CẦU 1] Hiển thị danh sách Mini Plan (Thêm ngày tạo)
+  // [YÊU CẦU] Hiển thị danh sách Mini Plan (Thêm ngày tạo)
   function renderMiniPlans() {
     const wrap = qs("#feed-plans-mini");
     
     // Nếu không có plan nào
     if (!activePlans.length) {
-      wrap.innerHTML = `<i>Chưa có kế hoạch đang chạy.</i>`;
+      wrap.innerHTML = `<div style="text-align:center; padding:20px; color:#999; font-style:italic;">Chưa có kế hoạch nào đang chạy.</div>`;
       return;
     }
 
-    // Render danh sách (Đã thêm ngày tạo)
+    // Render danh sách
     wrap.innerHTML = activePlans.map(p => `
       <div class="plan-mini">
         <div class="plan-mini__head">
@@ -559,8 +576,9 @@ $(function () {
               <h4 style="margin:0; font-size:15px; color:var(--ink); font-weight:600;">
                   ${p.PondName || "Hồ"} • ${p.Objective}
               </h4>
-              <!-- [MỚI] Hiển thị ngày tạo -->
+              <!-- Hiển thị ngày tạo để user biết plan này cũ hay mới -->
               <div style="font-size:11px; color:#95a5a6; margin-top:3px; font-weight:normal;">
+                  <span class="material-icons" style="font-size:10px; vertical-align:middle;">calendar_today</span>
                   Ngày tạo: ${formatDateDMY(p.CreatedAt)}
               </div>
           </div>
@@ -575,19 +593,20 @@ $(function () {
         </div>
 
         <div class="plan-mini__actions">
-          <button class="btn btn-outline-gray btn-xs act-plan-detail" data-id="${p.PlanID}">
+          <button class="btn btn-outline-gray btn-xs act-plan-detail" data-id="${p.PlanID}" title="Xem chi tiết">
             <span class="material-icons">visibility</span> Chi tiết
           </button>
-          <button class="btn btn-approve btn-xs act-plan-done" data-id="${p.PlanID}">
-            <span class="material-icons">check_circle</span> Hoàn tất
+          <button class="btn btn-approve btn-xs act-plan-done" data-id="${p.PlanID}" title="Hoàn thành">
+            <span class="material-icons">check_circle</span> Xong
           </button>
-          <button class="btn btn-danger btn-xs act-plan-cancel" data-id="${p.PlanID}">
+          <button class="btn btn-danger btn-xs act-plan-cancel" data-id="${p.PlanID}" title="Hủy bỏ">
             <span class="material-icons">cancel</span> Hủy
           </button>
         </div>
       </div>
     `).join("");
   }
+
   // ===========================================================================
   // 6. PLAN DETAIL MODAL (CHI TIẾT KẾ HOẠCH & THỰC THI)
   // ===========================================================================
@@ -963,20 +982,10 @@ $(function () {
       const bcsStr  = bodyState || "-";
       const wqStr   = waterQuality || "-";
       
-      // [LOGIC MỚI] Hiển thị trạng thái nhiệt độ (Lạnh/Nóng)
-      let tempStatusText = "";
-      if (waterTemp !== null) {
-          if (waterTemp <= 15) {
-              tempStatusText = " <span style='color:#3498db;font-weight:bold;font-size:12px;'>(Lạnh)</span>";
-          } else if (waterTemp >= 30) {
-              tempStatusText = " <span style='color:#e74c3c;font-weight:bold;font-size:12px;'>(Nóng)</span>";
-          }
-      }
-
       metaSecondRow = `
         <div class="feed-meta" style="margin-top:8px;">
           <div>⚖️ Thể trạng: <b>${bcsStr}</b> (gầy:${thin}, vừa:${normal}, béo:${fat})</div>
-          <div>🌊 Nước: <b>${wqStr}</b> • Nhiệt độ: <b>${tempStr}</b>${tempStatusText}</div>
+          <div>🌊 Nước: <b>${wqStr}</b> • Nhiệt độ: <b>${tempStr}</b></div>
         </div>
       `;
     }
@@ -1063,6 +1072,7 @@ $(function () {
     if (r.insight && typeof r.insight === "object" && mode === "ai") {
       const ins = r.insight;
       const ratioPct = (ins.AvgRatio != null) ? (Number(ins.AvgRatio) * 100).toFixed(1) : null;
+      const growth   = (ins.GrowthPct != null) ? Number(ins.GrowthPct).toFixed(1) : null;
       const deltaRaw = (ins.SuggestedDeltaPct != null) ? Number(ins.SuggestedDeltaPct) : null;
 
       let inner = "";
@@ -1172,17 +1182,8 @@ $(function () {
       pushToast("Vui lòng chọn hồ cá trước!", "error");
       return;
     }
-    
-    // UI Loading
-    $("#feed-result-body").html(`
-      <div style="text-align:center; padding:30px;">
-        <div class="spinner"></div>
-        <div class="hint">Đang phân tích dữ liệu môi trường & AI...</div>
-      </div>`);
-    $("#btn-save-plan").hide();
-    openModal("#feed-result-modal");
 
-    // Lấy Input từ Form
+    // 1. Lấy Input từ Form
     const mode = $('input[name="calc-mode"]:checked').val() || "ai";
     const manualSource = $("#manual-source").val() || "percent";
     const manualValue  = parseFloat($("#manual-value").val() || "0");
@@ -1190,11 +1191,14 @@ $(function () {
     const fishCount = parseInt($("#fish-count").val() || "0", 10);
     const avgWeight = parseFloat($("#avg-weight").val() || "0");
     const inputTemp = parseFloat($("#water-temp").val() || "0");
+    // [MỚI V6.2] Lấy Protein để gửi đi check cho Manual Mode
+    const proteinPct = parseFloat($("#protein-pct").val() || "35");
 
-    // SANITY CHECK FRONTEND (Kiểm tra dữ liệu đầu vào)
+    // 2. SANITY CHECK FRONTEND (Kiểm tra dữ liệu đầu vào)
+    // Ngăn chặn việc gửi request nếu dữ liệu quá ảo
     if (fishCount <= 0 || avgWeight <= 0) {
       pushToast("Dữ liệu cá không hợp lệ (số lượng hoặc cân nặng phải > 0).", "error");
-      $("#feed-result-body").html(`<div class="hint error" style="color:red">❌ Dữ liệu đầu vào không hợp lệ.</div>`);
+      // Không set HTML lỗi ở đây để tránh xóa mất form nếu user chỉ nhập thiếu
       return; 
     }
     if (avgWeight > 60) {
@@ -1205,7 +1209,6 @@ $(function () {
     if ($("#water-temp").val() !== "") {
        if (inputTemp > 42) {
          pushToast("Nhiệt độ quá cao (>42°C), vui lòng kiểm tra lại thiết bị!", "error");
-         $("#feed-result-body").html(`<div class="hint error" style="color:red">❌ Nhiệt độ nước quá cao (>42°C).</div>`);
          return; 
        }
        if (inputTemp < -2) {
@@ -1214,13 +1217,30 @@ $(function () {
        }
     }
 
-    // [QUAN TRỌNG] Lấy thời tiết trước khi gửi request
+    // Manual Check riêng
+    if (mode === "manual") {
+      if (!manualValue || isNaN(manualValue) || manualValue <= 0) {
+        pushToast("Hãy nhập giá trị khẩu phần cho chế độ Manual Pro.", "error");
+        return;
+      }
+    }
+
+    // 3. Nếu qua hết check, mới hiện Loading và Mở Modal
+    $("#feed-result-body").html(`
+      <div style="text-align:center; padding:30px;">
+        <div class="spinner"></div>
+        <div class="hint">Đang phân tích dữ liệu môi trường & AI...</div>
+      </div>`);
+    $("#btn-save-plan").hide();
+    openModal("#feed-result-modal");
+
+    // 4. [QUAN TRỌNG] Lấy thời tiết (Async)
     const weatherData = await fetchWeatherData();
 
     const payload = {
       pond_id: Number(selectedPond),
       objective:  $("#feed-objective").val(),
-      protein_pct: parseFloat($("#protein-pct").val() || "35"),
+      protein_pct: proteinPct, // Gửi lên
       water_temp: inputTemp,
       avg_weight: avgWeight,
       fish_count: fishCount,
@@ -1229,12 +1249,7 @@ $(function () {
       weather_forecast: weatherData // Gửi kèm thời tiết
     };
 
-    // Xử lý Manual Mode Payload
     if (mode === "manual") {
-      if (!manualValue || isNaN(manualValue) || manualValue <= 0) {
-        pushToast("Hãy nhập giá trị khẩu phần cho chế độ Manual Pro.", "error");
-        return;
-      }
       payload.manual_source = manualSource;
       payload.manual_value  = manualValue;
       const meals = [];
@@ -1251,7 +1266,7 @@ $(function () {
 
     if (forceRefresh) payload.force_refresh = 1;
 
-    // Gửi Request Ajax
+    // 5. Gửi Request Ajax
     $.ajax({
       url: apiBase + "feeding_advisor.php",
       method: "POST",
@@ -1289,7 +1304,6 @@ $(function () {
     });
   }
 
-  // Hàm Lưu Kế Hoạch
   function savePlan() {
     if (!calcResult) {
       pushToast("Chưa có dữ liệu kế hoạch để lưu", "error");
