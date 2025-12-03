@@ -2,7 +2,7 @@
 header('Content-Type: application/json; charset=utf-8');
 
 // 🔑 API key của bạn
-$api_key = 'AIzaSyCqpAh7SZTE8tS3ZhS51-kvmda80PPU-C4';
+$api_key = 'AIzaSyA3ZyLAlqboXcCGqI7Sliq54VIi2_tqXLA';
 
 // 📥 Lấy nội dung người dùng nhập
 $input = json_decode(file_get_contents('php://input'), true);

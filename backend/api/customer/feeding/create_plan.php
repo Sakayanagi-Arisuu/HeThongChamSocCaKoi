@@ -1,4 +1,6 @@
 <?php
+// FILE: backend/api/customer/feeding/create_plan.php
+// VERSION: V3.0 - WEATHER STORE & SAFETY CHECKS
 header('Content-Type: application/json; charset=utf-8');
 if (session_status() === PHP_SESSION_NONE) session_start();
 require_once '../../../../includes/db.php';
@@ -25,11 +27,21 @@ $st->execute();
 $uid = $st->get_result()->fetch_assoc()['UserID'] ?? null;
 if (!$uid) bail('Unauthorized', 401);
 
-// kiểm tra hồ có thuộc user không
+// Kiểm tra quyền sở hữu hồ
 $chk = $conn->prepare("SELECT PondID FROM Pond WHERE PondID=? AND UserID=?");
 $chk->bind_param("ii", $pond_id, $uid);
 $chk->execute();
 if (!$chk->get_result()->fetch_assoc()) bail('Forbidden', 403);
+
+// =======================================================================
+// [FIX 1] Check Active Plan
+// =======================================================================
+$chkActive = $conn->prepare("SELECT PlanID FROM FeedingPlan WHERE PondID = ? AND Status = 'active'");
+$chkActive->bind_param("i", $pond_id);
+$chkActive->execute();
+if ($chkActive->get_result()->fetch_assoc()) {
+    bail('Hồ này đang có một kế hoạch chưa hoàn thành. Vui lòng vào "Kế hoạch đang chạy" để hoàn tất hoặc hủy kế hoạch cũ trước khi tạo mới.', 409);
+}
 
 // ---------- Chuẩn bị dữ liệu ----------
 $f         = $input;
@@ -37,23 +49,33 @@ $objective = $f['objective'] ?? 'growth';
 $mode      = $f['mode'] ?? 'ai';
 $source    = ($mode === 'manual') ? 'manual' : 'ai';
 
-// Ghi chú: gộp note của user + recommendation của AI
+// Ghi chú & Recommendation
 $userNote = trim($f['note'] ?? '');
 $aiRec    = trim($f['recommendation'] ?? '');
-
 if ($userNote && $aiRec) {
     $note = $userNote . "\n\n---\nGợi ý AI:\n" . $aiRec;
 } else {
     $note = $userNote ?: $aiRec;
 }
 
-// FeedType (để sẵn, frontend chưa gửi thì vẫn default 'floating')
+// [V3.0] Xử lý Weather Risk lưu vào DB
+$weatherData = $f['weather_risk'] ?? null;
+$weatherCondition = "stable"; // Mặc định
+
+if ($weatherData && isset($weatherData['level']) && $weatherData['level'] !== 'safe') {
+    $weatherCondition = $weatherData['level']; // 'danger' hoặc 'warning'
+    
+    // Tự động append vào Note để lưu bằng chứng tại sao giảm ăn
+    $weatherMsg = $weatherData['message'] ?? 'Phát hiện rủi ro thời tiết.';
+    $note .= "\n\n[System] ⚠️ " . $weatherMsg;
+}
+
 $feedType = 'floating';
 if (!empty($f['feed_type']) && in_array($f['feed_type'], ['floating','sinking','mixed'], true)) {
     $feedType = $f['feed_type'];
 }
 
-// Ép kiểu an toàn
+// Input data
 $feedRatePct = floatval($f['feed_rate_pct'] ?? 0);
 $dailyFeed   = floatval($f['daily_feed_g']   ?? 0);
 $fishCount   = intval($f['fish_count']       ?? 0);
@@ -61,20 +83,30 @@ $avgWeight   = floatval($f['avg_weight']     ?? 0);
 $proteinPct  = isset($f['protein_pct']) ? floatval($f['protein_pct']) : null;
 $waterTemp   = isset($f['water_temp'])  ? floatval($f['water_temp'])  : null;
 
-if ($feedRatePct <= 0 || $dailyFeed <= 0 || $fishCount <= 0 || $avgWeight <= 0) {
-    bail('Dữ liệu kế hoạch không hợp lệ, vui lòng tính lại.', 400);
+// [MỚI] Nhận ngày áp dụng từ Client (Fix 2: Chọn ngày)
+$planningDate =  date("Y-m-d");
+if ($planningDate < date("Y-m-d", strtotime("-1 day"))) {
+    bail("Không thể tạo kế hoạch cho quá khứ xa.");
+}
+
+// Sanity check cơ bản (Dù advisor đã check, check lại cho chắc)
+// Lưu ý: Nếu weather risk = danger thì dailyFeed có thể = 0, nên ta cho phép dailyFeed >= 0
+if ($feedRatePct < 0 || $dailyFeed < 0 || $fishCount <= 0 || $avgWeight <= 0) {
+    bail('Dữ liệu kế hoạch không hợp lệ.', 400);
 }
 
 // ---------- INSERT FeedingPlan ----------
-$q = $conn->prepare("
+// [UPDATE] Thêm cột PlanningDate và WeatherCondition
+$sqlInsert = "
     INSERT INTO FeedingPlan 
     (PondID, Objective, FeedRatePct, DailyFeedGrams, FishCount, AvgWeight,
-     ProteinPct, WaterTemp, FeedType, Note, Source)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)
-");
+     ProteinPct, WaterTemp, FeedType, Note, Source, WeatherCondition, PlanningDate)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+";
 
-$q->bind_param(
-    "isddidddsss",
+$stmt = $conn->prepare($sqlInsert);
+$stmt->bind_param(
+    "isddidddsssss",
     $pond_id,
     $objective,
     $feedRatePct,
@@ -85,34 +117,55 @@ $q->bind_param(
     $waterTemp,
     $feedType,
     $note,
-    $source
+    $source,
+    $weatherCondition,
+    $planningDate
 );
 
-if (!$q->execute()) {
-    bail('Database insert failed: '.$q->error, 500);
+if (!$stmt->execute()) {
+    bail('Database insert failed: ' . $stmt->error, 500);
 }
 
 $planId = $conn->insert_id;
 
-// ---------- Tạo các FeedingEvent trong ngày ----------
+// =======================================================================
+// [FIX 2] TẠO EVENTS (LUÔN TẠO ĐỦ 3 CỮ ĐỂ NHẬP BÙ)
+// =======================================================================
+
 $split = $f['split'] ?? [0.4, 0.3, 0.3];
-$times = ['08:00','13:00','17:00'];
+// Mốc giờ chuẩn: Sáng 8h, Trưa 13h, Chiều 17h
+$stdTimes = ['08:00','13:00','17:00', '21:00']; 
 
 $st = $conn->prepare("
     INSERT INTO FeedingEvent (PlanID, FeedIndex, ScheduledAt, AmountExpected)
     VALUES (?, ?, ?, ?)
 ");
 
-foreach ($split as $i => $pct) {
-    $pct = floatval($pct);
-    if ($pct <= 0) continue;
-
-    $amt  = round($dailyFeed * $pct, 2);
-    $idx  = $i + 1;
-    $time = date("Y-m-d ") . ($times[$i] ?? '08:00');
-
-    $st->bind_param("iisd", $planId, $idx, $time, $amt);
+// Nếu dailyFeed = 0 (do weather danger), ta vẫn tạo event nhưng amount = 0 để ghi nhận lịch sử là "Hôm nay ngừng ăn"
+if ($dailyFeed == 0) {
+    // Tạo 1 event duy nhất đại diện cho cả ngày ngừng ăn
+    $scheduledAt = $planningDate . " 08:00";
+    $zero = 0;
+    $idx = 1;
+    $st->bind_param("iisd", $planId, $idx, $scheduledAt, $zero);
     $st->execute();
+} else {
+    foreach ($split as $i => $pct) {
+        $pct = floatval($pct);
+        if ($pct <= 0) continue;
+    
+        $mealTime = $stdTimes[$i] ?? '08:00'; // Giờ dự kiến
+        
+        // [LOGIC MỚI] Không check quá giờ nữa. Cứ tạo hết dựa trên planningDate.
+        
+        $amt  = round($dailyFeed * $pct, 2);
+        $idx  = $i + 1;
+        $scheduledAt = $planningDate . " " . $mealTime; 
+    
+        $st->bind_param("iisd", $planId, $idx, $scheduledAt, $amt);
+        $st->execute();
+    }
 }
 
-echo json_encode(['success'=>true,'plan_id'=>$planId], JSON_UNESCAPED_UNICODE);
+echo json_encode(['success'=>true, 'plan_id'=>$planId], JSON_UNESCAPED_UNICODE);
+?>

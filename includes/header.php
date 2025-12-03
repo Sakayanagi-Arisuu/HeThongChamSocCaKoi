@@ -205,6 +205,18 @@ if ($username && isset($conn)) {
         box-shadow: 0 0 0 2px rgba(15, 23, 42, .35);
     }
 
+    .noti-badge {
+        position: absolute;
+        top: -2px;
+        right: -2px;
+        width: 10px;
+        height: 10px;
+        background: #ef4444;
+        border-radius: 50%;
+        border: 2px solid white;
+        display: none; /* Mặc định ẩn, hiện bằng JS */
+    }
+
     .hotline-box {
         background: linear-gradient(120deg, var(--kc-accent), #fb923c);
         color: #fff;
@@ -383,18 +395,6 @@ if ($username && isset($conn)) {
                  onerror="this.style.display='none'">
             <span>KoiCareS</span>
         </a>
-
-        <!-- <form class="header-search"
-              action="/HeThongChamSocCaKoi/frontend/shop/products.php"
-              method="get">
-            <input type="text" name="q"
-                   placeholder="Tìm thức ăn, thiết bị, phụ kiện cho hồ Koi..."
-                   value="<?= htmlspecialchars($_GET['q'] ?? '') ?>">
-            <button type="submit">
-                🔍
-                <span style="font-size:13px;">Tìm kiếm</span>
-            </button>
-        </form> -->
     </div>
 
     <nav class="header-nav">
@@ -406,6 +406,13 @@ if ($username && isset($conn)) {
 
     <div class="header-right">
         <?php if (in_array($role, ['Customer', 'Shop', 'Admin'])): ?>
+            <!-- 🔔 Notification Bell -->
+            <button class="icon-btn" id="noti-btn" title="Thông báo" style="margin-right: -5px;">
+                <!-- [FIX] Đã xóa markdown link thừa và thay bằng URL trực tiếp -->
+                <img src="https://img.icons8.com/ios-glyphs/30/ffffff/appointment-reminders.png" alt="notify">
+                <span class="noti-badge" id="noti-badge"></span>
+            </button>
+
             <a href="/HeThongChamSocCaKoi/frontend/customer/shopping//cart.php" class="icon-btn" title="Giỏ hàng" id="cart-icon">
                 <img src="https://img.icons8.com/ios-glyphs/30/ffffff/shopping-cart.png" alt="cart">
                 <?php if ($cart_count > 0): ?>
@@ -479,6 +486,14 @@ window.addEventListener('DOMContentLoaded', () => {
     if (enabled) {
         iframe.contentWindow?.postMessage('playMusic', '*');
     }
+});
+
+// 🔔 Notification Logic (Placeholder)
+// Trong tương lai sẽ gọi API để check noti
+document.getElementById('noti-btn')?.addEventListener('click', () => {
+    // Demo: Chuyển hướng hoặc mở modal thông báo
+    // alert("Tính năng thông báo đang được phát triển!");
+    // Hoặc mở modal nếu có
 });
 </script>
 
