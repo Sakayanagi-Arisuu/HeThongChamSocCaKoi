@@ -754,3 +754,289 @@ BEGIN
 END$$
 
 DELIMITER ;
+
+
+-- CHẠY TRONG phpMyAdmin HOẶC MySQL CLI
+USE koi_care_system;
+
+-- XÓA TRIGGER CŨ NẾU CÓ
+DROP TRIGGER IF EXISTS after_salt_step_update;
+
+-- TẠO TRIGGER MỚI (ĐÃ SỬA LỖI LOGIC)
+DELIMITER $$
+
+CREATE TRIGGER after_salt_step_update
+AFTER UPDATE ON SaltDoseStep
+FOR EACH ROW
+BEGIN
+    DECLARE v_PondID INT DEFAULT NULL;
+    DECLARE v_PlanID INT DEFAULT NULL;
+    DECLARE v_StepIndex INT DEFAULT NULL;
+    
+    -- Chỉ kích hoạt khi bước được đánh dấu hoàn thành và có kết quả đo
+    IF NEW.ExecutedAt IS NOT NULL AND NEW.MeasuredPercent IS NOT NULL AND OLD.ExecutedAt IS NULL THEN
+        
+        -- Lấy thông tin từ bảng SaltPlan
+        SELECT sp.PondID, sp.PlanID INTO v_PondID, v_PlanID
+        FROM SaltPlan sp 
+        WHERE sp.PlanID = NEW.PlanID
+        LIMIT 1;
+        
+        SET v_StepIndex = NEW.StepIndex;
+        
+        -- Kiểm tra xem đã có bản ghi WaterParameter trong 6 giờ gần đây chưa
+        SET @recent_id = NULL;
+        
+        SELECT ParameterID INTO @recent_id
+        FROM WaterParameter
+        WHERE PondID = v_PondID 
+          AND RecordedAt >= (NEW.ExecutedAt - INTERVAL 6 HOUR)
+        ORDER BY RecordedAt DESC 
+        LIMIT 1;
+        
+        IF @recent_id IS NOT NULL THEN
+            -- Cập nhật bản ghi cũ
+            UPDATE WaterParameter
+            SET Salt = NEW.MeasuredPercent,
+                Note = CONCAT(
+                    COALESCE(Note, ''),
+                    ' | Cập nhật muối (Kế hoạch #', v_PlanID, ' Bước ', v_StepIndex, ')'
+                )
+            WHERE ParameterID = @recent_id;
+        ELSE
+            -- Tạo bản ghi mới
+            INSERT INTO WaterParameter (PondID, RecordedAt, Salt, Note)
+            VALUES (
+                v_PondID,
+                NEW.ExecutedAt,
+                NEW.MeasuredPercent,
+                CONCAT('Tự động: Kế hoạch muối #', v_PlanID, ' - Bước ', v_StepIndex)
+            );
+        END IF;
+        
+    END IF;
+END$$
+
+DELIMITER ;
+
+-- KIỂM TRA TRIGGER ĐÃ TẠO
+SHOW TRIGGERS LIKE 'SaltDoseStep';
+
+
+-- RUN THIS IN PHPMYADMIN OR MYSQL CLI
+USE koi_care_system;
+
+-- 1. ADD SOURCE WATER SALINITY TO SaltPlan
+ALTER TABLE SaltPlan 
+ADD COLUMN IF NOT EXISTS SourceWaterSalinity DECIMAL(5,2) DEFAULT 0.00 
+COMMENT 'Độ mặn của nước nguồn thay vào';
+
+-- 2. ADD ENVIRONMENT SNAPSHOT COLUMNS
+ALTER TABLE SaltPlan 
+ADD COLUMN IF NOT EXISTS WeatherSnapshot JSON NULL 
+COMMENT 'Dữ liệu thời tiết snapshot khi tạo kế hoạch';
+
+ALTER TABLE SaltPlan 
+ADD COLUMN IF NOT EXISTS EnvironmentSnapshot JSON NULL 
+COMMENT 'Dữ liệu môi trường snapshot khi tạo kế hoạch';
+
+-- 3. ADD SOURCE SALINITY TO SaltDoseStep (for water change steps)
+ALTER TABLE SaltDoseStep 
+ADD COLUMN IF NOT EXISTS SourceSalinity DECIMAL(5,2) DEFAULT 0.00 
+COMMENT 'Độ mặn nước nguồn cho bước thay nước';
+
+-- 4. ADD NOTE TO SaltDoseStep (for feedback)
+ALTER TABLE SaltDoseStep 
+ADD COLUMN IF NOT EXISTS Note TEXT NULL 
+COMMENT 'Ghi chú khi thực hiện bước';
+
+-- 5. CREATE INDEXES FOR PERFORMANCE
+CREATE INDEX IF NOT EXISTS idx_saltplan_pond_status ON SaltPlan(PondID, Status);
+CREATE INDEX IF NOT EXISTS idx_saltplan_created ON SaltPlan(CreatedAt);
+CREATE INDEX IF NOT EXISTS idx_saltdosestep_plan ON SaltDoseStep(PlanID, StepIndex);
+CREATE INDEX IF NOT EXISTS idx_saltdosestep_executed ON SaltDoseStep(ExecutedAt);
+
+-- 6. CREATE SAFETY AUDIT LOG TABLE
+CREATE TABLE IF NOT EXISTS SaltSafetyAudit (
+    AuditID INT AUTO_INCREMENT PRIMARY KEY,
+    PlanID INT NOT NULL,
+    UserID INT NOT NULL,
+    ActionType ENUM('create', 'update', 'complete', 'cancel', 'warning_override') NOT NULL,
+    SafetyLevel ENUM('safe', 'warning', 'danger') DEFAULT 'safe',
+    ValidationWarnings TEXT NULL,
+    OverrideReason TEXT NULL,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX (PlanID),
+    INDEX (UserID),
+    INDEX (SafetyLevel),
+    FOREIGN KEY (PlanID) REFERENCES SaltPlan(PlanID) ON DELETE CASCADE,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE
+);
+
+-- 7. CREATE ENVIRONMENT DATA TABLE (optional)
+CREATE TABLE IF NOT EXISTS PondEnvironmentLog (
+    LogID INT AUTO_INCREMENT PRIMARY KEY,
+    PondID INT NOT NULL,
+    RecordedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    Temperature DECIMAL(4,1) NULL,
+    Oxygen DECIMAL(5,2) NULL,
+    Ammonia DECIMAL(4,2) NULL,
+    Nitrite DECIMAL(4,2) NULL,
+    pH DECIMAL(3,1) NULL,
+    Salt DECIMAL(5,2) NULL,
+    WeatherData JSON NULL,
+    Note TEXT NULL,
+    INDEX (PondID, RecordedAt),
+    FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE
+);
+
+-- 8. UPDATE EXISTING TRIGGER FOR BETTER LOGGING
+DELIMITER $$
+
+DROP TRIGGER IF EXISTS after_salt_step_update $$
+
+CREATE TRIGGER after_salt_step_update
+AFTER UPDATE ON SaltDoseStep
+FOR EACH ROW
+BEGIN
+    DECLARE v_PondID INT DEFAULT NULL;
+    DECLARE v_PlanID INT DEFAULT NULL;
+    
+    -- Only trigger when step is marked as done with measurement
+    IF NEW.ExecutedAt IS NOT NULL AND NEW.MeasuredPercent IS NOT NULL AND OLD.ExecutedAt IS NULL THEN
+        
+        -- Get PondID from SaltPlan
+        SELECT sp.PondID, sp.PlanID INTO v_PondID, v_PlanID
+        FROM SaltPlan sp 
+        WHERE sp.PlanID = NEW.PlanID
+        LIMIT 1;
+        
+        IF v_PondID IS NOT NULL THEN
+            -- Check for recent water parameter record (within 4 hours)
+            SET @recent_id = NULL;
+            
+            SELECT ParameterID INTO @recent_id
+            FROM WaterParameter
+            WHERE PondID = v_PondID 
+              AND RecordedAt >= (NEW.ExecutedAt - INTERVAL 4 HOUR)
+            ORDER BY RecordedAt DESC 
+            LIMIT 1;
+            
+            IF @recent_id IS NOT NULL THEN
+                -- Update existing record
+                UPDATE WaterParameter
+                SET Salt = NEW.MeasuredPercent,
+                    Note = CONCAT(
+                        COALESCE(Note, ''),
+                        ' | Cập nhật muối (Kế hoạch #', v_PlanID, ' Bước ', NEW.StepIndex, ')'
+                    )
+                WHERE ParameterID = @recent_id;
+            ELSE
+                -- Create new record
+                INSERT INTO WaterParameter (PondID, RecordedAt, Salt, Note)
+                VALUES (
+                    v_PondID,
+                    NEW.ExecutedAt,
+                    NEW.MeasuredPercent,
+                    CONCAT('Tự động: Kế hoạch muối #', v_PlanID, ' - Bước ', NEW.StepIndex)
+                );
+            END IF;
+            
+            -- Log safety audit if significant deviation
+            IF NEW.MeasuredPercent IS NOT NULL AND NEW.ExpectedPercentAfter IS NOT NULL THEN
+                SET @deviation = ABS(NEW.MeasuredPercent - NEW.ExpectedPercentAfter) / NEW.ExpectedPercentAfter * 100;
+                
+                IF @deviation > 30 THEN
+                    INSERT INTO SaltSafetyAudit (PlanID, UserID, ActionType, SafetyLevel, ValidationWarnings)
+                    SELECT 
+                        v_PlanID,
+                        p.UserID,
+                        'warning_override',
+                        'warning',
+                        CONCAT('Độ lệch lớn khi hoàn thành bước: ', ROUND(@deviation, 1), '% (Dự tính: ', NEW.ExpectedPercentAfter, '%, Thực tế: ', NEW.MeasuredPercent, '%)')
+                    FROM SaltPlan sp
+                    JOIN Pond p ON sp.PondID = p.PondID
+                    WHERE sp.PlanID = v_PlanID;
+                END IF;
+            END IF;
+        END IF;
+    END IF;
+END$$
+
+DELIMITER ;
+
+-- 9. VIEW FOR EXPERT SYSTEM MONITORING
+CREATE OR REPLACE VIEW SaltExpertMonitor AS
+SELECT 
+    sp.PlanID,
+    p.PondName,
+    sp.TargetPercent,
+    sp.SourceWaterSalinity,
+    sp.Status,
+    sp.StartAt,
+    sp.EndAt,
+    sp.FishCountSnapshot,
+    sp.AvgWeightSnapshot,
+    (SELECT COUNT(*) FROM SaltDoseStep sds WHERE sds.PlanID = sp.PlanID) AS TotalSteps,
+    (SELECT COUNT(*) FROM SaltDoseStep sds WHERE sds.PlanID = sp.PlanID AND sds.ExecutedAt IS NOT NULL) AS CompletedSteps,
+    (SELECT AVG(ABS(sds.MeasuredPercent - sds.ExpectedPercentAfter) / sds.ExpectedPercentAfter * 100) 
+     FROM SaltDoseStep sds 
+     WHERE sds.PlanID = sp.PlanID AND sds.MeasuredPercent IS NOT NULL) AS AvgDeviationPct,
+    CASE 
+        WHEN sp.TargetPercent > 0.7 THEN 'danger'
+        WHEN sp.TargetPercent > 0.3 THEN 'warning'
+        ELSE 'safe'
+    END AS SafetyLevel
+FROM SaltPlan sp
+JOIN Pond p ON sp.PondID = p.PondID
+ORDER BY sp.StartAt DESC;
+
+-- VERIFY ALL CHANGES
+SELECT 
+    'SaltPlan Columns' AS TableName,
+    COLUMN_NAME,
+    DATA_TYPE,
+    COLUMN_COMMENT
+FROM INFORMATION_SCHEMA.COLUMNS 
+WHERE TABLE_SCHEMA = 'koi_care_system' 
+  AND TABLE_NAME = 'SaltPlan'
+  AND COLUMN_NAME IN ('SourceWaterSalinity', 'WeatherSnapshot', 'EnvironmentSnapshot')
+UNION ALL
+SELECT 
+    'SaltDoseStep Columns',
+    COLUMN_NAME,
+    DATA_TYPE,
+    COLUMN_COMMENT
+FROM INFORMATION_SCHEMA.COLUMNS 
+WHERE TABLE_SCHEMA = 'koi_care_system' 
+  AND TABLE_NAME = 'SaltDoseStep'
+  AND COLUMN_NAME IN ('SourceSalinity', 'Note');
+
+-- CHECK TRIGGER
+SHOW TRIGGERS LIKE 'SaltDoseStep';
+
+-- Thêm cột SourceSalinity vào bảng SaltDoseStep nếu chưa có
+ALTER TABLE SaltDoseStep 
+ADD COLUMN IF NOT EXISTS SourceSalinity DECIMAL(5,2) DEFAULT 0.00 
+COMMENT 'Độ mặn nước nguồn cho bước thay nước';
+
+-- Thêm cột Note vào SaltDoseStep nếu chưa có
+ALTER TABLE SaltDoseStep 
+ADD COLUMN IF NOT EXISTS Note TEXT NULL 
+COMMENT 'Ghi chú khi thực hiện bước';
+
+-- Thêm cột ReduceByWaterChange vào bảng SaltPlan
+ALTER TABLE SaltPlan 
+ADD COLUMN ReduceByWaterChange TINYINT(1) DEFAULT 0 
+COMMENT '1 nếu giảm độ mặn bằng cách thay nước';
+
+-- Kiểm tra xem đã thêm chưa
+DESCRIBE SaltPlan;
+
+-- Thêm cột IsDeleted để hỗ trợ xóa mềm (Soft Delete) cho Feeding
+ALTER TABLE FeedingPlan 
+ADD COLUMN IF NOT EXISTS IsDeleted TINYINT(1) DEFAULT 0 
+COMMENT '0: Active, 1: Deleted by user';
+
+-- Index để tối ưu query khi lọc IsDeleted
+CREATE INDEX IF NOT EXISTS idx_feedingplan_deleted ON FeedingPlan(IsDeleted);

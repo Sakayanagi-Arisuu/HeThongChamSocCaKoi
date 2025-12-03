@@ -1,13 +1,14 @@
 // =============================================================================
 // FILE: /assets/js/customer/feeding.js
 // MODULE: Feeding Advisor System (Core Logic)
-// VERSION: V6.4 - FIX MODAL OPEN ON ERROR (Sanity Check First)
+// VERSION: V6.5 - ADDED SOFT DELETE & MODAL CONFIRM & HEADER INTEGRATION
 // AUTHOR: KoiCare System Dev Team
 // DESCRIPTION: 
 //    - Quản lý tính toán thức ăn cho cá Koi dựa trên AI và công thức ZNA.
 //    - Tích hợp dự báo thời tiết thời gian thực (Open-Meteo).
 //    - Hệ thống cảnh báo rủi ro môi trường khi sao chép kế hoạch cũ.
 //    - Hỗ trợ chế độ Manual Pro cho người dùng chuyên nghiệp.
+//    - [NEW] Tính năng xóa mềm lịch sử & Modal Confirm chuẩn UX.
 // =============================================================================
 
 $(function () {
@@ -206,7 +207,7 @@ $(function () {
   });
 
   /**
-   * Hộp thoại xác nhận tùy chỉnh (Custom Confirm Dialog)
+   * Hộp thoại xác nhận tùy chỉnh (Custom Confirm Dialog) - REFACTORED FOR GENERIC USE
    * Thay thế cho window.confirm() xấu xí của trình duyệt.
    */
   function showConfirm(title, message, onOk) {
@@ -404,8 +405,9 @@ $(function () {
       $("#pond-info").text(`Số cá: ${fishCount} • TB: ${avgWeight} • Nhiệt độ: ${waterTemp}`);
 
       // Ảnh hồ (Fallback nếu không có ảnh)
+      // [FIX] Sửa đường dẫn từ /assets/img/ thành /assets/images/ để khớp với hệ thống
       const img = (pond && (pond.ImageURL || pond.ImagePath || pond.Image || pond.image_url))
-        || "/HeThongChamSocCaKoi/assets/img/no-pond.jpg";
+        || "/HeThongChamSocCaKoi/assets/images/no-pond.jpg";
       $("#pond-img").attr("src", img).attr("alt", pond ? pond.PondName : "pond");
 
       // Auto-fill vào các ô Input (nhưng vẫn cho phép sửa)
@@ -700,14 +702,14 @@ $(function () {
               if (e.ExecutedAt) {
                    // Đã xong -> Hiện dấu tích xanh
                    btnHtml = `<button class="btn btn-xs" style="background:transparent; color:var(--green); border:none; cursor:default; font-weight:bold;">
-                                <span class="material-icons" style="font-size:16px;">check</span> Đã xong
+                                    <span class="material-icons" style="font-size:16px;">check</span> Đã xong
                               </button>`;
               } else {
                    // Chưa xong
                    if (!isReadOnly) {
                       btnHtml = `<button class="btn btn-primary btn-xs act-save-event" data-id="${e.EventID}" ${inputDisabled}>
-                                    Lưu
-                                 </button>`;
+                                        Lưu
+                                     </button>`;
                    } else {
                       btnHtml = `<span style="color:#ccc">--</span>`;
                    }
@@ -1360,7 +1362,7 @@ $(function () {
       const done      = all.filter(p => p.Status === "done");
       const cancelled = all.filter(p => p.Status === "cancelled");
       
-      const renderList = (arr) => arr.map(p => `
+      const renderList = (arr, isHistory = true) => arr.map(p => `
         <div class="history-card">
           <div class="history-row" style="display:flex;justify-content:space-between">
             <span class="id" style="font-family:monospace; color:#666;">#${p.PlanID}</span>${statusPill(p.Status)}
@@ -1372,6 +1374,10 @@ $(function () {
             <button class="btn btn-outline-gray btn-xs act-plan-detail" data-id="${p.PlanID}">
               <span class="material-icons">visibility</span> Xem chi tiết
             </button>
+            ${isHistory ? `
+            <button class="btn btn-danger btn-xs act-delete-plan" data-id="${p.PlanID}" title="Xóa khỏi lịch sử">
+                <span class="material-icons">delete</span>
+            </button>` : ''}
           </div>
         </div>`).join("") || `<i style="color:#999; font-size:13px;">(Trống)</i>`;
       
@@ -1409,6 +1415,19 @@ $(function () {
         closeModal("#feed-detail-modal");
       }
     });
+  }
+
+  // [NEW] Hàm xóa mềm kế hoạch
+  function deletePlanHistory(planId) {
+      $.post(apiBase + "soft_delete_plan.php", { plan_id: planId }, function (res) {
+          if (!res.success) {
+              pushToast(res.error || "Xóa thất bại", "error");
+              return;
+          }
+          pushToast("Đã xóa kế hoạch khỏi lịch sử.", "success");
+          // Refresh lại modal lịch sử
+          openHistory();
+      });
   }
 
   function saveEventRow(eventId) {
@@ -1517,6 +1536,12 @@ $(function () {
   $(document).on("click", ".act-plan-cancel", function () {
     const id = $(this).data("id");
     showConfirm("Hủy kế hoạch", "Bạn có chắc muốn hủy kế hoạch này không?", () => cancelPlan(id));
+  });
+
+  // [NEW] Sự kiện xóa plan
+  $(document).on("click", ".act-delete-plan", function() {
+      const id = $(this).data("id");
+      showConfirm("Xóa lịch sử", "Bạn có chắc chắn muốn xóa bản ghi này? (Dữ liệu sẽ không còn được dùng để AI học)", () => deletePlanHistory(id));
   });
 
   $(document).on("click", ".act-save-event", function () {

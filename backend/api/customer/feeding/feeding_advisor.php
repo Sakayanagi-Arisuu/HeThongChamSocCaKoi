@@ -2,7 +2,7 @@
 // =================================================================================================
 // FILE: backend/api/customer/feeding/feeding_advisor.php
 // MODULE: FEEDING ADVISOR CORE (Bộ não tính toán thức ăn)
-// VERSION: V3.6 - FIX VARIABLE PARSING ERROR & FULL LOGIC RECOVERY
+// VERSION: V3.7.1 - HOTFIX (Fix Variable Interpolation Error)
 // -------------------------------------------------------------------------------------------------
 // MÔ TẢ:
 // 1. Tiếp nhận dữ liệu đầu vào: Hồ, Cá, Nước, Mục tiêu, Thời tiết.
@@ -11,6 +11,7 @@
 // 4. Tính toán khẩu phần chuẩn (Baseline - ZNA/Kodama).
 // 5. Học từ lịch sử (AI Insight).
 // 6. Xử lý chế độ thủ công (Manual Pro) với các cảnh báo thông minh.
+// 7. [NEW V3.7] Kiểm tra độ mặn (Salt Safety) và cắt ăn nếu điều trị bệnh.
 // =================================================================================================
 
 // Bật báo lỗi để debug (Tắt khi production)
@@ -86,25 +87,34 @@ function validate_input_sanity($temp, $fishCount, $avgWeight) {
 /**
  * [WATER SAFETY] Đánh giá an toàn chất lượng nước
  * Trả về hệ số: 1.0 (An toàn), 0.5 (Cảnh báo), 0.0 (Nguy hiểm - Cắt ăn)
+ * [V3.7 UPDATE] Đã tích hợp kiểm tra Salt (Độ mặn)
  */
 function get_water_safety_factor($w) {
     if (!$w) return 1.0; // Thiếu dữ liệu thì tạm chấp nhận
 
-    $nh3 = floatval($w['Ammonia'] ?? 0);
-    $no2 = floatval($w['Nitrite'] ?? 0);
-    $ph  = isset($w['pH']) ? floatval($w['pH']) : 7.5;
+    $nh3  = floatval($w['Ammonia'] ?? 0);
+    $no2  = floatval($w['Nitrite'] ?? 0);
+    $ph   = isset($w['pH']) ? floatval($w['pH']) : 7.5;
+    // [NEW] Lấy độ mặn từ bản ghi nước
+    $salt = isset($w['Salt']) ? floatval($w['Salt']) : 0;
 
     // 1. MỨC NGUY HIỂM (Danger Zone) -> CẮT ĂN HOÀN TOÀN
     // NH3 >= 0.25mg/l là rất độc, cá stress nặng, không được ăn
     if ($nh3 >= 0.25) return 0.0; 
     // NO2 >= 0.2mg/l gây bệnh máu nâu, ngạt khí
     if ($no2 >= 0.2)  return 0.0; 
+    
+    // [NEW] Độ mặn cao (> 0.5%) thường là đang điều trị bệnh hoặc sốc -> CẮT ĂN
+    if ($salt >= 0.5) return 0.0;
 
     // 2. MỨC CẢNH BÁO (Warning Zone) -> GIẢM ĂN 50%
     if ($nh3 >= 0.1 || $no2 >= 0.1) return 0.5; 
     
     // pH Shock
     if ($ph < 6.0 || $ph > 9.0) return 0.5;
+    
+    // [NEW] Độ mặn trung bình (0.3% - 0.5%) -> Giảm ăn để an toàn (thận trọng)
+    if ($salt >= 0.3) return 0.5;
 
     // 3. AN TOÀN
     return 1.0; 
@@ -227,6 +237,7 @@ function compute_feed_rate($water_temp, $body_state, $water_item, $objective, $a
     $rate = get_rate_by_temp_professional($water_temp);
 
     // Bước 2: Hệ số an toàn nước (Quan trọng nhất)
+    // Hàm này đã bao gồm logic check Salt (Muối)
     $water_safety = get_water_safety_factor($water_item);
     $rate *= $water_safety; 
 
@@ -289,7 +300,8 @@ function compute_feed_rate($water_temp, $body_state, $water_item, $objective, $a
 // Hàm tạo output Fallback (Khi AI/Gemini lỗi)
 function build_fallback_output($body_state, $water_quality, $objective, $fish_count, $avg_weight, $groups, $water_temp, $total_weight, $baseline_rate, $baseline_daily_g, $weatherRisk = null) {
     $split = [0.4, 0.3, 0.3];
-    $rec = "Hệ thống tạm dùng chế độ tính nội bộ (ZNA Standard). Tỷ lệ dựa trên nhiệt độ ($water_temp°C) và chất lượng nước ($water_quality).";
+    // [FIX] Dùng ngoặc nhọn để tách biến $water_temp khỏi ký tự °C
+    $rec = "Hệ thống tạm dùng chế độ tính nội bộ (ZNA Standard). Tỷ lệ dựa trên nhiệt độ ({$water_temp}°C) và chất lượng nước ($water_quality).";
     
     // Nếu có weather risk, ghi đè recommendation để cảnh báo user
     if ($weatherRisk && $weatherRisk['level'] !== 'safe') {
@@ -399,8 +411,9 @@ elseif ($groups["thin"]   >= $fish_count * 0.7)  $body_state = "gầy";
 elseif ($groups["normal"] >= $fish_count * 0.7)  $body_state = "bình thường";
 
 // 5. Load Thông số Nước & Xử lý Input (Water Params)
+// [NEW V3.7] Bổ sung 'Salt' vào truy vấn để phục vụ logic an toàn
 $sql = "
-    SELECT Temperature, Ammonia, Nitrite, pH
+    SELECT Temperature, Ammonia, Nitrite, pH, Salt
     FROM WaterParameter
     WHERE PondID=?
     ORDER BY RecordedAt DESC
@@ -447,6 +460,7 @@ if (!empty($sanityErrors)) {
 }
 
 // Lấy text chất lượng nước
+// [V3.7] Logic này đã bao gồm check Salt từ hàm get_water_safety_factor
 $water_safety = get_water_safety_factor($water_item);
 $water_quality_text = get_water_quality_text($water_safety);
 
@@ -458,7 +472,7 @@ $weatherRisk = analyze_weather_risk($water_temp, $weatherData);
 // =================================================================================================
 
 // Tính Baseline Rate (Logic nội bộ ZNA)
-// Lưu ý: ta truyền $water_item (chứa NH3, NO2) vào để tính safety factor
+// Lưu ý: ta truyền $water_item (chứa NH3, NO2, Salt) vào để tính safety factor
 $baseline_rate      = compute_feed_rate($water_temp, $body_state, $water_item, $objective, $avg_weight);
 $baseline_total_g   = $total_weight * ($baseline_rate / 100.0) * 1000.0;
 $baseline_daily_g   = round($baseline_total_g, 2);
@@ -864,7 +878,7 @@ if ($usingDefaultTemp) {
     $ai_warning = "Hồ chưa có dữ liệu nhiệt độ, hệ thống sử dụng mức chuẩn 25°C. Kết quả có thể chưa tối ưu.";
 }
 if ($water_safety < 1.0) {
-    $msg = "Chất lượng nước KÉM (dựa trên NH3/NO2/Temp/pH). Hệ thống đã tự động giảm mạnh lượng thức ăn.";
+    $msg = "Chất lượng nước KÉM (dựa trên NH3/NO2/Temp/pH/Salt). Hệ thống đã tự động giảm mạnh lượng thức ăn.";
     $ai_warning = $ai_warning ? ($ai_warning . " " . $msg) : $msg;
 }
 if (abs($final_rate - $ai_rate_raw) >= 0.05) {

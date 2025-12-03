@@ -1,5 +1,6 @@
 <?php
 // FILE: backend/api/customer/feeding/list_plans.php
+// VERSION: V3.7 - Soft Delete Filter Added
 header('Content-Type: application/json; charset=utf-8');
 if (session_status() === PHP_SESSION_NONE) session_start();
 require_once '../../../../includes/db.php';
@@ -18,7 +19,7 @@ $pond_id_filter = isset($_GET['pond_id']) ? intval($_GET['pond_id']) : 0;
 $sql = "SELECT fp.PlanID, fp.PondID, fp.Objective, fp.DailyFeedGrams, fp.Status, fp.CreatedAt, p.PondName
         FROM FeedingPlan fp
         JOIN Pond p ON fp.PondID=p.PondID
-        WHERE p.UserID=?";
+        WHERE p.UserID=? AND fp.IsDeleted = 0"; // [V3.7] Added IsDeleted check
 
 $params = [$uid];
 $types  = "i";

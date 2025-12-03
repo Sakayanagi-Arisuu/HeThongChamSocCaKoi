@@ -12,7 +12,17 @@ include '../../includes/navbar.php';
 ?>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Icons&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/customer/feeding.css?v=2">
-
+<div class="main-content">
+    <!-- Expert System Header -->
+    <div class="expert-header" style="background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px;">
+        <h1 style="margin: 0; font-size: 24px; display: flex; align-items: center; gap: 10px;">
+            <span class="material-icons">science</span>
+            Hệ thống tính thức ăn Expert
+        </h1>
+        <div style="font-size: 14px; opacity: 0.9; margin-top: 5px;">
+            Hệ thống thông minh với kiểm tra an toàn sinh học và vòng lặp phản hồi
+        </div>
+    </div>
 <div class="main-content">
   <div class="feed-grid">
     <!-- Cột trái -->
@@ -148,7 +158,7 @@ include '../../includes/navbar.php';
           <input id="protein-pct" type="number" step="0.1" placeholder="35">
         </label>
         <label>Nhiệt độ nước (°C)
-          <input id="water-temp" type="number" step="0.1" placeholder="26.5">
+          <input id="water-temp" type="number" step="0.1" placeholder="0">
         </label>
         <label>Trọng lượng trung bình (kg)
           <input id="avg-weight" type="number" step="0.01" placeholder="0.35">
