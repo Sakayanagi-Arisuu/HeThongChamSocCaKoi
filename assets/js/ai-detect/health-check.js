@@ -67,6 +67,18 @@ dropZone.addEventListener('drop', (e) => {
 // --- FORM SUBMISSION ---
 const form = document.getElementById('scanForm');
 form.addEventListener('submit', function() {
+
+     // Show Skeleton Loading (if exists)
+    const skeleton = document.getElementById("skeleton-loading");
+    if (skeleton) skeleton.style.display = "block";
+    // Hide old result if exists
+    const resultSection = document.getElementById("result-section");
+    if (resultSection) resultSection.style.display = "none";
+
+    const emptyState = document.getElementById("empty-state");
+    if (emptyState) emptyState.style.display = "none";
+    
+     // Button loading UI
     submitBtn.disabled = true;
     btnText.textContent = "Đang phân tích...";
     btnIcon.style.display = 'none';
@@ -79,9 +91,12 @@ form.addEventListener('submit', function() {
 async function getGeminiAdvice() {
     const btn = document.getElementById('btn-get-advice');
     const box = document.getElementById('gemini-advice-box');
-    
+    const overlay = document.getElementById('gemini-overlay');
+
+     // SHOW OVERLAY LOADING
+    overlay.style.display = "flex";
+
     btn.disabled = true;
-    btn.innerHTML = '<div class="spinner-sm"></div> Đang soạn thảo...';
     
     try {
         const response = await fetch('/HeThongChamSocCaKoi/backend/api/ai/gemini_health.php', {
@@ -120,6 +135,7 @@ async function getGeminiAdvice() {
         `;
         box.style.display = 'block';
     } finally {
+        overlay.style.display = "none"; 
         btn.disabled = false;
         btn.innerHTML = '<span class="material-icons-round">auto_awesome</span> Lập lại phác đồ';
     }
@@ -138,7 +154,8 @@ async function sendChatMessage() {
     input.value = '';
 
     // Loading bubble
-    const loadingId = appendMessage('Đang suy nghĩ...', 'ai');
+    const loadingId = appendMessage('<span class="typing-dots"></span>', 'ai');
+
 
     try {
         const response = await fetch('/HeThongChamSocCaKoi/backend/api/ai/gemini_health.php', {
@@ -160,7 +177,10 @@ async function sendChatMessage() {
         }
 
         // Replace loading with real text
-        document.getElementById(loadingId).innerHTML = data.response;
+        const aiBubble = document.getElementById(loadingId);
+        aiBubble.innerHTML = data.response;
+        aiBubble.className = "msg msg-ai";   // ⭐ FIX QUAN TRỌNG
+
     } catch (error) {
         document.getElementById(loadingId).innerHTML = "Xin lỗi, tôi đang gặp sự cố kết nối. Vui lòng thử lại.";
     }
@@ -170,13 +190,16 @@ function appendMessage(text, sender) {
     const msgContainer = document.getElementById('chat-messages');
     const div = document.createElement('div');
     const id = 'msg-' + Date.now();
+
     div.id = id;
-    div.className = `msg msg-${sender}`;
-    div.textContent = text;
+    div.className = sender === 'ai' ? 'msg msg-ai' : 'msg msg-user';
+    div.innerHTML = text;
+
     msgContainer.appendChild(div);
     msgContainer.scrollTop = msgContainer.scrollHeight;
     return id;
 }
+
 
 function handleEnter(e) {
     if (e.key === 'Enter') {

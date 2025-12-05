@@ -48,7 +48,7 @@ $descriptions = [
     "parasite" => "Có khả năng bị ký sinh trùng ngoài da. → Khuyên: quan sát cá và kiểm tra nước.",
     "anchor_worm" => "Dấu hiệu giống sán neo bám. → Khuyên: cách ly cá và kiểm tra da kỹ hơn.",
     "fin_rot" => "Vây có dấu hiệu phân rã. → Khuyên: thay nước và giảm stress cho cá.",
-    "redness" => "Vùng da bị đỏ hoặc viêm nhẹ. → Khuyên: kiểm tra NH3, NO2 và pH.",
+    "red_spot" => "Vùng da bị đỏ hoặc bị viêm. → Khuyên: kiểm tra NH3, NO2 và pH.",
 ];
 
 /* -----------------------------------------

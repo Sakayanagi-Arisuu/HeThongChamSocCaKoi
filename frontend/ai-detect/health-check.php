@@ -87,12 +87,27 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_FILES['image'])) {
         <p class="subtitle">Tải ảnh cá Koi, hệ thống sẽ phân tích vùng nghi ngờ bệnh và đưa ra tư vấn</p>
 
         <form id="scanForm" method="POST" enctype="multipart/form-data" style="display:flex;flex-direction:column;height:100%;">
+            <label for="image-input" 
+                class="upload-area" 
+                id="drop-zone">
 
-            <label for="image-input" class="upload-area" id="drop-zone">
                 <span class="material-icons-round upload-icon">add_a_photo</span>
-                <div class="upload-text">Chọn hoặc kéo thả ảnh vào đây</div>
+
+                <div class="upload-text">
+                    Chọn hoặc kéo thả ảnh vào đây
+                    <span class="material-icons-round help-icon"
+                        title="Gợi ý chụp ảnh:
+                        - Chụp rõ toàn thân cá (chỗ nghi ngờ bệnh)
+                        - Không để mặt nước chói sáng
+                        - Không quá gần hoặc quá mờ
+                        - Nên chụp trong ánh sáng tốt để AI phân tích chính xác hơn">
+                        help_outline
+                    </span>
+                </div>
+
                 <div class="upload-sub">Hỗ trợ JPG, PNG (Tối đa 10MB)</div>
             </label>
+
 
             <input type="file" name="image" id="image-input" accept="image/*" required>
 
@@ -225,7 +240,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_FILES['image'])) {
                         <div class="detection-card">
                             <div class="det-title">
                                 <?= htmlspecialchars($det['class_name']) ?>
-                                <span class="det-conf"><?= round($det['confidence'] * 100, 1) ?>%</span>
+                                <span class="det-conf"
+                                    title="Độ tin cậy của AI. Giá trị càng cao → dự đoán càng chính xác.">
+                                    <?= round($det['confidence'] * 100, 1) ?>%
+                                </span>
                             </div>
 
                             <div class="det-desc"><?= htmlspecialchars($parts[0]) ?></div>
@@ -245,8 +263,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_FILES['image'])) {
                                 <div style="padding:12px;background:#fef3c7;border-left:3px solid #f59e0b;border-radius:6px;">
                                     <strong style="color:#92400e;">⚠️ Lưu ý quan trọng:</strong><br>
                                     <div style="margin-top:6px;">
-                                        Kết quả AI chỉ mang tính hỗ trợ chẩn đoán.  
-                                        Nếu cá có biểu hiện xấu, hãy liên hệ chuyên gia.
+                                        • Kết quả AI chỉ mang tính gợi ý và có thể không chính xác tuyệt đối.<br>
+                                        • Bạn nên kiểm tra cá kỹ hơn hoặc tham khảo người có kinh nghiệm khi cần.<br>  
+                                        • Nếu tình trạng nghiêm trọng, vui lòng liên hệ chuyên gia về cá Koi.
                                     </div>
                                 </div>
                             </div>
@@ -275,7 +294,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_FILES['image'])) {
                                 <span class="material-icons-round">smart_toy</span> Trợ lý AI
                             </div>
                             <div class="chat-messages" id="chat-messages">
-                                <div class="msg msg-ai">Tôi sẵn sàng hỗ trợ bạn thêm!</div>
+                                <div class="msg msg-ai">Chào bạn! Tôi là trợ lý AI. Dựa trên kết quả phân tích, bạn cần hỗ trợ gì thêm không?</div>
                             </div>
                             <div class="chat-input-area">
                                 <input id="chat-input" class="chat-input" placeholder="Hỏi thêm về bệnh...">
@@ -300,6 +319,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_FILES['image'])) {
 const detectedDiseases = <?= json_encode($detectedDiseases ?? []) ?>;
 </script>
 <script src="/HeThongChamSocCaKoi/assets/js/ai-detect/health-check.js"></script>
+
+<div id="gemini-overlay" class="gemini-overlay">
+    <div class="gemini-loading-box">
+        <div class="glow-icon">✨</div>
+        <p class="loading-title">Đang lập phác đồ điều trị...</p>
+
+        <div class="typing-dots-3">
+            <div></div><div></div><div></div>
+        </div>
+    </div>
+</div>
 
 </body>
 </html>

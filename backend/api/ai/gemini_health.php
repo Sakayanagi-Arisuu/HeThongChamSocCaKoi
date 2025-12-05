@@ -86,6 +86,7 @@ Tôi vừa kiểm tra cá Koi và phát hiện các dấu hiệu bệnh sau: {$d
 Hãy đóng vai một chuyên gia cá Koi giàu kinh nghiệm và tạo một phác đồ điều trị đầy đủ.
 
 Trả lời bằng HTML đơn giản (không dùng markdown).
+⚠️ Không được sử dụng bảng (<table>, <tr>, <td>).  
 PROMPT;
 
 }
@@ -110,7 +111,7 @@ Bạn là trợ lý AI chuyên về cá Koi, tên là Koi Doctor AI.
 Bối cảnh: {$context}
 Người dùng hỏi: "{$userMessage}"
 
-Trả lời ngắn gọn, thân thiện (50–150 từ).
+Trả lời ngắn gọn, thân thiện (40–100 từ).
 PROMPT;
 }
 
