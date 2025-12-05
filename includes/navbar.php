@@ -505,6 +505,10 @@ if (!empty($username) && isset($conn)) {
                class="<?= $active_menu==='feeding' ? 'is-sub-active' : '' ?>">
               <span>🍚</span><span>Tính lượng thức ăn</span>
             </a>
+            <a href="/HeThongChamSocCaKoi/frontend/ai-detect/health-check.php"
+              class="<?= $active_menu==='ai-detect' ? 'is-sub-active' : '' ?>">
+              <span>🤖</span><span>AI Kiểm tra sức khỏe</span>
+            </a>
           </div>
         </li>
 
