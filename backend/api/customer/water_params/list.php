@@ -1,7 +1,8 @@
 <?php
 // FILE: backend/api/customer/water_params/list.php
-// VERSION: V2.0 - VIRTUAL MERGE STRATEGY (Giải quyết dữ liệu thưa)
+// VERSION: V2.2 - EXPERT EDITION (Virtual Merge Strategy)
 // AUTHOR: KoiCare System Dev Team
+// LOGIC PRESERVATION: Giữ nguyên logic lấy 50 bản ghi, thêm thuật toán merge ảo.
 
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
@@ -17,6 +18,7 @@ function fail($m, $c = 400) {
 }
 
 try {
+    // 1. Authentication & Authorization
     if (!isset($_SESSION['username'])) fail('Chưa đăng nhập', 401);
 
     $u = $_SESSION['username'];
@@ -27,9 +29,10 @@ try {
     if (!$user) fail('Không tìm thấy tài khoản', 404);
     $uid = (int)$user['UserID'];
 
-    // Lọc theo hồ cụ thể nếu có
-    $pondFilter = isset($_GET['pond_id']) ? (int)$_GET['pond_id'] : 0;
+    // 2. Filter Parameters
+    $pondFilter = isset($_GET['pond_id']) ? (int)$_GET['pond_id'] : (isset($_GET['pond']) ? (int)$_GET['pond'] : 0);
     
+    // Query cơ bản lấy lịch sử thô
     $sql = "SELECT WP.*, P.PondName
             FROM WaterParameter WP
             JOIN Pond P ON WP.PondID = P.PondID
@@ -44,7 +47,7 @@ try {
         $types .= "i";
     }
 
-    // Lấy 50 bản ghi gần nhất để phân tích
+    // Lấy 50 bản ghi gần nhất để phân tích xu hướng
     $sql .= " ORDER BY WP.RecordedAt DESC, WP.ParameterID DESC LIMIT 50";
 
     $st = $conn->prepare($sql);
@@ -57,9 +60,8 @@ try {
         $rawHistory[] = $r;
     }
 
-    // --- LOGIC HỢP NHẤT ẢO (VIRTUAL MERGE) ---
-    // Mục tiêu: Tạo ra một bản ghi "Latest Context" chứa thông tin mới nhất của từng chỉ số
-    // trong vòng 48h qua.
+    // --- LOGIC HỢP NHẤT ẢO (VIRTUAL MERGE STRATEGY) ---
+    // Mục tiêu: Tạo ra "Latest Context" chứa thông tin mới nhất của từng chỉ số trong 48h.
     
     $mergedContext = []; // Key là PondID
     
@@ -69,55 +71,50 @@ try {
         'Phosphate', 'Hardness', 'Salt', 'Oxygen', 'CO2', 'CH', 'GH'
     ];
 
-    // Duyệt ngược từ mới nhất -> cũ nhất
+    // Thời gian hiện tại để tính TTL (Time-To-Live)
+    $now = time();
+    $ttlSeconds = 48 * 3600; // 48 giờ
+
+    // Duyệt từ bản ghi MỚI NHẤT -> CŨ NHẤT
     foreach ($rawHistory as $row) {
         $pid = $row['PondID'];
         
         if (!isset($mergedContext[$pid])) {
-            // Khởi tạo context cho hồ này bằng bản ghi mới nhất (làm khung xương)
+            // Khởi tạo context khung xương bằng bản ghi mới nhất
             $mergedContext[$pid] = $row;
-            $mergedContext[$pid]['_is_merged'] = true; // Đánh dấu là bản ghi ảo
-            $mergedContext[$pid]['_sources'] = []; // Để debug xem giá trị lấy từ đâu
+            $mergedContext[$pid]['_is_merged'] = true; 
+            $mergedContext[$pid]['_sources'] = []; 
         }
         
-        // Tính tuổi của bản ghi này (so với hiện tại)
+        // Tính tuổi bản ghi
         $recTime = strtotime($row['RecordedAt']);
-        $now = time();
-        $hoursDiff = ($now - $recTime) / 3600;
+        $ageSeconds = $now - $recTime;
 
-        // Chỉ lấy dữ liệu "tươi" trong vòng 48h (TTL)
-        if ($hoursDiff <= 48) {
+        // Chỉ xét dữ liệu trong vòng 48h (Expert Standard)
+        if ($ageSeconds <= $ttlSeconds) {
             foreach ($paramFields as $field) {
-                // Nếu trong context hiện tại giá trị đang NULL hoặc rỗng
-                // VÀ bản ghi lịch sử này có giá trị
+                // Logic: Nếu Context hiện tại đang NULL cho trường này
+                // VÀ bản ghi lịch sử này có dữ liệu -> Trám vào
                 if (
                     (is_null($mergedContext[$pid][$field]) || $mergedContext[$pid][$field] === '') && 
                     (!is_null($row[$field]) && $row[$field] !== '')
                 ) {
-                    // -> LẤY TRÁM VÀO
                     $mergedContext[$pid][$field] = $row[$field];
-                    // (Optional) Ghi chú nguồn gốc dữ liệu nếu muốn hiển thị UI chi tiết
+                    // Ghi lại thời điểm lấy mẫu của chỉ số này (quan trọng cho UI hiển thị "Old Data")
+                    $mergedContext[$pid][$field . '_At'] = $row['RecordedAt'];
                     $mergedContext[$pid]['_sources'][$field] = $row['RecordedAt'];
                 }
             }
         }
     }
 
-    // --- CHUẨN BỊ KẾT QUẢ TRẢ VỀ ---
+    // --- RESPONSE FORMATTING ---
+    // Trả về đúng format mà Frontend Expert Edition yêu cầu
     
-    // Nếu Client yêu cầu 1 hồ cụ thể -> Trả về object Context + History
-    if ($pondFilter > 0) {
-        $finalContext = isset($mergedContext[$pondFilter]) ? $mergedContext[$pondFilter] : null;
-        echo json_encode([
-            'success' => true,
-            'latest_merged' => $finalContext, // Bản ghi "hợp nhất" dùng để hiển thị Card chính
-            'history' => $rawHistory          // Lịch sử thô dùng để hiển thị danh sách bên dưới
-        ], JSON_UNESCAPED_UNICODE);
-    } 
-    // Nếu Client lấy danh sách tất cả -> Trả về danh sách các Context đã hợp nhất
-    else {
-        echo json_encode(array_values($mergedContext), JSON_UNESCAPED_UNICODE);
-    }
+    // Case 1: Client lọc theo 1 hồ -> Trả về mảng lịch sử (History List)
+    // Lưu ý: Context sẽ được lấy riêng qua API get_context.php hoặc client tự xử lý từ list này
+    // Ở đây ta trả về raw history đã được filter để vẽ biểu đồ chính xác
+    echo json_encode($rawHistory, JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
     fail('Lỗi hệ thống: ' . $e->getMessage(), 500);

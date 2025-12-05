@@ -55,7 +55,7 @@ $role = isset($_SESSION['role']) ? $_SESSION['role'] : 'guest';
 
             <div class="hero-right">
                 <div class="hero-image-card">
-                    <img src="../../assets/images/koi_hero.jpg" alt="Koi Care System" class="hero-image">
+                    <img src="../HeThongChamSocCaKoi/assets/images/koi_hero.jpg" alt="Koi Care System" class="hero-image">
 
                     <div class="floating-card floating-card-pond">
                         <div class="floating-title">Hồ Koi nhà bạn</div>

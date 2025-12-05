@@ -1,7 +1,7 @@
 // =============================================================================
 // FILE: /assets/js/customer/feeding.js
 // MODULE: Feeding Advisor System (Core Logic)
-// VERSION: V6.5 - ADDED SOFT DELETE & MODAL CONFIRM & HEADER INTEGRATION
+// VERSION: V6.6 - UPDATE HOT WEATHER LOGIC & MAX TEMP LIMIT
 // AUTHOR: KoiCare System Dev Team
 // DESCRIPTION: 
 //    - Quản lý tính toán thức ăn cho cá Koi dựa trên AI và công thức ZNA.
@@ -9,6 +9,7 @@
 //    - Hệ thống cảnh báo rủi ro môi trường khi sao chép kế hoạch cũ.
 //    - Hỗ trợ chế độ Manual Pro cho người dùng chuyên nghiệp.
 //    - [NEW] Tính năng xóa mềm lịch sử & Modal Confirm chuẩn UX.
+//    - [UPDATE] Thêm cảnh báo Sốc nhiệt nóng & Giới hạn nhiệt độ an toàn.
 // =============================================================================
 
 $(function () {
@@ -474,11 +475,11 @@ $(function () {
              let warningHtml = "";
              
              // Logic cảnh báo chuyên nghiệp:
-             // Nếu nhiệt độ trung bình ngày mai giảm quá sâu (> 3 độ) so với hôm nay
+             // Trường hợp 1: Sốc nhiệt LẠNH (Giảm > 3 độ)
              if (weather && weather.diff_check <= -3) {
                  const isColdShock = (weather.tomorrow_min < 22); // Nếu Min < 22 độ là ngưỡng lạnh
                  
-                 let title = isColdShock ? "⚠️ NGUY HIỂM: SỐC NHIỆT LẠNH" : "⚠️ LƯU Ý: BIẾN ĐỘNG NHIỆT";
+                 let title = isColdShock ? "⚠️ NGUY HIỂM: SỐC NHIỆT LẠNH" : "⚠️ LƯU Ý: GIẢM NHIỆT MẠNH";
                  let color = isColdShock ? "#c0392b" : "#f39c12"; 
                  let bg    = isColdShock ? "#fff5f5" : "#fef9e7";
                  let border= isColdShock ? "#ffcdd2" : "#ffe082";
@@ -487,7 +488,7 @@ $(function () {
                  warningHtml = `
                     <div style="margin-top:12px; padding:12px; background:${bg}; color:${color}; border:1px solid ${border}; border-radius:8px; font-size:13px; text-align:left; line-height:1.5;">
                         <div style="font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-                            <span class="material-icons" style="font-size:18px">warning</span>
+                            <span class="material-icons" style="font-size:18px">ac_unit</span>
                             ${title}
                         </div>
                         <div>
@@ -500,7 +501,36 @@ $(function () {
                         </div>
                     </div>
                  `;
-             } else {
+             } 
+             // Trường hợp 2: Sốc nhiệt NÓNG (Tăng > 3 độ) - [YÊU CẦU MỚI]
+             else if (weather && weather.diff_check >= 3) {
+                 // [UPDATE] Ngưỡng nóng nguy hiểm là 30 độ (Thay vì 32)
+                 const isHeatShock = (weather.tomorrow_max >= 30); 
+                 
+                 let title = isHeatShock ? "⚠️ NGUY HIỂM: SỐC NHIỆT NÓNG (>30°C)" : "⚠️ CẢNH BÁO: TĂNG NHIỆT NHANH";
+                 let color = isHeatShock ? "#c0392b" : "#e67e22"; // Đỏ đậm nếu > 30 độ
+                 let bg    = isHeatShock ? "#fff5f5" : "#fff8e1";
+                 let border= isHeatShock ? "#ffcdd2" : "#ffe0b2";
+                 let act   = isHeatShock ? "Nhiệt độ > 30°C rất nguy hiểm. Vui lòng NGỪNG CHO ĂN và bật sục khí." : "Cá sẽ ăn mạnh hơn, nhưng cần chú ý Oxy.";
+                 
+                 warningHtml = `
+                    <div style="margin-top:12px; padding:12px; background:${bg}; color:${color}; border:1px solid ${border}; border-radius:8px; font-size:13px; text-align:left; line-height:1.5;">
+                        <div style="font-weight:700; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+                            <span class="material-icons" style="font-size:18px">whatshot</span>
+                            ${title}
+                        </div>
+                        <div>
+                            Dự báo ngày mai tăng trung bình ${weather.diff_check.toFixed(1)}°C.
+                            <br/>
+                            (Max ngày mai: ${weather.tomorrow_max}°C).
+                        </div>
+                        <div style="margin-top:6px; font-style:italic; font-weight:600;">
+                            ${act}
+                        </div>
+                    </div>
+                 `;
+             }
+             else {
                  // Cảnh báo tiêu chuẩn
                  warningHtml = `
                     <div style="margin-top:10px; font-size:12px; color:#666; font-style:italic;">
@@ -1207,10 +1237,10 @@ $(function () {
       pushToast(`Trọng lượng trung bình ${avgWeight}kg là quá lớn.`, "error");
       return;
     }
-    // Chấp nhận 0 độ, chặn > 40 độ
+    // [MODIFIED] Giảm mức trần nhiệt độ từ 42 xuống 36 theo yêu cầu (Cá koi không chịu nổi trên 35-36)
     if ($("#water-temp").val() !== "") {
-       if (inputTemp > 42) {
-         pushToast("Nhiệt độ quá cao (>42°C), vui lòng kiểm tra lại thiết bị!", "error");
+       if (inputTemp > 36) { // Đã sửa 42 -> 36
+         pushToast("Nhiệt độ quá cao (>36°C), không an toàn cho cá ăn!", "error");
          return; 
        }
        if (inputTemp < -2) {

@@ -2,7 +2,7 @@
 // =================================================================================================
 // FILE: backend/api/customer/feeding/feeding_advisor.php
 // MODULE: FEEDING ADVISOR CORE (Bộ não tính toán thức ăn)
-// VERSION: V3.7.1 - HOTFIX (Fix Variable Interpolation Error)
+// VERSION: V3.8 - UPDATE HEAT SHOCK & MAX TEMP LIMIT
 // -------------------------------------------------------------------------------------------------
 // MÔ TẢ:
 // 1. Tiếp nhận dữ liệu đầu vào: Hồ, Cá, Nước, Mục tiêu, Thời tiết.
@@ -12,6 +12,7 @@
 // 5. Học từ lịch sử (AI Insight).
 // 6. Xử lý chế độ thủ công (Manual Pro) với các cảnh báo thông minh.
 // 7. [NEW V3.7] Kiểm tra độ mặn (Salt Safety) và cắt ăn nếu điều trị bệnh.
+// 8. [NEW V3.8] Cập nhật logic Sốc nhiệt Nóng (Heat Shock) đồng bộ với Frontend.
 // =================================================================================================
 
 // Bật báo lỗi để debug (Tắt khi production)
@@ -59,7 +60,8 @@ function validate_input_sanity($temp, $fishCount, $avgWeight) {
     // 1. Kiểm tra nhiệt độ (nếu có input)
     // Chấp nhận 0 độ (nước đóng băng/rất lạnh), nhưng chặn âm quá sâu hoặc quá nóng
     if ($temp !== null) {
-        if ($temp > 42) {
+        // [UPDATE V3.8] Giảm giới hạn nhiệt độ từ 42 xuống 38 cho an toàn
+        if ($temp > 38) {
             $errors[] = "Nhiệt độ nước quá cao ($temp°C). Cảm biến có thể bị lỗi hoặc môi trường nguy hiểm.";
         }
         if ($temp < -2) {
@@ -132,6 +134,7 @@ function get_water_quality_text($factor) {
 /**
  * [V3.4] PHÂN TÍCH RỦI RO THỜI TIẾT (SMART WEATHER LOGIC)
  * Logic thông minh: So sánh nhiệt độ hiện tại và dự báo ngày mai để đưa ra quyết định.
+ * [V3.8] Bổ sung logic Sốc Nhiệt Nóng (Heat Shock)
  */
 function analyze_weather_risk($currentTemp, $forecast) {
     // Nếu không có dữ liệu dự báo, bỏ qua (coi như an toàn)
@@ -169,13 +172,38 @@ function analyze_weather_risk($currentTemp, $forecast) {
     }
 
     // --- RULE 2: TRỜI CHUYỂN LẠNH NHẸ (Cooling) - Giảm 1-3 độ ---
-    // Chỉ đáng lo ngại nếu nhiệt độ xuống dưới ngưỡng tối ưu (< 15 độ)
     if ($diff < -1.0 && $tomorrowMin < 15.0) {
          return [
             'level' => 'warning',
             'factor' => 0.7, // Giảm 30%
             'message' => "Thời tiết lạnh sâu thêm. Giảm ăn để đảm bảo an toàn tiêu hóa.",
             'forecast_desc' => "Giảm nhẹ {$diff}°C"
+        ];
+    }
+
+    // --- RULE 3: SỐC NHIỆT NÓNG (Heat Shock) - Tăng nhanh > 3 độ ---
+    // [UPDATE] Ngưỡng nóng nguy hiểm điều chỉnh về 30 độ (User Request)
+    if ($diff >= 3.0) {
+        // Lấy Max ngày mai (nếu frontend có gửi, nếu không thì ước lượng)
+        $tomorrowMax = isset($forecast['tomorrow_max']) ? floatval($forecast['tomorrow_max']) : ($currentTemp + $diff);
+
+        // A. Nếu nhiệt độ đỉnh điểm >= 30°C (Ngưỡng nguy hiểm mới)
+        // Oxy hòa tan thấp + Cá ăn nhiều => Dễ bị ngạt
+        if ($tomorrowMax >= 30.0) {
+            return [
+                'level' => 'danger',
+                'factor' => 0.0, // [FIX] CẮT ĂN (factor 0.0) vì trên 30 độ rất nguy hiểm
+                'message' => "Cảnh báo SỐC NÓNG: Nhiệt độ dự báo lên tới {$tomorrowMax}°C (>30°C). Oxy hòa tan rất thấp. Vui lòng NGỪNG CHO ĂN và bật sục khí tối đa.",
+                'forecast_desc' => "Max ngày mai: {$tomorrowMax}°C (QUÁ NÓNG)"
+            ];
+        }
+
+        // B. Tăng nhiệt nhưng chưa tới ngưỡng chết (Ví dụ 20 -> 24)
+        return [
+            'level' => 'warning',
+            'factor' => 1.0, 
+            'message' => "Nhiệt độ ấm lên nhanh ({$diff}°C). Cá sẽ ăn mạnh, nhưng cần chú ý Oxy.",
+            'forecast_desc' => "Tăng {$diff}°C (Ấm lên)"
         ];
     }
 
@@ -197,13 +225,11 @@ function get_rate_by_temp_professional($t) {
 
     // 2. VÙNG TIÊU HÓA CHẬM (8°C - 14°C): Chỉ duy trì sự sống
     if ($t < 15.0) {
-        // Nội suy: T=8->0.1%, T=14->0.8%
         return 0.1 + ($t - 8) * (0.7 / 6.0); 
     }
 
     // 3. VÙNG HOẠT ĐỘNG (15°C - 19°C): Bắt đầu lớn
     if ($t < 20.0) {
-        // Nội suy: T=15->1.0%, T=19->1.5%
         return 1.0 + ($t - 15) * (0.5 / 4.0);
     }
 
@@ -218,13 +244,16 @@ function get_rate_by_temp_professional($t) {
         }
     }
 
-    // 5. VÙNG STRESS NHIỆT CAO (> 27°C): Oxy thấp, giảm ăn mạnh
-    if ($t <= 32.0) {
-        // T=27->2.5%, T=32->0.5%
-        return 2.5 - ($t - 27) * (2.0 / 5.0);
+    // 5. VÙNG STRESS NHIỆT CAO (27°C - 30°C): Oxy thấp, giảm ăn mạnh
+    // [UPDATE] Giới hạn dừng ăn tại 30 độ (User Request)
+    if ($t <= 30.0) {
+        // T=27 -> 2.5%
+        // T=30 -> 0.0% (Dừng hẳn)
+        // Công thức nội suy: 2.5 - (deltaT) * (2.5 / 3.0)
+        return 2.5 - ($t - 27) * (2.5 / 3.0);
     }
 
-    // 6. VÙNG NGUY HIỂM (> 32°C): Ngừng ăn để bảo toàn Oxy
+    // 6. VÙNG NGUY HIỂM (> 30°C): Ngừng ăn để bảo toàn Oxy
     return 0.0;
 }
 

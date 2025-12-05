@@ -1,77 +1,51 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
-
-// 🔑 API key của bạn
+// API Key từ user cung cấp
 $api_key = 'AIzaSyA3ZyLAlqboXcCGqI7Sliq54VIi2_tqXLA';
 
-// 📥 Lấy nội dung người dùng nhập
 $input = json_decode(file_get_contents('php://input'), true);
 $prompt = trim($input['prompt'] ?? '');
 
 if (!$prompt) {
-    echo json_encode(['error' => 'Prompt không hợp lệ.']);
+    echo json_encode(['error' => 'Prompt trống.']);
     exit;
 }
 
-/*
-  ✅ Thêm "lời nhắc hệ thống" để Gemini hiểu vai trò của mình:
-  - Là trợ lý KoiCare
-  - Trả lời bằng tiếng Việt, ngắn gọn, thân thiện
-  - Không giải thích lan man
-*/
+// Context Injection: Định hình vai trò AI Expert
+$systemInstruction = "Bạn là AI Expert của hệ thống KoiCare. 
+Nhiệm vụ: Phân tích thông số nước và đưa ra giải pháp khẩn cấp.
+Quy tắc:
+1. Trả lời NGẮN GỌN (Dưới 100 từ).
+2. Tập trung vào hành động (Ví dụ: Thay nước 30%, Ngừng cho ăn).
+3. Giọng văn: Chuyên nghiệp, cảnh báo rõ ràng.
+4. Định dạng: Sử dụng HTML (<b>, <ul>, <li>) để làm nổi bật ý chính.";
+
 $data = [
   "contents" => [
     [
       "role" => "user",
-      "parts" => [[
-  "text" => "Bạn là trợ lý kỹ thuật KoiCare. Luôn trả lời NGẮN GỌN bằng tiếng Việt, chỉ liệt kê 1–3 hành động chính để KHẮC PHỤC vấn đề nước hồ cá Koi. \
-Không giải thích dài dòng, không chào hỏi. Ví dụ: 'Thay 30% nước, tăng sục khí 1 giờ, bổ sung vi sinh'."
-]]
-
-    ],
-    [
-      "role" => "user",
-      "parts" => [[ "text" => $prompt ]]
+      "parts" => [[ "text" => $systemInstruction . "\n\nCâu hỏi: " . $prompt ]]
     ]
   ]
 ];
 
-// 🧠 Model mới nhất, ổn định (2025)
 $url = "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=$api_key";
 
-// 🚀 Cấu hình cURL
 $ch = curl_init($url);
 curl_setopt_array($ch, [
-  CURLOPT_RETURNTRANSFER => true,
-  CURLOPT_POST => true,
-  CURLOPT_POSTFIELDS => json_encode($data, JSON_UNESCAPED_UNICODE),
-  CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-  // Nếu test trên localhost bị SSL error, bật 2 dòng dưới:
-  // CURLOPT_SSL_VERIFYPEER => false,
-  // CURLOPT_SSL_VERIFYHOST => false,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST => true,
+    CURLOPT_POSTFIELDS => json_encode($data),
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    CURLOPT_TIMEOUT => 30 // Timeout để tránh treo backend quá lâu
 ]);
 
 $response = curl_exec($ch);
-
-// ⚠️ Kiểm tra lỗi kết nối
 if (curl_errno($ch)) {
-    echo json_encode(["error" => "CURL error: " . curl_error($ch)]);
-    curl_close($ch);
+    echo json_encode(["error" => "Lỗi kết nối AI: " . curl_error($ch)]);
     exit;
 }
-
-$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
 
-// ⚠️ Xử lý lỗi từ API
-if ($httpCode !== 200) {
-    echo json_encode([
-        "error" => "Gemini API returned HTTP $httpCode",
-        "response" => $response
-    ]);
-    exit;
-}
-
-// ✅ Trả dữ liệu JSON về cho frontend
 echo $response;
 ?>

@@ -1040,3 +1040,28 @@ COMMENT '0: Active, 1: Deleted by user';
 
 -- Index để tối ưu query khi lọc IsDeleted
 CREATE INDEX IF NOT EXISTS idx_feedingplan_deleted ON FeedingPlan(IsDeleted);
+
+
+USE koi_care_system;
+
+-- 1. Bảng Thông Báo Hệ Thống
+CREATE TABLE IF NOT EXISTS SystemNotifications (
+    NotiID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    Type ENUM('danger', 'warning', 'success', 'info') DEFAULT 'info',
+    Title VARCHAR(100) NOT NULL,
+    Message TEXT,
+    Link VARCHAR(255) DEFAULT NULL,
+    IsRead TINYINT(1) DEFAULT 0,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    INDEX (UserID, IsRead),
+    INDEX (CreatedAt)
+);
+
+-- 2. Index hỗ trợ truy vấn "Latest Known Value" nhanh
+-- Giúp tìm nhanh bản ghi mới nhất có chứa giá trị cụ thể
+CREATE INDEX idx_water_val_lookup ON WaterParameter(PondID, RecordedAt);
+
+-- 3. Thêm cột IsDeleted cho FeedingPlan (nếu chưa chạy ở bước trước)
+ALTER TABLE FeedingPlan ADD COLUMN IF NOT EXISTS IsDeleted TINYINT(1) DEFAULT 0;
