@@ -49,7 +49,11 @@ if (empty($username)) {
 
 $highlight = $_GET['highlight'] ?? '';
 ?>
-<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community.css">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-main.css">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-notifications.css">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-post-create.css">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-post-edit.css">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-comments.css">
 
 <div class="main-content community-wrapper">
   <?php if ($is_own_profile): ?>
@@ -94,10 +98,19 @@ $highlight = $_GET['highlight'] ?? '';
   console.log("CURRENT_AVATAR:", window.CURRENT_AVATAR);
   console.log("URL u param:", "<?= htmlspecialchars($username) ?>");
 </script>
+<script src="/HeThongChamSocCaKoi/assets/js/community/community-user.js?v=2001"></script>
 
-<!-- ⚙️ JS Core -->
-<script src="/HeThongChamSocCaKoi/assets/js/community-main.js?v=2001"></script>
-<script src="/HeThongChamSocCaKoi/assets/js/community-user.js?v=2001"></script>
-<script src="/HeThongChamSocCaKoi/assets/js/community-comments.js?v=2001"></script>
+<script src="/HeThongChamSocCaKoi/assets/js/community/community-notifications.js?v=2001"></script>
+
+<!-- JS Core: Post + Feed + Popup + Notifications -->
+<script src="/HeThongChamSocCaKoi/assets/js/community/community-main.js?v=2001"></script>
+
+<!-- Load admin-menu.js ngay sau main.js -->
+<script src="/HeThongChamSocCaKoi/assets/js/community/community-admin-menu.js?v=2001"></script>
+
+<!-- Các file khác -->
+<script src="/HeThongChamSocCaKoi/assets/js/community/community-post-create.js?v=2001"></script>
+<script src="/HeThongChamSocCaKoi/assets/js/community/community-post-edit.js?v=2001"></script>
+<script src="/HeThongChamSocCaKoi/assets/js/community/community-comments.js?v=2001"></script>
 
 <?php include '../../includes/footer.php'; ?>

@@ -1,0 +1,3120 @@
+/* ===== Community Wrapper ===== */
+.community-wrapper {
+  max-width: 920px;
+  margin: 20px auto 40px;
+  padding: 0 10px;
+  font-family: "Roboto", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* ===== Header + Tabs + Notifications ===== */
+.community-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.community-header-left h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.feed-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 3px;
+  background: #f0f2f5;
+  border-radius: 999px;
+}
+
+.feed-tab-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+  color: #555;
+}
+
+.feed-tab-btn.active {
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  font-weight: 500;
+}
+
+.community-header-right {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.avatar-circle.small {
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+}
+/* ===== Feed ===== */
+.feed-loading,
+.feed-error {
+  text-align: center;
+  padding: 20px 0;
+  color: #666;
+}
+
+.empty-feed {
+  text-align: center;
+  padding: 30px 0;
+  color: #666;
+}
+
+.empty-feed h3 {
+  margin: 10px 0 4px;
+  font-size: 16px;
+}
+
+/* ===== Post card ===== */
+.community-post {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 14px 16px 10px;
+  border: 1px solid #e0e0e0;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+  overflow: visible !important;
+}
+
+.post-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.post-avatar {
+  margin-right: 10px;
+}
+
+.avatar-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1976d2, #2196f3);
+  color: #fff;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+
+.post-meta {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.post-author {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.author-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.author-role {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+
+.role-admin { background:#ffebee; color:#c62828; }
+.role-shop { background:#e3f2fd; color:#1565c0; }
+.role-customer { background:#f1f8e9; color:#558b2f; }
+
+.post-time {
+  font-size: 11px;
+  color: #777;
+}
+
+.post-header-actions {
+  margin-left: 8px;
+}
+
+.follow-btn {
+    padding: 6px 16px;
+    background: #e4e6eb;
+    color: #050505;
+    border: none;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    position: relative;
+    overflow: hidden;
+}
+.follow-btn.following {
+  background: #1976d2;
+  color: #fff;
+}
+
+/* Nội dung */
+.post-content {
+  font-size: 14px;
+  margin: 6px 0 8px;
+  white-space: pre-wrap;
+}
+/* Stats & actions */
+.post-stats {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #666;
+  margin-bottom: 6px;
+}
+
+.stat-item {
+  cursor: default;
+}
+
+/* Hàng nút hành động */
+.post-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 35px;
+  border-top: 1px solid #eee;
+  margin-top: 10px;
+  user-select: none;
+}
+
+/* Reaction main + picker */
+.reaction-main-wrap {
+  position: relative;
+}
+
+/* NÚT BÊN TRONG */
+.post-action-btn {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+  font-size: 14px;
+  cursor: pointer;
+  background: none;
+  border: none;
+  color: #606770;
+  border-radius: 8px;
+  transition: background 0.15s;
+}
+
+.post-action-btn .material-icons {
+  font-size: 18px;
+}
+
+.post-action-btn:hover {
+  background: #f2f2f2;
+}
+
+.post-action-btn.active {
+  color: #1976d2;
+}
+
+/* Icon */
+.post-action-btn .material-icons,
+.react-main-icon {
+  font-size: 18px;
+  width: 20px;
+  height: 20px;
+}
+
+/* reaction picker (Facebook-style) */
+.reaction-picker {
+  position: absolute;
+  bottom: 40px;
+  left: 0;
+  display: none !important;
+  z-index: 99999;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  gap: 6px;
+}
+
+.reaction-picker.show {
+  display: flex !important;
+}
+
+.reaction-picker .reaction-emoji {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  cursor: pointer;
+}
+
+.reaction-picker .reaction-emoji img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: none !important;
+  transform-origin: center bottom;
+  transition:
+    transform .25s cubic-bezier(.34,1.56,.64,1),
+    filter .2s ease;
+}
+
+/* Hiệu ứng hover */
+.reaction-picker .reaction-emoji img:hover {
+  transform: translateY(-10px) scale(1.3);
+  filter: brightness(1.1);
+}
+
+/* Khi hover toàn bộ */
+.reaction-picker:hover img {
+  transform: scale(0.92);
+}
+
+.reaction-emoji {
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  margin: 0 2px;
+  cursor: pointer;
+}
+
+/* Reaction icon display */
+.reaction-icon img {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #fff;
+  box-shadow: 0 0 0 1px #ddd;
+  margin-right: -4px;
+}
+
+.post-avatar-img {
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  object-fit: cover;
+  cursor: pointer;
+}
+
+.author-name {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.author-name:hover {
+  text-decoration: underline;
+}
+
+.comment-count.clickable {
+  cursor: pointer;
+}
+
+.comment-count.clickable:hover {
+  text-decoration: underline;
+}
+
+/* ========== POST MENU (NÚT 3 CHẤM FACEBOOK) ========== */
+.post-menu {
+  position: relative;
+  margin-left: 8px;
+}
+
+.post-menu-btn {
+  font-size: 22px;
+  color: #555;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 50%;
+  transition: background 0.2s;
+}
+
+.post-menu-btn:hover {
+  background: #f0f2f5;
+}
+
+.post-menu-dropdown {
+  position: absolute;
+  top: 26px;
+  right: 0;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+  border: 1px solid #ddd;
+  width: 180px;
+  display: none;
+  z-index: 50;
+  overflow: hidden;
+}
+
+.post-menu-dropdown button {
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.post-menu-dropdown button:hover {
+  background: #f5f5f5;
+}
+
+/* SHARE MODAL */
+.share-modal {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2000;
+}
+
+.share-overlay {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(0,0,0,0.4);
+}
+
+.share-box {
+  position: relative;
+  background: #fff;
+  border-radius: 12px;
+  width: 400px;
+  max-width: 90%;
+  z-index: 2001;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  animation: fadeInUp 0.25s ease;
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.share-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid #eee;
+}
+
+.share-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.share-close {
+  border: none;
+  background: transparent;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.share-body {
+  padding: 16px;
+}
+
+.share-body textarea {
+  width: 100%;
+  height: 80px;
+  resize: none;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  padding: 10px;
+  outline: none;
+  font-size: 14px;
+}
+
+.share-privacy {
+  margin-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.share-privacy select {
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
+.share-footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-top: 1px solid #eee;
+}
+
+.share-footer .btn {
+  border: none;
+  border-radius: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.share-footer .btn-primary {
+  background: #2078f4;
+  color: #fff;
+}
+
+.share-footer .btn-secondary {
+  background: #f0f2f5;
+  color: #333;
+}
+
+.shared-post {
+  border: 1px solid #e0e0e0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+
+.shared-caption {
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 6px 0 10px;
+  white-space: pre-wrap;
+}
+
+.shared-box {
+  background: #f8f9fa;
+  border-radius: 10px;
+  border: 1px solid #ddd;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  transition: background-color 0.2s ease;
+}
+
+.shared-box:hover {
+  background-color: #f5f7fa;
+}
+
+.shared-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.shared-avatar {
+  width: 36px;
+  height: 36px;
+  background: #ccc;
+  color: #fff;
+  font-weight: 600;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  margin-right: 8px;
+}
+
+.shared-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.shared-info strong {
+  font-size: 14px;
+  color: #111;
+}
+
+.shared-info .shared-time {
+  font-size: 12px;
+  color: #666;
+}
+
+.shared-body {
+  font-size: 14px;
+  color: #222;
+  background: #fff;
+  border-radius: 8px;
+  padding: 10px 12px;
+  line-height: 1.5;
+  border: 1px solid #e5e5e5;
+}
+
+.shared-user-link {
+  cursor: pointer;
+  color: #0056b3;
+}
+
+.shared-user-link:hover {
+  text-decoration: underline;
+}
+
+.shared-header {
+  cursor: pointer;
+}
+
+.shared-avatar-img {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+/* Tắt hiệu ứng hover / click cho toàn khung bài chia sẻ */
+.shared-box,
+.shared-header,
+.shared-info,
+.shared-caption,
+.comment-item,
+.post-header {
+  cursor: default !important;
+}
+
+/* Chỉ những phần có thể click mới hiển thị con trỏ pointer */
+.post-avatar,
+.author-name,
+.shared-avatar,
+.shared-user-link,
+.shared-body {
+  cursor: pointer;
+}
+
+/* Khi hover vào phần không click → không đổi màu nền */
+.shared-header:hover,
+.shared-info:hover,
+.shared-box:hover {
+  background: inherit !important;
+}
+/* Overlay */
+/* ===== POST MEDIA GRID - FIXED VERSION ===== */
+
+/* ===== POST MEDIA GRID - GIỐNG HỆT COMPOSER ===== */
+
+/* TẤT CẢ GRID LAYOUT CHUNG */
+.post-media-grid {
+    margin-top: 12px;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    display: grid !important;
+    gap: 2px !important;
+    background: #000 !important;
+    aspect-ratio: auto !important;
+}
+
+/* LAYOUT 1 ẢNH - Giống composer */
+.post-media-grid.grid-1 {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: 350px !important;
+    height: 350px !important;
+}
+
+.post-media-grid.grid-1 .media-item {
+    height: 100% !important;
+}
+
+/* LAYOUT 2 ẢNH - Giống composer */
+.post-media-grid.grid-2 {
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: 200px !important;
+    height: 200px !important;
+}
+
+.post-media-grid.grid-2 .media-item:first-child {
+    border-top-left-radius: 8px !important;
+    border-bottom-left-radius: 8px !important;
+}
+
+.post-media-grid.grid-2 .media-item:last-child {
+    border-top-right-radius: 8px !important;
+    border-bottom-right-radius: 8px !important;
+}
+
+/* LAYOUT 3 ẢNH - Giống composer */
+.post-media-grid.grid-3 {
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: 200px 200px !important;
+    height: 400px !important;
+}
+
+.post-media-grid.grid-3 .media-item:first-child {
+    grid-row: span 2 !important;
+    border-top-left-radius: 8px !important;
+    border-bottom-left-radius: 8px !important;
+}
+
+.post-media-grid.grid-3 .media-item:nth-child(2) {
+    border-top-right-radius: 8px !important;
+}
+
+.post-media-grid.grid-3 .media-item:nth-child(3) {
+    border-bottom-right-radius: 8px !important;
+}
+
+/* LAYOUT 4 ẢNH - Giống composer */
+.post-media-grid.grid-4 {
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: 200px 200px !important;
+    height: 400px !important;
+}
+
+.post-media-grid.grid-4 .media-item:nth-child(1) {
+    border-top-left-radius: 8px !important;
+}
+
+.post-media-grid.grid-4 .media-item:nth-child(2) {
+    border-top-right-radius: 8px !important;
+}
+
+.post-media-grid.grid-4 .media-item:nth-child(3) {
+    border-bottom-left-radius: 8px !important;
+}
+
+.post-media-grid.grid-4 .media-item:nth-child(4) {
+    border-bottom-right-radius: 8px !important;
+}
+
+/* LAYOUT 5+ ẢNH (6 ô cố định) - Giống composer */
+.post-media-grid.grid-6-fixed {
+    display: grid !important;
+    grid-template-columns: repeat(6, 1fr) !important;
+    grid-template-rows: 1fr 1fr !important;
+    gap: 2px !important;
+    height: 400px !important;
+}
+
+/* Định vị các ô - Giống composer */
+.post-media-grid.grid-6-fixed .media-item:first-child {
+    grid-column: span 4 !important;
+    grid-row: span 2 !important;
+    border-top-left-radius: 8px !important;
+    border-bottom-left-radius: 8px !important;
+}
+
+.post-media-grid.grid-6-fixed .media-item:nth-child(2) {
+    grid-column: 5 !important;
+    grid-row: 1 !important;
+    border-top-right-radius: 8px !important;
+}
+.post-media-grid.grid-6-fixed .media-item:nth-child(3) {
+    grid-column: 6 !important;
+    grid-row: 1 !important;
+    border-top-right-radius: 8px !important;
+}
+.post-media-grid.grid-6-fixed .media-item:nth-child(4) {
+    grid-column: 5 !important;
+    grid-row: 2 !important;
+}
+.post-media-grid.grid-6-fixed .media-item:nth-child(5) {
+    grid-column: 6 !important;
+    grid-row: 2 !important;
+    border-bottom-right-radius: 8px !important;
+}
+.post-media-grid.grid-6-fixed .media-item:nth-child(6) {
+    grid-column: 3 !important;
+    grid-row: 2 !important;
+    border-bottom-right-radius: 8px !important;
+}
+
+/* Overlay cho ảnh thứ 6 - Giống composer */
+.post-media-grid.grid-6-fixed .overlay-item {
+    position: relative !important;
+}
+.post-media-grid.grid-6-fixed .media-item {
+    height: 100% !important;
+    overflow: hidden !important;
+}
+.post-media-grid.grid-many {
+    display: grid !important;
+    grid-template-columns: 2fr 1fr 1fr !important; /* 2 cột nhỏ bên phải */
+    grid-template-rows: 1fr 1fr !important; /* 2 hàng */
+    height: 400px !important;
+    gap: 2px !important;
+}
+
+.post-media-grid.grid-6-fixed .overlay-item .more-text {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: rgba(0, 0, 0, 0.7) !important;
+    color: white !important;
+    font-size: 32px !important;
+    font-weight: bold !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 5 !important;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5) !important;
+    border-bottom-right-radius: 8px !important;
+}
+.post-media-grid.grid-6-fixed .media-item:nth-child(2),
+.post-media-grid.grid-6-fixed .media-item:nth-child(3),
+.post-media-grid.grid-6-fixed .media-item:nth-child(4),
+.post-media-grid.grid-6-fixed .media-item:nth-child(5),
+.post-media-grid.grid-6-fixed .media-item:nth-child(6) {
+    aspect-ratio: 1 !important;
+}
+/* MEDIA ITEM CHUNG - Giống composer */
+.post-media-grid .media-item {
+    position: relative !important;
+    overflow: hidden !important;
+    cursor: pointer !important;
+    background: #000 !important;
+    border-radius: 0 !important;
+}
+
+/* Ảnh - Giống composer */
+.post-media-grid .media-item img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
+    transition: transform 0.3s ease !important;
+}
+
+.post-media-grid .media-item:hover img {
+    transform: scale(1.03) !important;
+    filter: brightness(1.05) !important;
+}
+
+/* Video - Giống composer */
+.post-media-grid .media-item video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    display: block !important;
+    background: #000 !important;
+}
+
+/* Label "Xem đầy đủ" - Giống composer */
+.post-media-grid .media-item::after {
+    content: '⤢ Xem đầy đủ' !important;
+    position: absolute !important;
+    bottom: 8px !important;
+    right: 8px !important;
+    background: rgba(0, 0, 0, 0.7) !important;
+    color: white !important;
+    font-size: 11px !important;
+    padding: 4px 8px !important;
+    border-radius: 4px !important;
+    opacity: 0 !important;
+    transition: opacity 0.2s ease !important;
+    pointer-events: none !important;
+    z-index: 2 !important;
+}
+
+.post-media-grid .media-item:hover::after {
+    opacity: 1 !important;
+}
+
+/* RESPONSIVE - Giống composer */
+@media (max-width: 768px) {
+    .post-media-grid.grid-1 {
+        grid-template-rows: 250px !important;
+        height: 250px !important;
+    }
+    
+    .post-media-grid.grid-2,
+    .post-media-grid.grid-3 .media-item:not(:first-child),
+    .post-media-grid.grid-4 .media-item {
+        grid-template-rows: 150px !important;
+        height: 150px !important;
+    }
+    
+    .post-media-grid.grid-3 {
+        height: 300px !important;
+    }
+    
+    .post-media-grid.grid-4 {
+        height: 300px !important;
+    }
+    
+    .post-media-grid.grid-6-fixed {
+        height: 300px !important;
+    }
+    
+    .post-media-grid.grid-6-fixed .overlay-item .more-text {
+        font-size: 24px !important;
+    }
+}
+.overlay-item {
+    position: relative;
+}
+.overlay-item .more-text {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: bold;
+    z-index: 1;
+}
+
+.media-item {
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    background: #f0f0f0;
+}
+.media-item img,
+.media-item video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* KHÔNG ÁP DỤNG CHO VIDEO */
+.media-item video {
+    height: auto !important;
+    object-fit: contain !important;
+}
+
+.feed-video-play-icon {
+    z-index: 5;
+}
+
+.more-overlay {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: rgba(0, 0, 0, 0.7) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 5 !important;
+    pointer-events: none !important;
+}
+
+.more-text {
+    color: white !important;
+    font-size: 32px !important;
+    font-weight: bold !important;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5) !important;
+    pointer-events: none !important;
+}
+
+/* ============ PREVIEW MEDIA VIEWER ============ */
+.preview-media-viewer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.95);
+    z-index: 999999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.pmv-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+}
+
+.pmv-container {
+    position: relative;
+    width: 90%;
+    max-width: 1200px;
+    height: 90%;
+    background: #000;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.pmv-close {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    width: 40px;
+    height: 40px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    border: 2px solid white;
+    border-radius: 50%;
+    font-size: 22px;
+    cursor: pointer;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pmv-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* Navigation buttons */
+.pmv-nav {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    transform: translateY(-50%);
+    display: flex;
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: 50;
+}
+
+.pmv-prev, .pmv-next {
+    width: 50px;
+    height: 50px;
+    background: rgba(0, 0, 0, 0.6);
+    color: white;
+    border: 2px solid white;
+    border-radius: 50%;
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pmv-prev:hover, .pmv-next:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* Main media container */
+.pmv-media-container {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    padding: 20px;
+}
+
+.pmv-main-image {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.pmv-main-video {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 8px;
+}
+
+/* Thumbnails */
+.pmv-thumbnails {
+    height: 120px;
+    background: rgba(0, 0, 0, 0.8);
+    padding: 10px;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    border-top: 1px solid #333;
+}
+
+.pmv-thumb {
+    flex: 0 0 auto;
+    width: 100px;
+    height: 100px;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 3px solid transparent;
+    opacity: 0.6;
+    transition: all 0.2s ease;
+}
+
+.pmv-thumb:hover {
+    opacity: 0.8;
+    transform: scale(1.05);
+}
+
+.pmv-thumb.active {
+    border-color: #2196F3;
+    opacity: 1;
+}
+
+.pmv-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.pmv-thumb-video {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.pmv-thumb-video video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.pmv-play-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: white;
+    font-size: 24px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+}
+
+/* Counter */
+.pmv-counter {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* ============ EDIT MEDIA VIEWER ============ */
+.edit-media-viewer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.95);
+    z-index: 999999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.emv-overlay {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+}
+
+.emv-container {
+    position: relative;
+    width: 90%;
+    max-width: 1200px;
+    height: 90%;
+    background: #000;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.emv-close {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    width: 40px;
+    height: 40px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    border: 2px solid white;
+    border-radius: 50%;
+    font-size: 22px;
+    cursor: pointer;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.emv-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.emv-counter {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 50;
+}
+
+.emv-nav {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    transform: translateY(-50%);
+    display: flex;
+    justify-content: space-between;
+    padding: 0 20px;
+    z-index: 50;
+}
+
+.emv-prev, .emv-next {
+    width: 50px;
+    height: 50px;
+    background: rgba(0, 0, 0, 0.6);
+    color: white;
+    border: 2px solid white;
+    border-radius: 50%;
+    font-size: 24px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.emv-prev:hover, .emv-next:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.emv-media-container {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    padding: 20px;
+}
+
+.emv-main-image {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.emv-main-video {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 8px;
+}
+
+.emv-thumbnails {
+    height: 120px;
+    background: rgba(0, 0, 0, 0.8);
+    padding: 10px;
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    border-top: 1px solid #333;
+}
+
+.emv-thumb {
+    flex: 0 0 auto;
+    width: 100px;
+    height: 100px;
+    border-radius: 6px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 3px solid transparent;
+    opacity: 0.6;
+    transition: all 0.2s ease;
+}
+
+.emv-thumb:hover {
+    opacity: 0.8;
+    transform: scale(1.05);
+}
+
+.emv-thumb.active {
+    border-color: #2196F3;
+    opacity: 1;
+}
+
+.emv-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.emv-thumb-video {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.emv-thumb-video video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.emv-play-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: white;
+    font-size: 24px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+}
+
+/* Cursor cho ảnh trong chỉnh sửa */
+.edit-media-preview .media-preview-item {
+    cursor: zoom-in !important;
+}
+
+.media-viewer {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.9);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 99999;
+}
+
+.mv-overlay {
+    position: absolute;
+    inset: 0;
+}
+
+.mv-box {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+}
+
+.mv-media img {
+    max-width: 90vw;
+    max-height: 90vh;
+    border-radius: 6px;
+}
+
+.mv-prev, .mv-next {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 40px;
+    background: rgba(255,255,255,0.2);
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    cursor: pointer;
+    border-radius: 50%;
+}
+
+.mv-prev { left: -70px; }
+.mv-next { right: -70px; }
+
+.mv-close {
+    position: absolute;
+    top: -50px;
+    right: -50px;
+    font-size: 40px;
+    background: none;
+    border: none;
+    color: white;
+    cursor: pointer;
+}
+
+.mv-video-wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #000;
+}
+
+.mv-video {
+    max-height: 92vh !important;
+    max-width: 90vw !important;
+    object-fit: contain !important;
+    background: #000;
+}
+
+.video-click-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    cursor: pointer;
+    background: transparent;
+}
+
+.media-video {
+    position: relative;
+}
+
+.feed-video-thumb {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.feed-video-play-icon {
+    position: absolute;
+    z-index: 6;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+/* FIX VIDEO BỊ HIỆN NHƯ ẢNH – GIỮ NGUYÊN GIAO DIỆN VIDEO */
+.post-media-grid .media-video video.feed-video-thumb {
+    width: 100% !important;
+    height: auto !important;
+    max-height: 500px;
+    object-fit: contain !important;
+    border-radius: 12px;
+}
+
+/* Cho khung chứa video auto height */
+.post-media-grid .media-video {
+    position: relative;
+    width: 100%;
+    height: auto !important;
+}
+
+/* ===== FACEBOOK REACTION POPUP ===== */
+.fb-popup {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 999999;
+}
+
+.fb-popup.show {
+    display: flex;
+}
+
+.fb-popup-box {
+    width: 420px;
+    max-height: 80vh;
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+    animation: fbScaleIn .2s ease-out;
+}
+
+@keyframes fbScaleIn {
+    from { transform: scale(.85); opacity: 0; }
+    to   { transform: scale(1);  opacity: 1; }
+}
+
+/* HEADER */
+.fb-popup-header {
+    padding: 12px;
+    border-bottom: 1px solid #e4e6eb;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* TABS */
+.fb-tabs {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.fb-tab {
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 14px;
+    color: #555;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.fb-tab img {
+    width: 18px;
+    height: 18px;
+}
+
+.fb-tab.active {
+    background: #e7f3ff;
+    color: #1877f2;
+    font-weight: 600;
+}
+
+/* LIST USER */
+.fb-user-list {
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: 10px 14px;
+}
+
+.fb-user-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-bottom: 1px solid #f0f2f5;
+}
+
+.fb-avatar-wrap {
+    display: flex;
+    align-items: center;
+    margin-right: 10px;
+    cursor: pointer;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    border-radius: 50%;
+}
+
+.follow-status {
+    font-size: 0.9em;
+    color: #777;
+    padding-left: 10px;
+}
+
+.fb-avatar-wrap:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 6px rgba(24, 119, 242, 0.5);
+}
+
+.fb-user-info {
+    flex-grow: 1;
+    cursor: pointer;
+}
+
+.fb-user-name {
+    font-weight: 600;
+    color: #050505;
+}
+
+.fb-user-name:hover {
+    text-decoration: underline;
+}
+
+.follow-btn {
+    background: #e4e6eb;
+    border: none;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.follow-btn:hover {
+    background: #d8dadf;
+}
+
+.follow-btn.following {
+    background: #1877f2;
+    color: white;
+}
+
+.fb-user-avatar {
+    width: 45px;
+    height: 45px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #eee;
+}
+
+/* CLOSE BUTTON */
+.fb-close-btn {
+    border: none;
+    background: transparent;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.avatar-letter {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #4a90e2;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 18px;
+    text-transform: uppercase;
+}
+
+.fb-user-item img.fb-user-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.fb-avatar-wrap {
+    position: relative;
+    width: 45px;
+    height: 45px;
+    flex-shrink: 0;
+}
+
+.fb-avatar-wrap img.fb-user-avatar,
+.fb-avatar-wrap .avatar-letter {
+    width: 45px;
+    height: 45px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #ddd;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.fb-react-icon {
+    position: absolute;
+    bottom: -2px;
+    right: -2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2px solid white;
+}
+
+.fb-user-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+}
+
+.fb-user-name {
+    font-weight: 700;
+    text-decoration: none;
+    color: black;
+    cursor: pointer;
+}
+
+.fb-user-name:hover {
+    text-decoration: underline;
+}
+
+.react-main-icon {
+    width: 20px;
+    height: 20px;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+/* ===== TOOLTIP FACEBOOK ==== */
+#reaction-tooltip {
+    position: fixed !important;
+    background: rgba(0,0,0,0.85);
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    display: none;
+    z-index: 999999;
+    pointer-events: none;
+    transform: translateY(-6px);
+    animation: fadeFB 0.12s ease-out;
+}
+
+/* mũi tên nhỏ */
+#reaction-tooltip::after {
+    content: "";
+    position: absolute;
+    bottom: -5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 10px;
+    height: 10px;
+    background: rgba(0,0,0,0.85);
+    clip-path: polygon(50% 100%, 0 0, 100% 0);
+}
+
+@keyframes fadeFB {
+    from { opacity: 0; transform: translateY(-2px); }
+    to   { opacity: 1; transform: translateY(-6px); }
+}
+
+.tooltip-title {
+    font-size: 14px;
+    font-weight: 700;
+    padding: 6px 0;
+    text-align: center;
+    color: #fff;
+}
+
+.tooltip-user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.tooltip-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.tooltip-name {
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.tooltip-follow-btn {
+    padding: 4px 12px;
+    background-color: #1976d2;
+    color: #fff;
+    border-radius: 20px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.tooltip-follow-btn.following {
+    background-color: #0288d1;
+}
+
+/* Cho phép tooltip tràn ra ngoài */
+.community-post,
+.post-stats,
+.reaction-display {
+    overflow: visible !important;
+}
+
+.reaction-main-wrap,
+.stat-item,
+.reaction-display,
+.post-stats,
+.community-post {
+    overflow: visible !important;
+    z-index: 10;
+}
+
+.reaction-icon,
+.reaction-icon img {
+    pointer-events: auto !important;
+    cursor: pointer;
+}
+
+.reaction-display {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Hiệu ứng hover vào số reaction */
+.reaction-count {
+    cursor: pointer;
+    transition: 0.15s;
+    border-bottom: 1px solid transparent;
+    padding-bottom: 1px;
+}
+
+.reaction-count:hover {
+    border-bottom: 1px solid #000;
+}
+
+/* ===== DELETE POST MODAL ===== */
+.delete-post-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 99999;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.dp-overlay {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.55);
+}
+
+.dp-box {
+    position: relative;
+    width: 420px;
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    z-index: 100000;
+    animation: fadeIn 0.15s ease;
+}
+
+.dp-title {
+    font-size: 20px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.dp-text {
+    font-size: 15px;
+    color: #555;
+    margin-bottom: 25px;
+}
+
+.dp-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.dp-btn {
+    padding: 8px 18px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+.dp-btn.cancel {
+    background: #e4e6eb;
+}
+
+.dp-btn.delete {
+    background: #e53935;
+    color: white;
+    font-weight: bold;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+/* Video thumbnail */
+.video-thumb {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Play icon */
+.play-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 48px;
+    height: 48px;
+    transform: translate(-50%, -50%);
+    opacity: 0.9;
+}
+
+/* FACEBOOK AVATAR WRAP */
+.fb-avatar-wrap {
+    position: relative;
+    cursor: pointer;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    border-radius: 50%;
+}
+
+.fb-avatar-wrap:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 8px rgba(24, 119, 242, 0.6);
+}
+
+/* Avatar hình ảnh hoặc chữ cái */
+.fb-user-avatar,
+.avatar-letter {
+    border-radius: 50%;
+    transition: transform 0.25s ease;
+}
+
+.fb-avatar-wrap:hover .fb-user-avatar,
+.fb-avatar-wrap:hover .avatar-letter {
+    transform: scale(1.1);
+}
+
+/* Icon cảm xúc nhỏ trên avatar */
+.fb-react-icon {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 18px;
+    height: 18px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+}
+/* ===== POST MENU STYLES ===== */
+.post-menu {
+    position: relative;
+    margin-left: 8px;
+}
+
+.post-menu-btn {
+    font-size: 22px;
+    color: #555;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 50%;
+    transition: background 0.2s;
+}
+
+.post-menu-dropdown {
+    position: absolute;
+    top: 26px;
+    right: 0;
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.15);
+    border: 1px solid #ddd;
+    width: 220px;
+    display: none;
+    z-index: 9999;
+    overflow: hidden;
+}
+
+.post-menu-dropdown.show {
+    display: block;
+}
+
+.post-menu-item {
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 10px 12px;
+    text-align: left;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background 0.2s;
+}
+
+.post-menu-item:hover {
+    background: #f5f5f5;
+}
+
+.post-menu-divider {
+    height: 1px;
+    background: #eee;
+    margin: 5px 0;
+}
+
+/* Admin menu items specific styles */
+.admin-delete {
+    color: #d32f2f !important;
+}
+.admin-warn {
+    color: #ff9800 !important;
+}
+
+.admin-ban {
+    color: #c62828 !important;
+}
+
+.post-header-actions {
+    margin-left: 8px;
+    display: flex;
+    align-items: center;
+}
+
+/* Đảm bảo chỉ hiển thị 1 trong 2 */
+.post-header-actions .post-menu,
+.post-header-actions .follow-btn {
+    margin-left: 0;
+}
+/* Admin post menu items */
+.post-menu-dropdown .admin-action {
+    border-top: 1px solid #eee;
+    margin-top: 8px;
+    padding-top: 8px;
+}
+
+.post-menu-dropdown .admin-action .admin-btn {
+    background: #ffebee;
+    color: #d32f2f;
+    border-left: 3px solid #d32f2f;
+    margin-top: 4px;
+    font-weight: 600;
+}
+
+.post-menu-dropdown .admin-action .admin-btn:hover {
+    background: #ffcdd2;
+}
+
+.post-menu-dropdown .admin-action .admin-btn i.material-icons {
+    font-size: 18px;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+/* Admin modal styles */
+.admin-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.3s ease;
+}
+
+.admin-modal {
+    background: white;
+    border-radius: 12px;
+    width: 90%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    animation: slideUp 0.3s ease;
+}
+
+.admin-modal-header {
+    padding: 20px;
+    border-bottom: 1px solid #e0e0e0;
+    background: linear-gradient(135deg, #f5f5f5 0%, #eeeeee 100%);
+    border-radius: 12px 12px 0 0;
+    position: relative;
+}
+
+.admin-modal-header h3 {
+    margin: 0;
+    color: #d32f2f;
+    font-size: 20px;
+}
+
+.admin-modal-header .admin-warning-icon {
+    color: #ff9800;
+    font-size: 24px;
+    margin-right: 10px;
+    vertical-align: middle;
+}
+
+.admin-modal-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: none;
+    border: none;
+    font-size: 24px;
+    color: #666;
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.admin-modal-close:hover {
+    background: #f5f5f5;
+    color: #d32f2f;
+}
+
+.admin-modal-body {
+    padding: 20px;
+}
+
+.admin-form-group {
+    margin-bottom: 20px;
+}
+
+.admin-form-group label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: #333;
+}
+
+.admin-form-control {
+    width: 100%;
+    padding: 12px;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    font-size: 14px;
+    transition: border-color 0.3s;
+}
+/* CSS highlight nhẹ */
+.comment-item.user-banned {
+    opacity: 0.7;
+    filter: grayscale(30%);
+}
+
+.comment-item.user-banned .comment-avatar {
+    opacity: 0.6;
+}
+
+.comment-item.user-banned .comment-bubble {
+    border: 1px dashed #ccc;
+}
+.admin-form-control:focus {
+    outline: none;
+    border-color: #2196f3;
+}
+
+.admin-form-control.textarea {
+    min-height: 100px;
+    resize: vertical;
+    font-family: inherit;
+}
+
+.admin-radio-group {
+    display: flex;
+    gap: 20px;
+    margin-top: 10px;
+}
+
+.admin-radio-label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+.admin-radio-label input {
+    margin-right: 8px;
+}
+
+.admin-duration-input {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.admin-duration-input input {
+    width: 80px;
+    text-align: center;
+}
+
+.admin-duration-unit {
+    color: #666;
+}
+
+.admin-modal-footer {
+    padding: 20px;
+    border-top: 1px solid #e0e0e0;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.admin-btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.admin-btn-primary {
+    background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);
+    color: white;
+}
+
+.admin-btn-primary:hover {
+    background: linear-gradient(135deg, #1976d2 0%, #0d47a1 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(33, 150, 243, 0.3);
+}
+
+.admin-btn-secondary {
+    background: #f5f5f5;
+    color: #666;
+    border: 1px solid #ddd;
+}
+
+.admin-btn-secondary:hover {
+    background: #e0e0e0;
+}
+
+.admin-btn-danger {
+    background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
+    color: white;
+}
+
+.admin-btn-danger:hover {
+    background: linear-gradient(135deg, #b71c1c 0%, #7f0000 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(211, 47, 47, 0.3);
+}
+
+.admin-btn-warning {
+    background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+    color: white;
+}
+
+.admin-btn-warning:hover {
+    background: linear-gradient(135deg, #f57c00 0%, #e65100 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(255, 152, 0, 0.3);
+}
+
+/* Admin notification */
+.admin-notification {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 16px 24px;
+    border-radius: 8px;
+    color: white;
+    font-weight: 600;
+    z-index: 10000;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+    animation: slideInRight 0.3s ease, fadeOut 0.3s ease 2.7s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 400px;
+}
+
+.admin-notification.success {
+    background: linear-gradient(135deg, #4caf50 0%, #2e7d32 100%);
+}
+
+.admin-notification.error {
+    background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
+}
+
+.admin-notification.warning {
+    background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+}
+
+.admin-notification.info {
+    background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);
+}
+
+.admin-notification-icon {
+    font-size: 20px;
+}
+/* Admin view toggle */
+.admin-view-toggle {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 999;
+}
+
+.admin-view-toggle-btn {
+    background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 56px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    transition: all 0.3s;
+}
+
+.admin-view-toggle-btn:hover {
+    transform: scale(1.1);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+}
+
+.admin-view-toggle-btn i {
+    font-size: 24px;
+}
+
+/* Animations */
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideUp {
+    from { 
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to { 
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes slideInRight {
+    from { 
+        opacity: 0;
+        transform: translateX(100%);
+    }
+    to { 
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes fadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+/* Responsive admin modal */
+@media (max-width: 768px) {
+    .admin-modal {
+        width: 95%;
+        margin: 10px;
+    }
+    
+    .admin-modal-header h3 {
+        font-size: 18px;
+    }
+    
+    .admin-form-group {
+        margin-bottom: 16px;
+    }
+    
+    .admin-btn {
+        padding: 8px 16px;
+        font-size: 14px;
+    }
+    
+    .admin-view-toggle {
+        bottom: 10px;
+        right: 10px;
+    }
+    
+    .admin-view-toggle-btn {
+        width: 48px;
+        height: 48px;
+    }
+}
+/* Report button in posts */
+
+.report-post-btn {
+    background: transparent;
+    border: none;
+    color: #666;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.2s;
+}
+
+.report-post-btn:hover {
+    background: #ffebee;
+    color: #d32f2f;
+}
+
+.report-post-btn i {
+    font-size: 16px;
+}
+/* Nút báo cáo trong post-actions */
+.post-actions .report-post-btn {
+    color: #666;
+    transition: all 0.2s;
+}
+
+.post-actions .report-post-btn:hover {
+    color: #ff9800;
+    background: rgba(255, 152, 0, 0.1);
+}
+
+/* Badge số lượng báo cáo */
+.stat-item.report-count {
+    cursor: pointer;
+    transition: all 0.2s;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: rgba(255, 152, 0, 0.1);
+}
+
+.stat-item.report-count:hover {
+    background: rgba(255, 152, 0, 0.2);
+    transform: translateY(-1px);
+}
+/* ===== ADMIN POST ACTIONS - 4 NÚT ===== */
+.admin-post .post-actions {
+    justify-content: space-around;
+    padding: 4px 20px;
+}
+
+/* Nút Quản lý cho admin */
+.admin-post .post-actions .admin-manage-btn {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    color: #666;
+    background: none;
+    border: none;
+    padding: 10px 12px;
+    font-size: 14px;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all 0.2s;
+}
+
+.admin-post .post-actions .admin-manage-btn:hover {
+    background: #ffebee;
+    color: #d32f2f;
+}
+
+.admin-post .post-actions .admin-manage-btn .material-icons {
+    font-size: 18px;
+}
+
+/* Ẩn nút báo cáo trong phần actions nếu là admin */
+.admin-post .post-actions .report-post-btn {
+    display: none !important;
+}
+
+/* Menu admin chứa các chức năng quản lý */
+.admin-post .post-menu-dropdown {
+    width: 240px;
+}
+
+.admin-post .post-menu-dropdown .admin-section {
+    border-top: 1px solid #eee;
+    margin-top: 5px;
+    padding-top: 8px;
+}
+
+.admin-post .post-menu-dropdown .admin-section-title {
+    font-size: 12px;
+    color: #666;
+    padding: 8px 12px 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+}
+
+.admin-post .post-menu-dropdown .admin-btn {
+    width: 100%;
+    text-align: left;
+    padding: 10px 12px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background 0.2s;
+}
+
+.admin-post .post-menu-dropdown .admin-btn:hover {
+    background: #f5f5f5;
+}
+
+/* Màu sắc cho các nút admin */
+.admin-post .post-menu-dropdown .delete-btn {
+    color: #d32f2f;
+}
+.admin-post .post-menu-dropdown .warn-btn {
+    color: #ff9800;
+}
+
+.admin-post .post-menu-dropdown .ban-btn {
+    color: #c62828;
+}
+
+.admin-post .post-menu-dropdown .admin-btn .material-icons {
+    font-size: 18px;
+    width: 24px;
+}
+
+/* ===== USER POST ACTIONS - GIỮ NGUYÊN 4 NÚT ===== */
+.user-post .post-actions {
+    justify-content: space-between;
+    padding: 4px 35px;
+}
+
+.user-post .post-actions .report-post-btn {
+    display: flex !important;
+}
+
+.user-post .post-actions .admin-manage-btn {
+    display: none !important;
+}
+
+/* ===== ADMIN BADGE ===== */
+.admin-post .author-name::after {
+    content: "Admin";
+    background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
+    color: white;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 1px 6px;
+    border-radius: 10px;
+    margin-left: 6px;
+    vertical-align: middle;
+    text-transform: uppercase;
+}
+
+/* ===== REPORT COUNT BADGE - CHỈ HIỆN CHO ADMIN ===== */
+.admin-post .stat-item.report-count {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: rgba(255, 152, 0, 0.1);
+    color: #ff9800;
+}
+
+.admin-post .stat-item.report-count:hover {
+    background: rgba(255, 152, 0, 0.2);
+    transform: translateY(-1px);
+}
+
+.user-post .stat-item.report-count {
+    display: none !important;
+}
+
+/* ===== MEDIA QUERY CHO RESPONSIVE ===== */
+@media (max-width: 768px) {
+    .admin-post .post-actions {
+        padding: 4px 10px;
+    }
+    
+    .user-post .post-actions {
+        padding: 4px 20px;
+    }
+    
+    .admin-post .post-menu-dropdown {
+        width: 200px;
+        right: -50px;
+    }
+    
+    .admin-post .post-actions .admin-manage-btn {
+        padding: 8px;
+        font-size: 13px;
+    }
+    
+    .admin-post .post-actions .admin-manage-btn span:last-child {
+        display: none; /* Ẩn chữ "Quản lý" trên mobile */
+    }
+}
+/* ===== ADMIN VIEWING OTHERS' POSTS ===== */
+.admin-viewing-others .post-actions .report-post-btn {
+    display: none !important;
+}
+
+.admin-viewing-others .post-actions .admin-manage-btn {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    color: #666;
+    background: none;
+    border: none;
+    padding: 10px 12px;
+    font-size: 14px;
+    cursor: pointer;
+    border-radius: 8px;
+    transition: all 0.2s;
+}
+
+.admin-viewing-others .post-actions .admin-manage-btn:hover {
+    background: #ffebee;
+    color: #d32f2f;
+}
+
+.admin-viewing-others .post-actions .admin-manage-btn .material-icons {
+    font-size: 18px;
+}
+
+/* ===== ADMIN VIEWING OWN POSTS (3 BUTTONS ONLY) ===== */
+.admin-own-post .post-actions {
+    justify-content: center !important;
+    gap: 20px !important;
+}
+
+.admin-own-post .post-actions .report-post-btn {
+    display: none !important;
+}
+
+.admin-own-post .post-actions .admin-manage-btn {
+    display: none !important;
+}
+
+/* ===== USER POSTS (4 BUTTONS) ===== */
+.user-post .post-actions {
+    justify-content: space-between !important;
+    padding: 4px 35px !important;
+}
+
+.user-post .post-actions .report-post-btn {
+    display: flex !important;
+}
+
+.user-post .post-actions .admin-manage-btn {
+    display: none !important;
+}
+/* ===== POST CLASSIFICATION STYLES ===== */
+
+/* Post classification classes */
+.community-post.admin-post {
+    border-left: 3px solid #1976d2;
+}
+
+.community-post.user-post {
+    border-left: 3px solid #4caf50;
+}
+
+.community-post.own-post .post-header {
+    background: rgba(25, 118, 210, 0.05);
+}
+
+.community-post.others-post .post-header {
+    background: rgba(0, 0, 0, 0.02);
+}
+.post-menu-dropdown.show {
+    display: block;
+    animation: fadeIn 0.1s ease-out;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Menu sections */
+.admin-section,
+.user-section {
+    padding: 8px 0;
+}
+
+.admin-section-title {
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #666;
+    font-weight: 600;
+    text-transform: uppercase;
+    border-bottom: 1px solid #eee;
+    margin-bottom: 4px;
+}
+.post-menu-item .material-icons {
+    font-size: 18px;
+    color: #666;
+}
+
+.post-menu-item.delete {
+    color: #e74c3c;
+}
+
+.post-menu-item.delete .material-icons {
+    color: #e74c3c;
+}
+
+.post-menu-item.admin-delete {
+    color: #d32f2f;
+}
+
+.post-menu-item.admin-warn {
+    color: #ff9800;
+}
+
+.post-menu-item.admin-ban {
+    color: #c62828;
+}
+
+/* Admin manage button */
+.admin-manage-btn {
+    color: #1976d2;
+    font-weight: 600;
+}
+
+.admin-manage-btn .material-icons {
+    color: #1976d2;
+}
+
+.admin-manage-btn:hover {
+    background: rgba(25, 118, 210, 0.1);
+}
+
+/* Report button */
+.report-post-btn {
+    color: #ff9800;
+}
+
+.report-post-btn .material-icons {
+    color: #ff9800;
+}
+
+.report-post-btn:hover {
+    background: rgba(255, 152, 0, 0.1);
+}
+
+/* Admin manage menu popup */
+.admin-manage-menu {
+    position: fixed !important;
+    min-width: 220px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    padding: 12px;
+    z-index: 99999;
+    animation: scaleIn 0.2s ease-out;
+}
+
+@keyframes scaleIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.admin-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    width: 100%;
+    margin-bottom: 6px;
+    transition: all 0.2s ease;
+}
+
+.admin-btn:last-child {
+    margin-bottom: 0;
+}
+
+.admin-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.delete-btn {
+    background: #ffebee;
+    color: #d32f2f;
+}
+
+.delete-btn:hover {
+    background: #ffcdd2;
+}
+
+.hide-btn {
+    background: #fff3e0;
+    color: #f57c00;
+}
+
+.hide-btn:hover {
+    background: #ffe0b2;
+}
+
+.warn-btn {
+    background: #fff8e1;
+    color: #ff9800;
+}
+
+.warn-btn:hover {
+    background: #ffecb3;
+}
+
+.ban-btn {
+    background: #fce4ec;
+    color: #c2185b;
+}
+
+.ban-btn:hover {
+    background: #f8bbd9;
+}
+/* Responsive */
+@media (max-width: 768px) {
+    .post-menu-dropdown {
+        position: fixed;
+        top: auto;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        border-radius: 12px 12px 0 0;
+        margin: 0;
+        max-height: 60vh;
+        overflow-y: auto;
+    }
+    
+    .post-menu-dropdown.show {
+        animation: slideUp 0.3s ease-out;
+    }
+    
+    @keyframes slideUp {
+        from { transform: translateY(100%); }
+        to { transform: translateY(0); }
+    }
+    
+    .post-action-btn span:last-child {
+        display: none;
+    }
+    
+    .post-action-btn {
+        flex-direction: column;
+        gap: 2px;
+    }
+}
+/* ===== BADGE STYLES ===== */
+
+/* 🟢 XÓA TẤT CẢ CSS CŨ VỀ BADGE */
+
+/* BADGE MỚI - CHỈ 1 BADGE DUY NHẤT */
+.author-role-badge {
+    display: inline-block !important;
+    font-size: 10px !important;
+    font-weight: bold !important;
+    padding: 2px 8px !important;
+    border-radius: 12px !important;
+    margin-left: 8px !important;
+    vertical-align: middle !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+/* ADMIN - Màu đỏ */
+.author-role-badge.role-admin {
+    background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%) !important;
+    color: white !important;
+    border: 1px solid #c62828;
+}
+
+/* CUSTOMER - Màu xanh lá */
+.author-role-badge.role-customer {
+    background: linear-gradient(135deg, #4caf50 0%, #2e7d32 100%) !important;
+    color: white !important;
+    border: 1px solid #388e3c;
+}
+
+/* STAFF - Màu cam */
+.author-role-badge.role-staff {
+    background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%) !important;
+    color: white !important;
+    border: 1px solid #ef6c00;
+}
+
+/* MOD - Màu tím */
+.author-role-badge.role-mod {
+    background: linear-gradient(135deg, #7b1fa2 0%, #4a148c 100%) !important;
+    color: white !important;
+    border: 1px solid #6a1b9a;
+}
+
+/* VIP - Màu vàng */
+.author-role-badge.role-vip {
+    background: linear-gradient(135deg, #ffc107 0%, #ff8f00 100%) !important;
+    color: #212121 !important;
+    border: 1px solid #ffa000;
+}
+/* 🟢 ẨN TẤT CẢ BADGE CŨ */
+.author-role,
+.admin-badge,
+.role-admin,
+.role-customer,
+.role-staff,
+.role-mod,
+.role-vip {
+    display: none !important;
+}
+
+/* CHỈ HIỂN THỊ .author-role-badge */
+.post-author .author-role-badge {
+    display: inline-block !important;
+}
+
+/* ĐẢM BẢO CHỈ CÓ 1 BADGE */
+.post-author .author-role-badge + .author-role-badge {
+    display: none !important;
+}
+/* ===== ADMIN MENU STYLES ===== */
+.admin-viewing-others .post-menu-dropdown .admin-section {
+    padding-top: 8px;
+    border-top: 1px solid #eee;
+    margin-top: 8px;
+}
+
+.admin-viewing-others .post-menu-dropdown .admin-section-title {
+    font-size: 12px;
+    color: #666;
+    font-weight: 600;
+    padding: 8px 16px;
+    text-transform: uppercase;
+    border-bottom: 1px solid #eee;
+    margin-bottom: 8px;
+}
+
+.admin-viewing-others .post-menu-dropdown .admin-action-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    width: 100%;
+    border: none;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    font-size: 14px;
+    transition: all 0.2s ease;
+}
+
+.admin-viewing-others .post-menu-dropdown .admin-action-btn:hover {
+    background-color: #f5f5f5;
+    transform: translateX(2px);
+}
+
+.admin-viewing-others .post-menu-dropdown .admin-action-btn .material-icons {
+    font-size: 18px;
+    width: 24px;
+}
+
+.admin-viewing-others .post-menu-dropdown .admin-action-btn.delete {
+    color: #d32f2f;
+}
+.admin-viewing-others .post-menu-dropdown .admin-action-btn.warn {
+    color: #ff9800;
+}
+
+.admin-viewing-others .post-menu-dropdown .admin-action-btn.ban {
+    color: #c62828;
+}
+
+/* ===== USER MENU STYLES ===== */
+.admin-viewing-own .post-menu-dropdown .post-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    width: 100%;
+    border: none;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    font-size: 14px;
+    color: #050505;
+    transition: background-color 0.2s;
+}
+
+.admin-viewing-own .post-menu-dropdown .post-menu-item:hover {
+    background-color: #f5f5f5;
+}
+
+.admin-viewing-own .post-menu-dropdown .post-menu-item.edit {
+    color: #1976d2;
+}
+
+.admin-viewing-own .post-menu-dropdown .post-menu-item.privacy {
+    color: #4caf50;
+}
+
+.admin-viewing-own .post-menu-dropdown .post-menu-item.delete {
+    color: #d32f2f;
+}
+
+.admin-viewing-own .post-menu-dropdown .post-menu-item .material-icons {
+    font-size: 18px;
+    width: 24px;
+}
+/* Regular user posts */
+.user-post .post-actions {
+    justify-content: space-between;
+    padding: 4px 35px;
+}
+
+.user-post .post-actions .admin-manage-btn {
+    display: none !important;
+}
+
+.user-post .post-actions .report-post-btn {
+    display: flex !important;
+}
+/* ===== ADMIN MANAGE MENU POPUP ===== */
+.admin-manage-menu-popup {
+    position: fixed !important;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    padding: 12px 0;
+    z-index: 99999;
+    animation: scaleIn 0.2s ease-out;
+    min-width: 220px;
+    max-width: 280px;
+}
+
+@keyframes scaleIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+.admin-manage-menu-popup .admin-section-title {
+    font-size: 12px;
+    color: #666;
+    font-weight: 600;
+    padding: 8px 16px;
+    text-transform: uppercase;
+    border-bottom: 1px solid #eee;
+    margin-bottom: 8px;
+}
+
+.admin-manage-menu-popup .admin-action-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    width: 100%;
+    border: none;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    font-size: 14px;
+    transition: all 0.2s ease;
+}
+
+.admin-manage-menu-popup .admin-action-btn:hover {
+    background: #f5f5f5;
+    transform: translateX(2px);
+}
+
+.admin-manage-menu-popup .admin-action-btn .material-icons {
+    font-size: 18px;
+    width: 24px;
+}
+
+.admin-manage-menu-popup .delete {
+    color: #d32f2f;
+}
+.admin-manage-menu-popup .warn {
+    color: #ff9800;
+}
+
+.admin-manage-menu-popup .ban {
+    color: #c62828;
+}
+.admin-btn:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+
+.admin-btn:disabled:hover {
+    transform: none !important;
+    box-shadow: none !important;
+}
+/* Badge cảnh cáo */
+.warning-badge {
+    display: inline-block;
+    background: linear-gradient(135deg, #ff9800, #ff5722);
+    color: white;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 12px;
+    margin-left: 8px;
+    font-weight: bold;
+    animation: pulseWarning 2s infinite;
+    box-shadow: 0 2px 4px rgba(255, 87, 34, 0.3);
+}
+
+@keyframes pulseWarning {
+    0% { transform: scale(1); box-shadow: 0 2px 4px rgba(255, 87, 34, 0.3); }
+    50% { transform: scale(1.05); box-shadow: 0 4px 8px rgba(255, 87, 34, 0.4); }
+    100% { transform: scale(1); box-shadow: 0 2px 4px rgba(255, 87, 34, 0.3); }
+}
+
+/* Bài viết bị cảnh cáo */
+.post-warned {
+    border-left: 4px solid #ff9800 !important;
+    background: linear-gradient(135deg, #fff8e1 0%, #ffecb3 100%) !important;
+    position: relative;
+}
+
+.post-warned::before {
+    content: "⚠️ CẢNH CÁO";
+    position: absolute;
+    top: -12px;
+    right: 10px;
+    background: #ff9800;
+    color: white;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 4px;
+    z-index: 100;
+    animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+/* Thêm vào file CSS của bạn */
+.post-by-admin {
+    border-left: 4px solid #1877f2 !important;
+    background: linear-gradient(to right, #f0f8ff 0%, #ffffff 20%) !important;
+    position: relative;
+}
+.admin-post-badge {
+    display: inline-block;
+    background: #1877f2;
+    color: white;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 2px 8px;
+    border-radius: 12px;
+    margin-left: 8px;
+    vertical-align: middle;
+}
+
+/* Ẩn nút báo cáo cho bài của admin */
+.post-by-admin .report-post-btn {
+    display: none !important;
+}
+
+/* Hiển thị nút quản lý chỉ cho admin khi xem bài của user thường */
+.admin-viewing-others:not(.post-by-admin) .admin-manage-btn {
+    display: flex !important;
+}
+
+/* Ẩn nút quản lý cho bài của admin */
+.post-by-admin .admin-manage-btn {
+    display: none !important;
+}

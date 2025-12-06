@@ -46,11 +46,30 @@ try {
 
     // 🟦 Nếu là bài chia sẻ → chỉ cho sửa caption + privacy
     if ($isShare) {
+        $conn->begin_transaction();
+        
         $st = $conn->prepare("UPDATE CommunityPost SET Content=?, Privacy=?, UpdatedAt=NOW() WHERE PostID=?");
         $st->bind_param("ssi", $content, $privacy, $postId);
         $st->execute();
-
-        echo json_encode(["success" => true, "message" => "Đã cập nhật bài chia sẻ."], JSON_UNESCAPED_UNICODE);
+        
+        $conn->commit();
+        
+        // Lấy dữ liệu cập nhật để trả về
+        $st = $conn->prepare("SELECT * FROM CommunityPost WHERE PostID=?");
+        $st->bind_param("i", $postId);
+        $st->execute();
+        $updatedPost = $st->get_result()->fetch_assoc();
+        
+        echo json_encode([
+            "success" => true, 
+            "message" => "Đã cập nhật bài chia sẻ.",
+            "post" => [
+                "PostID" => $updatedPost["PostID"],
+                "Content" => $updatedPost["Content"],
+                "Privacy" => $updatedPost["Privacy"],
+                "UpdatedAt" => $updatedPost["UpdatedAt"]
+            ]
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -62,23 +81,38 @@ try {
     $st->bind_param("ssi", $content, $privacy, $postId);
     $st->execute();
 
-    // 🗑️ XÓA MEDIA CŨ (dựa vào MediaID)
+    // 🗑️ XÓA MEDIA CŨ
+    $removedMediaIds = [];
     if (!empty($_POST["remove_media"])) {
         $remove = json_decode($_POST["remove_media"], true);
-        if (is_array($remove)) {
-            $del = $conn->prepare("DELETE FROM CommunityPostMedia WHERE MediaID=? AND PostID=?");
-            foreach ($remove as $mediaId) {
-                $id = (int)$mediaId;
-                $del->bind_param("ii", $id, $postId);
-                $del->execute();
+        if (is_array($remove) && !empty($remove)) {
+            // Lưu các ID đã xóa để trả về
+            $removedMediaIds = array_map('intval', $remove);
+            
+            // Tạo placeholders cho câu lệnh SQL
+            $placeholders = implode(',', array_fill(0, count($remove), '?'));
+            
+            // Kiểm tra media có thuộc về bài viết này không
+            $checkStmt = $conn->prepare("SELECT MediaID FROM CommunityPostMedia WHERE MediaID IN ($placeholders) AND PostID = ?");
+            $checkParams = array_merge($remove, [$postId]);
+            $checkStmt->bind_param(str_repeat('i', count($remove)) . 'i', ...$checkParams);
+            $checkStmt->execute();
+            $validMediaIds = array_column($checkStmt->get_result()->fetch_all(MYSQLI_ASSOC), 'MediaID');
+            $checkStmt->close();
+            
+            if (!empty($validMediaIds)) {
+                $placeholders = implode(',', array_fill(0, count($validMediaIds), '?'));
+                $delStmt = $conn->prepare("DELETE FROM CommunityPostMedia WHERE MediaID IN ($placeholders)");
+                $delStmt->bind_param(str_repeat('i', count($validMediaIds)), ...$validMediaIds);
+                $delStmt->execute();
+                $delStmt->close();
             }
         }
     }
 
     // ➕ THÊM MEDIA MỚI
+    $newMedia = [];
     if (!empty($_FILES["add_media"]["name"][0])) {
-
-        // THƯ MỤC THẬT TRÊN XAMPP → KHÔNG DÙNG ../../../ nữa
         $uploadDir = $_SERVER["DOCUMENT_ROOT"] . "/HeThongChamSocCaKoi/uploads/community/";
 
         if (!is_dir($uploadDir)) {
@@ -86,7 +120,6 @@ try {
         }
 
         foreach ($_FILES["add_media"]["name"] as $i => $name) {
-
             $tmp = $_FILES["add_media"]["tmp_name"][$i];
             $type = $_FILES["add_media"]["type"][$i];
             $ext = pathinfo($name, PATHINFO_EXTENSION);
@@ -94,25 +127,83 @@ try {
             $fileName = "post_" . $postId . "_" . time() . "_" . rand(1000,9999) . "." . $ext;
             $filePath = $uploadDir . $fileName;
 
-            move_uploaded_file($tmp, $filePath);
+            if (move_uploaded_file($tmp, $filePath)) {
+                $mediaType = (strpos($type, "video") !== false) ? "video" : "image";
+                $url = "/HeThongChamSocCaKoi/uploads/community/" . $fileName;
 
-            $mediaType = (strpos($type, "video") !== false) ? "video" : "image";
-
-            // ĐƯỜNG DẪN WEB (frontend load từ đây)
-            $url = "/HeThongChamSocCaKoi/uploads/community/" . $fileName;
-
-            $ins = $conn->prepare("INSERT INTO CommunityPostMedia (PostID, MediaType, FilePath) VALUES (?, ?, ?)");
-            $ins->bind_param("iss", $postId, $mediaType, $url);
-            $ins->execute();
+                $ins = $conn->prepare("INSERT INTO CommunityPostMedia (PostID, MediaType, FilePath) VALUES (?, ?, ?)");
+                $ins->bind_param("iss", $postId, $mediaType, $url);
+                $ins->execute();
+                $newMediaId = $conn->insert_id;
+                $ins->close();
+                
+                $newMedia[] = [
+                    "MediaID" => $newMediaId,
+                    "MediaType" => $mediaType,
+                    "FilePath" => $url,
+                    "PostID" => $postId
+                ];
+            }
         }
     }
 
     $conn->commit();
 
-    echo json_encode(["success" => true, "message" => "Đã cập nhật bài viết."], JSON_UNESCAPED_UNICODE);
+    // LẤY DỮ LIỆU CẬP NHẬT ĐỂ TRẢ VỀ CLIENT
+    // 1. Lấy thông tin bài viết
+    $st = $conn->prepare("SELECT * FROM CommunityPost WHERE PostID=?");
+    $st->bind_param("i", $postId);
+    $st->execute();
+    $updatedPost = $st->get_result()->fetch_assoc();
+    
+    // 2. Lấy danh sách media hiện tại
+    $st = $conn->prepare("SELECT MediaID, MediaType, FilePath FROM CommunityPostMedia WHERE PostID=? ORDER BY MediaID");
+    $st->bind_param("i", $postId);
+    $st->execute();
+    $mediaResult = $st->get_result();
+    $currentMedia = [];
+    while ($row = $mediaResult->fetch_assoc()) {
+        $currentMedia[] = $row;
+    }
+    
+    // 3. Lấy thông tin user
+    $st = $conn->prepare("
+        SELECT u.UserID, u.Username, u.FullName, u.AvatarURL, u.Role 
+        FROM Users u 
+        WHERE u.UserID = ?
+    ");
+    $st->bind_param("i", $uid);
+    $st->execute();
+    $userResult = $st->get_result();
+    $user = $userResult->fetch_assoc();
+    
+    // 4. Trả về tất cả dữ liệu cần thiết cho client
+    $response = [
+        "success" => true,
+        "message" => "Đã cập nhật bài viết.",
+        "post" => [
+            "PostID" => $updatedPost["PostID"],
+            "Content" => $updatedPost["Content"],
+            "Privacy" => $updatedPost["Privacy"],
+            "CreatedAt" => $updatedPost["CreatedAt"],
+            "UpdatedAt" => $updatedPost["UpdatedAt"],
+            "UserID" => $updatedPost["UserID"]
+        ],
+        "user" => $user,
+        "media" => $currentMedia,
+        "removed_media" => $removedMediaIds,
+        "new_media" => $newMedia,
+        "privacy" => $privacy
+    ];
+
+    echo json_encode($response, JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
-    if ($conn->errno) $conn->rollback();
+    if (isset($conn) && $conn->errno) {
+        $conn->rollback();
+    }
+    
+    error_log("Update Post Error: " . $e->getMessage() . " at " . $e->getFile() . ":" . $e->getLine());
     fail("Lỗi hệ thống: " . $e->getMessage(), 500);
 }
 ?>

@@ -1,0 +1,2113 @@
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 01:45:57
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 01:46:02
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 01:53:25
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+POST[remove_media] = [184]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 184
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 184
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 184
+Media ID 184 exists, deleting...
+✓ Successfully deleted media ID: 184
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 01:53:29
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+POST[remove_media] = [194]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 194
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 194
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 194
+Media ID 194 exists, deleting...
+✓ Successfully deleted media ID: 194
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 01:53:33
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+POST[remove_media] = [195]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 195
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 195
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 195
+Media ID 195 exists, deleting...
+✓ Successfully deleted media ID: 195
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 01:53:36
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+POST[remove_media] = [197]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 197
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 197
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 197
+Media ID 197 exists, deleting...
+✓ Successfully deleted media ID: 197
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 01:59:56
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 02:00:03
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi2.jpg
+✓ File uploaded: post_61_1764637203_1056.jpg
+✓ Inserted into database: post_61_1764637203_1056.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 02:00:08
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 10:24:52
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 10:25:15
+POST[post_id] = 55
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 55
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 10:30:31
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 10:30:43
+POST[post_id] = 62
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 62
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 10:32:47
+POST[post_id] = 62
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 62
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:05:18
+POST[post_id] = 62
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 62
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:05:28
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:06:01
+POST[post_id] = 61
+POST[content] = s
+POST[privacy] = public
+Processing post ID: 61
+Content length: 1
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:06:08
+POST[post_id] = 62
+POST[content] = âs
+POST[privacy] = public
+Processing post ID: 62
+Content length: 3
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:06:13
+POST[post_id] = 62
+POST[content] = âs
+POST[privacy] = public
+Processing post ID: 62
+Content length: 3
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:06:24
+POST[post_id] = 62
+POST[content] = âs
+POST[privacy] = public
+Processing post ID: 62
+Content length: 3
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi5.jpg
+✓ File uploaded: post_62_1764669984_6751.jpg
+✓ Inserted into database: post_62_1764669984_6751.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:06:55
+POST[post_id] = 62
+POST[content] = âs
+POST[privacy] = public
+Processing post ID: 62
+Content length: 3
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:12:37
+POST[post_id] = 62
+POST[content] = âs
+POST[privacy] = public
+Processing post ID: 62
+Content length: 3
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:12:42
+POST[post_id] = 62
+POST[content] = âs
+POST[privacy] = public
+Processing post ID: 62
+Content length: 3
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:18:01
+POST[post_id] = 62
+POST[content] = âs
+POST[privacy] = public
+Processing post ID: 62
+Content length: 3
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:18:08
+POST[post_id] = 62
+POST[content] = âs
+POST[privacy] = public
+Processing post ID: 62
+Content length: 3
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:18:50
+POST[post_id] = 62
+POST[content] = âs
+POST[privacy] = public
+Processing post ID: 62
+Content length: 3
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:30:19
+POST[post_id] = 62
+POST[content] = âs
+POST[privacy] = public
+Processing post ID: 62
+Content length: 3
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:30:23
+POST[post_id] = 62
+POST[content] = âsaa
+POST[privacy] = public
+Processing post ID: 62
+Content length: 5
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:30:28
+POST[post_id] = 62
+POST[content] = âsaa
+POST[privacy] = public
+Processing post ID: 62
+Content length: 5
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi2.jpg
+✓ File uploaded: post_62_1764671428_2894.jpg
+✓ Inserted into database: post_62_1764671428_2894.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+[2025-12-02 11:45:09]
+========== UPDATE POST REQUEST START ==========
+Time: 2025-12-02 11:45:09
+Method: POST
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundaryoj3z6plJ1MirUCIA
+Session started: nhat
+=== POST DATA ===
+post_id = 62
+content = âsaa
+privacy = public
+remove_media = Array
+(
+    [0] => 200
+)
+
+remove_media type = array
+remove_media length = N/A
+=== FILES DATA ===
+No files uploaded
+Loading database from: C:/xampp/htdocs/HeThongChamSocCaKoi/includes/db.php
+✓ Database connected successfully
+Getting UserID for: nhat
+✓ UserID found: 1
+=== INPUT DATA ===
+Post ID: 62
+Content length: 5
+Privacy: public
+✓ Post found: Array
+(
+    [PostID] => 62
+    [UserID] => 1
+    [Content] => âsaa
+    [Privacy] => public
+    [Status] => active
+    [OriginalPostID] => 
+    [CommentCount] => 0
+    [ReactionCount] => 0
+    [ShareCount] => 0
+    [CreatedAt] => 2025-12-02 16:30:36
+    [UpdatedAt] => 2025-12-02 17:30:28
+)
+
+Post UserID: 1
+Current UserID: 1
+Is share post: NO
+=== STARTING TRANSACTION ===
+Updating post content and privacy...
+✓ Post updated successfully
+=== PROCESSING REMOVED MEDIA ===
+Final removed IDs: None
+=== PROCESSING NEW MEDIA ===
+No new files to add
+=== COMMITTING TRANSACTION ===
+✓ Transaction committed successfully
+
+[2025-12-02 11:45:23]
+========== UPDATE POST REQUEST START ==========
+Time: 2025-12-02 11:45:22
+Method: POST
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundarye72GRPijCbGHAlHi
+Session started: nhat
+=== POST DATA ===
+post_id = 62
+content = âsaa
+privacy = public
+remove_media = Array
+(
+    [0] => 199
+)
+
+remove_media type = array
+remove_media length = N/A
+=== FILES DATA ===
+No files uploaded
+Loading database from: C:/xampp/htdocs/HeThongChamSocCaKoi/includes/db.php
+✓ Database connected successfully
+Getting UserID for: nhat
+✓ UserID found: 1
+=== INPUT DATA ===
+Post ID: 62
+Content length: 5
+Privacy: public
+✓ Post found: Array
+(
+    [PostID] => 62
+    [UserID] => 1
+    [Content] => âsaa
+    [Privacy] => public
+    [Status] => active
+    [OriginalPostID] => 
+    [CommentCount] => 0
+    [ReactionCount] => 0
+    [ShareCount] => 0
+    [CreatedAt] => 2025-12-02 16:30:36
+    [UpdatedAt] => 2025-12-02 17:45:09
+)
+
+Post UserID: 1
+Current UserID: 1
+Is share post: NO
+=== STARTING TRANSACTION ===
+Updating post content and privacy...
+✓ Post updated successfully
+=== PROCESSING REMOVED MEDIA ===
+Final removed IDs: None
+=== PROCESSING NEW MEDIA ===
+No new files to add
+=== COMMITTING TRANSACTION ===
+✓ Transaction committed successfully
+
+[2025-12-02 11:45:50]
+========== UPDATE POST REQUEST START ==========
+Time: 2025-12-02 11:45:50
+Method: POST
+Content-Type: multipart/form-data; boundary=----WebKitFormBoundaryBFUY3LWurCm29LBl
+Session started: nhat
+=== POST DATA ===
+post_id = 62
+content = âsaa
+privacy = public
+remove_media = Array
+(
+    [0] => 201
+)
+
+remove_media type = array
+remove_media length = N/A
+=== FILES DATA ===
+No files uploaded
+Loading database from: C:/xampp/htdocs/HeThongChamSocCaKoi/includes/db.php
+✓ Database connected successfully
+Getting UserID for: nhat
+✓ UserID found: 1
+=== INPUT DATA ===
+Post ID: 62
+Content length: 5
+Privacy: public
+✓ Post found: Array
+(
+    [PostID] => 62
+    [UserID] => 1
+    [Content] => âsaa
+    [Privacy] => public
+    [Status] => active
+    [OriginalPostID] => 
+    [CommentCount] => 0
+    [ReactionCount] => 0
+    [ShareCount] => 0
+    [CreatedAt] => 2025-12-02 16:30:36
+    [UpdatedAt] => 2025-12-02 17:45:23
+)
+
+Post UserID: 1
+Current UserID: 1
+Is share post: NO
+=== STARTING TRANSACTION ===
+Updating post content and privacy...
+✓ Post updated successfully
+=== PROCESSING REMOVED MEDIA ===
+Final removed IDs: None
+=== PROCESSING NEW MEDIA ===
+No new files to add
+=== COMMITTING TRANSACTION ===
+✓ Transaction committed successfully
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 11:55:26
+POST[post_id] = 62
+POST[content] = âsaa
+POST[privacy] = public
+Processing post ID: 62
+Content length: 5
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:00:30
+POST[post_id] = 62
+POST[content] = âsaa
+POST[privacy] = public
+POST[remove_media] = []
+POST[remove_media] length = 2
+POST[remove_media] decoded = Array
+(
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 0
+Processing post ID: 62
+Content length: 5
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+)
+
+remove_media is not a valid array or empty
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:06:17
+POST[post_id] = 62
+POST[content] = âsaa
+POST[privacy] = public
+POST[remove_media] = [199]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 199
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 62
+Content length: 5
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 199
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 199
+Media ID 199 exists, deleting...
+✓ Successfully deleted media ID: 199
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:06:39
+POST[post_id] = 62
+POST[content] = âsaa
+POST[privacy] = public
+POST[remove_media] = [200]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 200
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 62
+Content length: 5
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 200
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 200
+Media ID 200 exists, deleting...
+✓ Successfully deleted media ID: 200
+Adding new media files: 1
+Processing file: Koi3.jpg
+✓ File uploaded: post_62_1764673599_4497.jpg
+✓ Inserted into database: post_62_1764673599_4497.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:06:43
+POST[post_id] = 62
+POST[content] = âsaa
+POST[privacy] = public
+POST[remove_media] = [201]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 201
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 62
+Content length: 5
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 201
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 201
+Media ID 201 exists, deleting...
+✓ Successfully deleted media ID: 201
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:14:26
+POST[post_id] = 62
+POST[content] = âsaa
+POST[privacy] = public
+POST[remove_media] = [202]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 202
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 62
+Content length: 5
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 202
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 202
+Media ID 202 exists, deleting...
+✓ Successfully deleted media ID: 202
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:29:51
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [203]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 203
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 203
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 203
+Media ID 203 exists, deleting...
+✓ Successfully deleted media ID: 203
+Adding new media files: 2
+Processing file: Koi5.jpg
+✓ File uploaded: post_63_1764674991_6923.jpg
+✓ Inserted into database: post_63_1764674991_6923.jpg
+Processing file: Koi1.jpg
+✓ File uploaded: post_63_1764674991_4439.jpg
+✓ Inserted into database: post_63_1764674991_4439.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:29:55
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [205]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 205
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 205
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 205
+Media ID 205 exists, deleting...
+✓ Successfully deleted media ID: 205
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:32:33
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi1.jpg
+✓ File uploaded: post_63_1764675153_1837.jpg
+✓ Inserted into database: post_63_1764675153_1837.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:32:39
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:32:50
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 4
+Processing file: Koi1.jpg
+✓ File uploaded: post_63_1764675170_3776.jpg
+✓ Inserted into database: post_63_1764675170_3776.jpg
+Processing file: Koi3.jpg
+✓ File uploaded: post_63_1764675170_4469.jpg
+✓ Inserted into database: post_63_1764675170_4469.jpg
+Processing file: Koi5.jpg
+✓ File uploaded: post_63_1764675170_7931.jpg
+✓ Inserted into database: post_63_1764675170_7931.jpg
+Processing file: Koi6.jpg
+✓ File uploaded: post_63_1764675170_5923.jpg
+✓ Inserted into database: post_63_1764675170_5923.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:36:15
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:36:20
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:39:10
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:43:53
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:44:36
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:44:40
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:44:45
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:50:30
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [204]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 204
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 204
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 204
+Media ID 204 exists, deleting...
+✓ Successfully deleted media ID: 204
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 12:50:40
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [209]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 209
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 209
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 209
+Media ID 209 exists, deleting...
+✓ Successfully deleted media ID: 209
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:03:55
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi4.jpg
+✓ File uploaded: post_63_1764677035_1860.jpg
+✓ Inserted into database: post_63_1764677035_1860.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:05:22
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [207]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 207
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 207
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 207
+Media ID 207 exists, deleting...
+✓ Successfully deleted media ID: 207
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:05:34
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi1.jpg
+✓ File uploaded: post_63_1764677134_9995.jpg
+✓ Inserted into database: post_63_1764677134_9995.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:05:39
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi3.jpg
+✓ File uploaded: post_63_1764677139_1023.jpg
+✓ Inserted into database: post_63_1764677139_1023.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:05:49
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: buc-anh-hinh-anh-dep-doc-la-man-hinh-dien-thoai-20-03-2025 (5).jpg
+✓ File uploaded: post_63_1764677149_2435.jpg
+✓ Inserted into database: post_63_1764677149_2435.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:06:17
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi3.jpg
+✓ File uploaded: post_63_1764677177_3615.jpg
+✓ Inserted into database: post_63_1764677177_3615.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:07:14
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi3.jpg
+✓ File uploaded: post_63_1764677234_7804.jpg
+✓ Inserted into database: post_63_1764677234_7804.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:15:47
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [211]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 211
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 211
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 211
+Media ID 211 exists, deleting...
+✓ Successfully deleted media ID: 211
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:15:53
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [213]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 213
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 213
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 213
+Media ID 213 exists, deleting...
+✓ Successfully deleted media ID: 213
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:16:12
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 3
+Processing file: Koi4.jpg
+✓ File uploaded: post_63_1764677772_9130.jpg
+✓ Inserted into database: post_63_1764677772_9130.jpg
+Processing file: Koi1.jpg
+✓ File uploaded: post_63_1764677772_4181.jpg
+✓ Inserted into database: post_63_1764677772_4181.jpg
+Processing file: Koi4.jpg
+✓ File uploaded: post_63_1764677772_7595.jpg
+✓ Inserted into database: post_63_1764677772_7595.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 13:20:03
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [214,206,208]
+POST[remove_media] length = 13
+POST[remove_media] decoded = Array
+(
+    [0] => 214
+    [1] => 206
+    [2] => 208
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 3
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 214
+    [1] => 206
+    [2] => 208
+)
+
+remove_media is valid array with 3 items
+Processing mediaId: 214
+Media ID 214 exists, deleting...
+✓ Successfully deleted media ID: 214
+Processing mediaId: 206
+Media ID 206 exists, deleting...
+✓ Successfully deleted media ID: 206
+Processing mediaId: 208
+Media ID 208 exists, deleting...
+✓ Successfully deleted media ID: 208
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 14:49:19
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [210]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 210
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 210
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 210
+Media ID 210 exists, deleting...
+✓ Successfully deleted media ID: 210
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 14:49:24
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [215]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 215
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 215
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 215
+Media ID 215 exists, deleting...
+✓ Successfully deleted media ID: 215
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 14:49:28
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [219]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 219
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 219
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 219
+Media ID 219 exists, deleting...
+✓ Successfully deleted media ID: 219
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 14:49:36
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi1.jpg
+✓ File uploaded: post_63_1764683376_9754.jpg
+✓ Inserted into database: post_63_1764683376_9754.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 14:49:41
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi1.jpg
+✓ File uploaded: post_63_1764683381_6841.jpg
+✓ Inserted into database: post_63_1764683381_6841.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 14:49:48
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi1.jpg
+✓ File uploaded: post_63_1764683388_4128.jpg
+✓ Inserted into database: post_63_1764683388_4128.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 14:51:42
+POST[post_id] = 63
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [216]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 216
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 216
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 216
+Media ID 216 exists, deleting...
+✓ Successfully deleted media ID: 216
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 14:56:33
+POST[post_id] = 63
+POST[content] = nghĩ là quá xịn
+POST[privacy] = public
+Processing post ID: 63
+Content length: 23
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 15:17:07
+POST[post_id] = 42
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [127]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 127
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 42
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 127
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 127
+Media ID 127 exists, deleting...
+✓ Successfully deleted media ID: 127
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 16:04:32
+POST[post_id] = 42
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 42
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 2
+Processing file: Koi3.jpg
+✓ File uploaded: post_42_1764687872_8307.jpg
+✓ Inserted into database: post_42_1764687872_8307.jpg
+Processing file: Koi4.jpg
+✓ File uploaded: post_42_1764687872_7885.jpg
+✓ Inserted into database: post_42_1764687872_7885.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 16:15:26
+POST[post_id] = 63
+POST[content] = nghĩ là quá xịn
+POST[privacy] = public
+POST[remove_media] = [222,221,220,217]
+POST[remove_media] length = 17
+POST[remove_media] decoded = Array
+(
+    [0] => 222
+    [1] => 221
+    [2] => 220
+    [3] => 217
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 4
+Processing post ID: 63
+Content length: 23
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 222
+    [1] => 221
+    [2] => 220
+    [3] => 217
+)
+
+remove_media is valid array with 4 items
+Processing mediaId: 222
+Media ID 222 exists, deleting...
+✓ Successfully deleted media ID: 222
+Processing mediaId: 221
+Media ID 221 exists, deleting...
+✓ Successfully deleted media ID: 221
+Processing mediaId: 220
+Media ID 220 exists, deleting...
+✓ Successfully deleted media ID: 220
+Processing mediaId: 217
+Media ID 217 exists, deleting...
+✓ Successfully deleted media ID: 217
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 16:44:19
+POST[post_id] = 63
+POST[content] = nghĩ là quá xịn
+POST[privacy] = public
+POST[remove_media] = [212]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 212
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 63
+Content length: 23
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 212
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 212
+Media ID 212 exists, deleting...
+✓ Successfully deleted media ID: 212
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 16:50:52
+POST[post_id] = 64
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 64
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-02 17:00:58
+POST[post_id] = 64
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [226]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 226
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 64
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 226
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 226
+Media ID 226 exists, deleting...
+✓ Successfully deleted media ID: 226
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-04 15:46:53
+POST[post_id] = 67
+POST[content] = qqqq
+POST[privacy] = public
+Processing post ID: 67
+Content length: 4
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-04 16:45:14
+POST[post_id] = 67
+POST[content] = qqqq
+POST[privacy] = public
+Processing post ID: 67
+Content length: 4
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi5.jpg
+✓ File uploaded: post_67_1764863114_7393.jpg
+✓ Inserted into database: post_67_1764863114_7393.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-04 18:40:34
+POST[post_id] = 66
+POST[content] = heheê
+POST[privacy] = public
+Processing post ID: 66
+Content length: 6
+Privacy: public
+Updated share post
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-04 19:49:45
+POST[post_id] = 65
+POST[content] = xin lỗi admin ạ
+POST[privacy] = public
+Processing post ID: 65
+Content length: 20
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-04 21:16:56
+POST[post_id] = 65
+POST[content] = hehe
+POST[privacy] = public
+Processing post ID: 65
+Content length: 4
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-04 21:22:38
+POST[post_id] = 65
+POST[content] = mẹ nó
+POST[privacy] = public
+Processing post ID: 65
+Content length: 9
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-04 21:22:52
+POST[post_id] = 65
+POST[content] = mẹ nó
+POST[privacy] = public
+Processing post ID: 65
+Content length: 9
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-04 23:30:27
+POST[post_id] = 67
+POST[content] = qqqq
+POST[privacy] = public
+Processing post ID: 67
+Content length: 4
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-05 05:05:41
+POST[post_id] = 57
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 57
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 6
+Processing file: Koi6.jpg
+✓ File uploaded: post_57_1764907541_8194.jpg
+✓ Inserted into database: post_57_1764907541_8194.jpg
+Processing file: Koi5.jpg
+✓ File uploaded: post_57_1764907541_5805.jpg
+✓ Inserted into database: post_57_1764907541_5805.jpg
+Processing file: Koi6.jpg
+✓ File uploaded: post_57_1764907541_5738.jpg
+✓ Inserted into database: post_57_1764907541_5738.jpg
+Processing file: daâ.jpg
+✓ File uploaded: post_57_1764907541_8241.jpg
+✓ Inserted into database: post_57_1764907541_8241.jpg
+Processing file: honkai-star-rail-3840x2160-24223.jpg
+✓ File uploaded: post_57_1764907541_5227.jpg
+✓ Inserted into database: post_57_1764907541_5227.jpg
+Processing file: Koi5.jpg
+✓ File uploaded: post_57_1764907541_9385.jpg
+✓ Inserted into database: post_57_1764907541_9385.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-05 05:06:24
+POST[post_id] = 60
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 60
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-05 05:06:43
+POST[post_id] = 56
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 56
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi4.jpg
+✓ File uploaded: post_56_1764907603_2050.jpg
+✓ Inserted into database: post_56_1764907603_2050.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-05 05:08:21
+POST[post_id] = 69
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 69
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi5.jpg
+✓ File uploaded: post_69_1764907701_3726.jpg
+✓ Inserted into database: post_69_1764907701_3726.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-05 05:08:32
+POST[post_id] = 69
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 69
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi4.jpg
+✓ File uploaded: post_69_1764907712_7297.jpg
+✓ Inserted into database: post_69_1764907712_7297.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 17:11:48
+POST[post_id] = 75
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 75
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: daâ.jpg
+✓ File uploaded: post_75_1765037508_7543.jpg
+✓ Inserted into database: post_75_1765037508_7543.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 17:12:06
+POST[post_id] = 75
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 75
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi4.jpg
+✓ File uploaded: post_75_1765037526_1597.jpg
+✓ Inserted into database: post_75_1765037526_1597.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 17:12:16
+POST[post_id] = 75
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 75
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi5.jpg
+✓ File uploaded: post_75_1765037536_5699.jpg
+✓ Inserted into database: post_75_1765037536_5699.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 17:12:23
+POST[post_id] = 75
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 75
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi4.jpg
+✓ File uploaded: post_75_1765037543_6475.jpg
+✓ Inserted into database: post_75_1765037543_6475.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 17:48:46
+POST[post_id] = 75
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 75
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi6.jpg
+✓ File uploaded: post_75_1765039727_5445.jpg
+✓ Inserted into database: post_75_1765039727_5445.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 17:48:56
+POST[post_id] = 75
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 75
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi5.jpg
+✓ File uploaded: post_75_1765039736_1617.jpg
+✓ Inserted into database: post_75_1765039736_1617.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 18:01:43
+POST[post_id] = 81
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 81
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi6.jpg
+✓ File uploaded: post_81_1765040503_3456.jpg
+✓ Inserted into database: post_81_1765040503_3456.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 18:01:59
+POST[post_id] = 81
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 81
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 18:05:38
+POST[post_id] = 82
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [300]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 300
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 82
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 300
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 300
+Media ID 300 exists, deleting...
+✓ Successfully deleted media ID: 300
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 18:06:20
+POST[post_id] = 82
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [295]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 295
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 82
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 295
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 295
+Media ID 295 exists, deleting...
+✓ Successfully deleted media ID: 295
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 18:06:29
+POST[post_id] = 82
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 82
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi4.jpg
+✓ File uploaded: post_82_1765040789_4760.jpg
+✓ Inserted into database: post_82_1765040789_4760.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 18:08:51
+POST[post_id] = 82
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 82
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi3.jpg
+✓ File uploaded: post_82_1765040931_8119.jpg
+✓ Inserted into database: post_82_1765040931_8119.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 18:21:14
+POST[post_id] = 82
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [296]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 296
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 82
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 296
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 296
+Media ID 296 exists, deleting...
+✓ Successfully deleted media ID: 296
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 18:24:05
+POST[post_id] = 82
+POST[content] = 
+POST[privacy] = public
+POST[remove_media] = [302]
+POST[remove_media] length = 5
+POST[remove_media] decoded = Array
+(
+    [0] => 302
+)
+
+POST[remove_media] is array? = YES
+POST[remove_media] count = 1
+Processing post ID: 82
+Content length: 0
+Privacy: public
+Updated post content and privacy
+Processing remove_media...
+Decoded remove_media: Array
+(
+    [0] => 302
+)
+
+remove_media is valid array with 1 items
+Processing mediaId: 302
+Media ID 302 exists, deleting...
+✓ Successfully deleted media ID: 302
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 18:24:26
+POST[post_id] = 82
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 82
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi6.jpg
+✓ File uploaded: post_82_1765041866_8132.jpg
+✓ Inserted into database: post_82_1765041866_8132.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+
+========== UPDATE POST DEBUG ==========
+Time: 2025-12-06 18:24:40
+POST[post_id] = 82
+POST[content] = 
+POST[privacy] = public
+Processing post ID: 82
+Content length: 0
+Privacy: public
+Updated post content and privacy
+No remove_media parameter received
+Adding new media files: 1
+Processing file: Koi6.jpg
+✓ File uploaded: post_82_1765041880_9676.jpg
+✓ Inserted into database: post_82_1765041880_9676.jpg
+=== TRANSACTION COMMITTED SUCCESSFULLY ===
+

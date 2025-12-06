@@ -1,0 +1,331 @@
+/* assets/css/community/ban-checker.css */
+/* Ban Status Bar */
+.user-ban-status-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
+    color: white;
+    padding: 12px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 9998;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    animation: slideDown 0.3s ease;
+}
+
+.user-ban-status-bar.warning {
+    background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+}
+
+@keyframes slideDown {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(0); }
+}
+
+.ban-status-content {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+}
+
+.ban-status-content .material-icons {
+    font-size: 20px;
+    flex-shrink: 0;
+}
+
+.ban-status-text {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.ban-status-details {
+    color: #ffcc80;
+    text-decoration: underline;
+    font-weight: bold;
+    font-size: 13px;
+    margin-left: 10px;
+    cursor: pointer;
+}
+
+.ban-status-details:hover {
+    color: white;
+}
+
+.ban-status-close {
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: white;
+    cursor: pointer;
+    font-size: 20px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+
+.ban-status-close:hover {
+    background: rgba(255,255,255,0.3);
+}
+
+/* Ban Modal */
+.user-ban-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.user-ban-modal {
+    background: white;
+    border-radius: 16px;
+    width: 90%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 25px 80px rgba(0, 0, 0, 0.4);
+    animation: modalSlideUp 0.4s ease;
+}
+
+@keyframes modalSlideUp {
+    from { transform: translateY(40px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+}
+
+.ban-modal-header {
+    background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
+    color: white;
+    padding: 24px;
+    border-radius: 16px 16px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.ban-modal-header h2 {
+    margin: 0;
+    font-size: 22px;
+    flex: 1;
+    text-align: center;
+    font-weight: 600;
+}
+
+.ban-modal-header .material-icons {
+    font-size: 32px;
+}
+
+.ban-modal-close {
+    background: rgba(255, 255, 255, 0.2);
+    border: none;
+    color: white;
+    font-size: 28px;
+    cursor: pointer;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+
+.ban-modal-close:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+.ban-modal-body {
+    padding: 30px;
+}
+
+.ban-alert-icon {
+    text-align: center;
+    margin-bottom: 25px;
+}
+
+.ban-alert-icon .material-icons {
+    font-size: 70px;
+    color: #d32f2f;
+    opacity: 0.9;
+}
+
+.ban-info-section {
+    background: #f9f9f9;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 25px;
+    border: 1px solid #eee;
+}
+
+.ban-info-row {
+    display: flex;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.ban-info-row:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+.ban-info-label {
+    flex: 0 0 160px;
+    font-weight: 600;
+    color: #555;
+    font-size: 15px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.ban-info-value {
+    flex: 1;
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.ban-type-badge {
+    display: inline-block;
+    padding: 8px 18px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: bold;
+    color: white;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+
+.ban-type-badge.post_only {
+    background: linear-gradient(135deg, #f44336 0%, #d32f2f 100%);
+}
+
+.ban-type-badge.comment_only {
+    background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+}
+
+.ban-type-badge.full_ban {
+    background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%);
+}
+
+.ban-reason-box {
+    background: white;
+    padding: 15px;
+    border-radius: 10px;
+    border-left: 5px solid #d32f2f;
+    line-height: 1.6;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    font-size: 14.5px;
+}
+
+.ban-remaining-time {
+    display: block;
+    color: #666;
+    font-size: 13px;
+    margin-top: 5px;
+    font-style: italic;
+}
+
+.ban-code {
+    background: #f0f0f0;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-family: 'Courier New', monospace;
+    font-size: 14px;
+    color: #333;
+    border: 1px solid #ddd;
+}
+
+.ban-warning-section {
+    background: #fff3e0;
+    border: 2px solid #ffb74d;
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    align-items: flex-start;
+    gap: 15px;
+    margin-top: 25px;
+}
+
+.ban-warning-icon .material-icons {
+    color: #ff9800;
+    font-size: 28px;
+    flex-shrink: 0;
+}
+
+.ban-warning-text {
+    flex: 1;
+}
+
+.ban-warning-text p {
+    margin: 0 0 10px 0;
+    color: #5d4037;
+    line-height: 1.6;
+    font-size: 14.5px;
+}
+
+.ban-warning-text p:last-child {
+    margin-bottom: 0;
+}
+
+.ban-modal-footer {
+    padding: 24px;
+    border-top: 1px solid #eee;
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    background: #f8f9fa;
+    border-radius: 0 0 16px 16px;
+}
+
+.ban-modal-btn {
+    padding: 14px 28px;
+    border-radius: 10px;
+    border: none;
+    font-weight: 600;
+    font-size: 15px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    transition: all 0.3s;
+    min-width: 140px;
+}
+
+.ban-modal-btn.primary {
+    background: linear-gradient(135deg, #2196f3 0%, #0d47a1 100%);
+    color: white;
+}
+
+.ban-modal-btn.primary:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 20px rgba(33, 150, 243, 0.4);
+}
+
+.ban-modal-btn.secondary {
+    background: #f5f5f5;
+    color: #666;
+    border: 2px solid #ddd;
+}
+
+.ban-modal-btn.secondary:hover {
+    background: #e0e0e0;
+}

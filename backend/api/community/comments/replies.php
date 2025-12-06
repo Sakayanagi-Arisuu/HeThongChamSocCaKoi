@@ -1,4 +1,5 @@
 <?php
+// backend/api/community/comments/replies.php
 error_reporting(E_ALL);
 ini_set('display_errors', '0');
 require_once '../../../../includes/db.php';
@@ -23,7 +24,7 @@ try {
     if ($commentId <= 0) fail("Thiếu comment_id");
 
     /* ============================
-       LẤY DANH SÁCH REPLY CẤP 1
+       LẤY DANH SÁCH REPLY CẤP 1 + KIỂM TRA CẤM USER
     ============================ */
     $sql = "
         SELECT 
@@ -37,6 +38,81 @@ try {
             u.Username,
             u.AvatarURL,
             u.Role,
+
+            /* 🟢 KIỂM TRA USER CÓ BỊ CẤM BÌNH LUẬN KHÔNG */
+            (
+                SELECT CASE 
+                    WHEN COUNT(*) > 0 THEN 1 
+                    ELSE 0 
+                END
+                FROM UserBan ub
+                WHERE ub.UserID = u.UserID 
+                AND ub.IsActive = 1
+                AND ub.BanType IN ('comment_only', 'full_ban')
+                AND (
+                    ub.BanDuration = 0 
+                    OR ub.ExpiresAt > NOW()
+                )
+            ) AS IsCommentBanned,
+
+            /* 🟢 THÔNG TIN CẤM (nếu có) */
+            (
+                SELECT ub.Reason 
+                FROM UserBan ub
+                WHERE ub.UserID = u.UserID 
+                AND ub.IsActive = 1
+                AND ub.BanType IN ('comment_only', 'full_ban')
+                AND (
+                    ub.BanDuration = 0 
+                    OR ub.ExpiresAt > NOW()
+                )
+                ORDER BY ub.BannedAt DESC
+                LIMIT 1
+            ) AS BanReason,
+
+            (
+                SELECT ub.BanDuration 
+                FROM UserBan ub
+                WHERE ub.UserID = u.UserID 
+                AND ub.IsActive = 1
+                AND ub.BanType IN ('comment_only', 'full_ban')
+                AND (
+                    ub.BanDuration = 0 
+                    OR ub.ExpiresAt > NOW()
+                )
+                ORDER BY ub.BannedAt DESC
+                LIMIT 1
+            ) AS BanDuration,
+
+            (
+                SELECT admin.Username 
+                FROM UserBan ub
+                JOIN Users admin ON ub.BannedBy = admin.UserID
+                WHERE ub.UserID = u.UserID 
+                AND ub.IsActive = 1
+                AND ub.BanType IN ('comment_only', 'full_ban')
+                AND (
+                    ub.BanDuration = 0 
+                    OR ub.ExpiresAt > NOW()
+                )
+                ORDER BY ub.BannedAt DESC
+                LIMIT 1
+            ) AS BannedByUsername,
+
+            (
+                SELECT ub.BannedAt 
+                FROM UserBan ub
+                WHERE ub.UserID = u.UserID 
+                AND ub.IsActive = 1
+                AND ub.BanType IN ('comment_only', 'full_ban')
+                AND (
+                    ub.BanDuration = 0 
+                    OR ub.ExpiresAt > NOW()
+                )
+                ORDER BY ub.BannedAt DESC
+                LIMIT 1
+            ) AS BannedAt,
+
             (
                 SELECT COUNT(*) 
                 FROM CommunityComment r2 
@@ -58,6 +134,9 @@ try {
     while ($row = $rs->fetch_assoc()) {
 
         $replyId = (int)$row['CommentID'];
+        
+        // 🟢 KIỂM TRA USER CÓ BỊ CẤM KHÔNG
+        $isCommentBanned = ((int)$row['IsCommentBanned'] > 0);
 
         /* ============================
            LẤY REACTION SUMMARY
@@ -106,8 +185,14 @@ try {
             'ParentCommentID' => (int)$row['ParentCommentID'],
             'Content' => $row['Content'],
             'CreatedAt' => $row['CreatedAt'],
-
             'ReplyCount' => (int)$row['ReplyCount'],
+            
+            // 🟢 THÔNG TIN CẤM - QUAN TRỌNG
+            'is_comment_banned' => $isCommentBanned,
+            'ban_reason' => $row['BanReason'] ?? '',
+            'BanDuration' => (int)$row['BanDuration'] ?? 0,
+            'BannedAt' => $row['BannedAt'] ?? '',
+            'banned_by_username' => $row['BannedByUsername'] ?? '',
 
             'user' => [
                 'UserID' => (int)$row['UserID'],
@@ -133,3 +218,4 @@ try {
 } catch (Throwable $e) {
     fail("Lỗi hệ thống: " . $e->getMessage(), 500);
 }
+?>
