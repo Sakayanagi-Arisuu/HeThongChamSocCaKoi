@@ -153,8 +153,13 @@ async function sendChatMessage() {
     appendMessage(userText, 'user');
     input.value = '';
 
-    // Loading bubble
-    const loadingId = appendMessage('<span class="typing-dots"></span>', 'ai');
+    // AI loading bubble
+    const loadingId = appendMessage(
+    `<div class="typing-loader">
+        <div></div><div></div><div></div>
+    </div>`,
+    "loading"
+    );
 
 
     try {
@@ -176,36 +181,59 @@ async function sendChatMessage() {
             throw new Error(data.error || 'Không nhận được phản hồi');
         }
 
-        // Replace loading with real text
         const aiBubble = document.getElementById(loadingId);
-        aiBubble.innerHTML = data.response;
-        aiBubble.className = "msg msg-ai";   // ⭐ FIX QUAN TRỌNG
+        if (aiBubble) {
+            aiBubble.className = "msg msg-ai"; // đổi class
+            aiBubble.innerHTML = data.response; // thay nội dung
+        }
 
     } catch (error) {
         document.getElementById(loadingId).innerHTML = "Xin lỗi, tôi đang gặp sự cố kết nối. Vui lòng thử lại.";
     }
 }
 
+// --- ENTER TO SEND CHAT MESSAGE ---
+const chatInput = document.getElementById('chat-input');
+
+if (chatInput) {
+    chatInput.addEventListener('keydown', function (e) {
+        if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            sendChatMessage();
+        }
+    });
+}
 function appendMessage(text, sender) {
     const msgContainer = document.getElementById('chat-messages');
     const div = document.createElement('div');
-    const id = 'msg-' + Date.now();
+
+    const id = crypto.randomUUID(); // 🔥 KHÔNG BAO GIỜ TRÙNG
+
+    if (sender === 'ai') {
+        div.className = 'msg msg-ai';
+    } 
+    else if (sender === 'user') {
+        div.className = 'msg msg-user';
+    } 
+    else if (sender === 'loading') {
+        div.className = 'msg msg-loading'; // ⭐ class riêng
+    }
 
     div.id = id;
-    div.className = sender === 'ai' ? 'msg msg-ai' : 'msg msg-user';
     div.innerHTML = text;
 
     msgContainer.appendChild(div);
     msgContainer.scrollTop = msgContainer.scrollHeight;
+
     return id;
 }
 
 
-function handleEnter(e) {
+/*function handleEnter(e) {
     if (e.key === 'Enter') {
         sendChatMessage();
     }
-}
+}*/
 
 // --- DETAIL TOGGLE (ACCORDION) ---
 function toggleDetail(element) {
@@ -267,7 +295,7 @@ function openLightbox(src) {
     });
 }
 
-// --- KEYBOARD SHORTCUTS ---
+/* --- KEYBOARD SHORTCUTS ---
 document.addEventListener('keydown', (e) => {
     // Ctrl/Cmd + Enter to submit form
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
@@ -275,7 +303,7 @@ document.addEventListener('keydown', (e) => {
             form.submit();
         }
     }
-});
+});*/
 
 // --- SMOOTH SCROLL TO RESULTS ON PAGE LOAD ---
 if (document.getElementById('result-section')) {

@@ -125,6 +125,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_FILES['image'])) {
             </div>
             <?php endif; ?>
 
+            <div class="tips-widget" id="tips-box">
+                <div class="tips-title">
+                    <span class="material-icons-round" style="color:#f59e0b">lightbulb</span> 
+                    Mẹo chụp ảnh chuẩn AI
+                </div>
+                <div class="tip-item"><span class="material-icons-round tip-icon">check_circle</span> Chụp rõ toàn thân cá (vùng nghi ngờ)</div>
+                <div class="tip-item"><span class="material-icons-round tip-icon">check_circle</span> Tránh ánh sáng phản chiếu mặt nước</div>
+                <div class="tip-item"><span class="material-icons-round tip-icon">check_circle</span> Đảm bảo cá nằm trọn trong khung hình</div>
+            </div>
+
+
             <button type="submit" class="btn-analyze" id="submit-btn">
                 <div class="spinner" id="loading-spinner" style="display:none;"></div>
                 <span id="btn-text">Phân tích ngay</span>
@@ -154,12 +165,57 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_FILES['image'])) {
 
         <div class="result-content">
 
-            <?php if (!$json && !$error): ?>
-                <div id="empty-state" class="empty-state">
-                    <div class="material-icons-round empty-icon">image_search</div>
-                    <p>Hãy tải ảnh lên để bắt đầu phân tích sức khỏe cá</p>
+        <?php if (!$json && !$error): ?>
+            <div id="empty-state" class="empty-state">
+                <div class="material-icons-round empty-icon">image_search</div>
+                <p>Hãy tải ảnh lên để bắt đầu phân tích sức khỏe cá</p>
+            </div>
+
+            <!-- ⭐ DISEASE WIDGET (NEW) -->
+            <div style="margin-top:40px; padding:20px; background:white; border-radius:12px; border:1px solid #e2e8f0; box-shadow:0 2px 6px rgba(0,0,0,0.04);">
+                
+                <p style="
+                    font-weight:700; 
+                    font-size:0.95rem; 
+                    margin-bottom:15px; 
+                    display:flex; 
+                    align-items:center; 
+                    gap:8px; 
+                    color:#334155;
+                ">
+                    <span class="material-icons-round" style="color:#3b82f6; font-size:18px;">health_and_safety</span>
+                    Các bệnh thường gặp ở cá Koi
+                </p>
+
+
+                <div class="disease-grid">
+                    <div class="disease-card">
+                        <span class="material-icons-round disease-icon" style="color:#ef4444;">coronavirus</span>
+                        <div class="disease-name">Nấm</div>
+                        <div class="disease-note">Thường gặp khi nước lạnh & dơ</div>
+                    </div>
+
+                    <div class="disease-card">
+                        <span class="material-icons-round disease-icon" style="color:#f59e0b;">pest_control</span>
+                        <div class="disease-name">Ký sinh trùng</div>
+                        <div class="disease-note">Cá cọ mình, bơi bất thường</div>
+                    </div>
+
+                    <div class="disease-card">
+                        <span class="material-icons-round disease-icon" style="color:#3b82f6;">water_damage</span>
+                        <div class="disease-name">Xuất huyết</div>
+                        <div class="disease-note">Đỏ vây, đỏ thân, stress nước</div>
+                    </div>
+
+                    <div class="disease-card">
+                        <span class="material-icons-round disease-icon" style="color:#10b981;">healing</span>
+                        <div class="disease-name">Thối vây</div>
+                        <div class="disease-note">Vi khuẩn tấn công mô vây</div>
+                    </div>
+
                 </div>
-            <?php endif; ?>
+            </div>
+        <?php endif; ?>
 
 
             <?php if ($json): ?>
@@ -231,19 +287,61 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_FILES['image'])) {
 
                     <?php 
                     $detectedDiseases = [];
+                    function getSeverity($conf) {
+                    if ($conf >= 0.9) return [
+                        "level" => "critical",
+                        "color" => "#dc2626", // đỏ đậm
+                        "icon"  => "dangerous",
+                        "border" => "#b91c1c",
+                    ];
+                    if ($conf >= 0.7) return [
+                        "level" => "high",
+                        "color" => "#ef4444", // đỏ
+                        "icon"  => "warning",
+                        "border" => "#f43f5e",
+                    ];
+                    if ($conf >= 0.5) return [
+                        "level" => "medium",
+                        "color" => "#f97316", // cam
+                        "icon"  => "report_problem",
+                        "border" => "#fb923c",
+                    ];
+                    return [
+                        "level" => "low",
+                        "color" => "#ca8a04", // vàng đậm
+                        "icon"  => "info",
+                        "border" => "#eab308",
+                    ];
+                }
                     foreach ($json['detections'] as $det):
+
+                        $sev = getSeverity($det['confidence']);
+                        $color = $sev['color'];
+                        $icon  = $sev['icon'];
+                        $borderColor = $sev['border'];
+                        $level = $sev['level'];
 
                         $detectedDiseases[] = $det['class_name'];
                         $description = $det['description'] ?? '';
                         $parts = explode("→ Khuyên:", $description);
                     ?>
-                        <div class="detection-card">
-                            <div class="det-title">
-                                <?= htmlspecialchars($det['class_name']) ?>
-                                <span class="det-conf"
-                                    title="Độ tin cậy của AI. Giá trị càng cao → dự đoán càng chính xác.">
-                                    <?= round($det['confidence'] * 100, 1) ?>%
+                        <div class="detection-card <?= $level ?>" style="border-left: 6px solid <?= $borderColor ?>;">
+                            <div class="det-title" style="color: <?= $color ?>;">
+                                <span style="display:flex; align-items:center; gap:6px;">
+                                    <span class="material-icons-round" style="font-size:20px; color:<?= $color ?>;">
+                                        <?= $icon ?>
+                                    </span>
+                                    <?= htmlspecialchars($det['class_name']) ?>
                                 </span>
+
+                                <span class="det-conf">Độ tin cậy: <?= round($det['confidence'] * 100, 1) ?>%</span>
+                            </div>
+                            <!-- ⭐ Danger Meter -->
+                            <div class="danger-meter">
+                                <div class="danger-fill" 
+                                    style="width: <?= round($det['confidence'] * 100) ?>%; 
+                                        background: <?= $color ?>;">
+                                </div>
                             </div>
 
                             <div class="det-desc"><?= htmlspecialchars($parts[0]) ?></div>

@@ -768,12 +768,35 @@ h1 { font-size: 1.8rem; margin-bottom: 10px; color: var(--text-main); }
     border-radius: 50%;
     animation: bounceDots 0.6s infinite alternate;
 }
-
+/* Typing Effect*/
 .typing-dots-3 div:nth-child(2) {
     animation-delay: 0.15s;
 }
 .typing-dots-3 div:nth-child(3) {
     animation-delay: 0.3s;
+}
+
+.typing-loader {
+    width: 60px;
+    height: 15px;
+    display: flex;
+    gap: 4px;
+}
+
+.typing-loader div {
+    width: 6px;
+    height: 6px;
+    background: #6d28d9;
+    border-radius: 50%;
+    animation: typingBlink 0.7s infinite alternate;
+}
+
+.typing-loader div:nth-child(2) { animation-delay: 0.15s; }
+.typing-loader div:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes typingBlink {
+    0% { opacity: 0.3; transform: translateY(0); }
+    100% { opacity: 1; transform: translateY(-4px); }
 }
 
 /* Animations */
@@ -796,3 +819,103 @@ h1 { font-size: 1.8rem; margin-bottom: 10px; color: var(--text-main); }
     0%,100% { opacity: .5; transform: scale(1); }
     50% { opacity: 1; transform: scale(1.15); }
 }
+/* Disease Cards */
+.disease-grid {
+    margin-top: 25px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+}
+
+.disease-card {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.04);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.disease-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.08);
+}
+
+.disease-icon {
+    font-size: 24px;
+}
+
+.disease-name {
+    font-weight: 700;
+    color: #374151;
+    font-size: 0.95rem;
+}
+
+.disease-note {
+    font-size: 0.8rem;
+    color: #6b7280;
+}
+
+/* Capture Tips Widget */
+.tips-widget {
+    margin-top: 25px;
+    background: #fff7e6;
+    padding: 18px 20px;
+    border-radius: 12px;
+    border-left: 4px solid #f59e0b;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    animation: fadeIn 0.4s ease;
+}
+
+.tips-title {
+    font-weight: 700;
+    color: #92400e;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tip-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #975a16;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+}
+
+.tip-icon {
+    font-size: 18px;
+    color: #f59e0b;
+}
+
+/* Danger Meter */
+.danger-meter {
+    width: 100%;
+    height: 6px;
+    background: #f1f5f9;
+    border-radius: 6px;
+    margin: 6px 0 12px;
+    overflow: hidden;
+}
+/* Danger Fill */
+.danger-fill {
+    height: 100%;
+    transition: width .4s ease;
+    border-radius: 6px;
+}
+
+/* Critical level shake */
+.detection-card.critical {
+    animation: shake 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes shake {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(1.5px); }
+}
+
