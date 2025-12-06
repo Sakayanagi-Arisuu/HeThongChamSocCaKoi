@@ -24,7 +24,7 @@ include '../../includes/navbar.php';
         <div class="header-left">
             <h1>
                 <span class="material-icons-round" style="color:var(--primary-500)">analytics</span>
-                Water Intelligence Hub
+                Trung Tâm Thông Số Nước
             </h1>
             <!-- Nút chọn hồ hiển thị tên -->
             <div class="current-pond-badge" onclick="openPondSelectModal()">

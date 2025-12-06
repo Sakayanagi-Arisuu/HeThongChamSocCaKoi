@@ -1,634 +1,367 @@
+<!-- 
+    LƯU Ý QUAN TRỌNG: 
+    Đây là file PHP. Hãy lưu file này với đuôi .php (ví dụ: sidebar.php) để logic hoạt động.
+    Trong chế độ Preview này, mã PHP sẽ hiện ra dưới dạng text.
+-->
 <?php
-// Đảm bảo session
+// ====== LOGIC PHP TỪ FILE CŨ (Đã tối ưu) ======
 if (session_status() === PHP_SESSION_NONE) session_start();
 
-// Kết nối DB để (tuỳ chọn) lấy số sản phẩm trong giỏ
-require_once __DIR__ . '/db.php';
+// Thông tin user cơ bản
+$role = $_SESSION['role'] ?? 'Customer'; // Mặc định là khách
 
-// Thông tin user
-$avatar = !empty($_SESSION['avatar'])
-    ? $_SESSION['avatar']
-    : 'https://ui-avatars.com/api/?name=' . urlencode($_SESSION['full_name'] ?? $_SESSION['username'] ?? 'User');
+// Menu đang active (được set trước khi include file này)
+$active_menu = $active_menu ?? 'home';
 
-$user_fullname = $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'Khách Koi Lover';
-$role          = $_SESSION['role'] ?? 'Customer';
-$username      = $_SESSION['username'] ?? null;
-
-// Menu đang active (trang có thể set trước khi include)
-$active_menu = $active_menu ?? '';
-
-// Xác định trạng thái active cho mục "Công cụ"
-$tools_active = in_array($active_menu, ['tools', 'water', 'salt', 'feeding']) ? 'is-active' : '';
-
-// Đếm số mặt hàng khác nhau trong giỏ
-$cart_count = 0;
-if (!empty($username) && isset($conn)) {
-    $stmt = $conn->prepare("
-        SELECT COUNT(DISTINCT ProductID) AS distinct_items
-        FROM Cart
-        WHERE UserID = (SELECT UserID FROM Users WHERE Username = ?)
-    ");
-    $stmt->bind_param("s", $username);
-    $stmt->execute();
-    $res = $stmt->get_result()->fetch_assoc();
-    $cart_count = (int)($res['distinct_items'] ?? 0);
-}
+// Logic mở rộng menu con "Công cụ" nếu đang ở trang con
+$tools_active_arr = ['tools', 'water', 'salt', 'feeding'];
+$is_tools_open = in_array($active_menu, $tools_active_arr) ? 'open' : '';
 ?>
-<style>
-/* ====== NAVBAR KOICARE - BRIGHT THEME ====== */
 
-:root {
-    --kc-primary: #0ea5e9;          /* xanh nước tươi */
-    --kc-primary-soft: #e0f2fe;     /* nền xanh nhạt */
-    --kc-accent: #f97316;           /* cam Koi */
-    --kc-accent-soft: #ffedd5;      /* cam nhạt */
-    --kc-bg-nav: #ffffff;
-    --kc-text: #0f172a;
-    --kc-muted: #6b7280;
-}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KoiCare Sidebar Component</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
 
-/* Khung navbar */
-.kc-main-nav {
-    position: relative;
-    z-index: 900;
-    background: var(--kc-bg-nav);
-    color: var(--kc-text);
-    border-bottom: 1px solid #e5e7eb;
-    box-shadow: 0 8px 20px rgba(15,23,42,0.06);
-}
+    <style>
+        /* ====== CORE VARIABLES ====== */
+        :root {
+            --sidebar-width: 260px;
+            --primary-color: #0ea5e9;
+            --primary-dark: #0284c7;
+            --accent-color: #f97316;
+            --bg-sidebar: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --transition-speed: 0.4s; /* Tăng thời gian chuyển động cho mượt */
+        }
 
-/* Hiệu ứng ánh sáng nhẹ */
-.kc-main-nav::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background:
-      radial-gradient(circle at 0% 0%, rgba(56,189,248,0.18), transparent 55%),
-      radial-gradient(circle at 100% 0%, rgba(249,115,22,0.12), transparent 55%);
-    opacity: 0.8;
-}
-.kc-main-nav::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(to bottom, rgba(248,250,252,0.1), transparent 40%);
-}
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        
+        /* ====== TRIGGER AREA (Vùng cảm ứng mép trái) ====== */
+        .sidebar-trigger-area {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 25px; /* Độ rộng vùng cảm ứng */
+            height: 100%;
+            z-index: 1001; /* Cao hơn sidebar một chút để bắt sự kiện */
+            background: transparent; /* Trong suốt */
+        }
 
-/* Lớp nội dung */
-.kc-nav-shell {
-    position: relative;
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 8px 18px;
-    display: flex;
-    align-items: center;
-    gap: 14px;
-}
+        /* ====== SIDEBAR COMPONENT CSS ====== */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: var(--sidebar-width);
+            background: var(--bg-sidebar);
+            /* Shadow đẹp hơn khi trượt ra */
+            box-shadow: 10px 0 30px rgba(0,0,0,0.1); 
+            display: flex;
+            flex-direction: column;
+            z-index: 1000;
+            border-right: 1px solid #e2e8f0;
+            
+            /* TRẠNG THÁI MẶC ĐỊNH: ẨN SANG TRÁI */
+            transform: translateX(-100%);
+            /* Hiệu ứng chuyển động mượt mà */
+            transition: transform var(--transition-speed) cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
 
-/* ==== Brand / logo ==== */
-.kc-nav-left {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
+        /* ====== LOGIC HOVER: HIỆN SIDEBAR ====== */
+        /* 1. Khi hover vào vùng cảm ứng mép trái */
+        .sidebar-trigger-area:hover ~ .sidebar {
+            transform: translateX(0);
+        }
+        /* 2. Khi chuột đã ở trong sidebar thì giữ nguyên hiển thị */
+        .sidebar:hover {
+            transform: translateX(0);
+        }
 
-.kc-nav-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    color: var(--kc-text);
-}
+        /* 1. BRAND */
+        .sidebar-brand {
+            height: 70px;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            border-bottom: 1px solid rgba(0,0,0,0.03);
+            text-decoration: none;
+        }
 
-.kc-nav-logo-circle {
-    width: 38px;
-    height: 38px;
-    border-radius: 999px;
-    background: radial-gradient(circle at 30% 10%, #f97316, #fb923c 55%, #f59e0b 90%);
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    color:#fff;
-    font-size:20px;
-    box-shadow: 0 0 0 3px #e0f2fe;
-}
+        .brand-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #f97316 0%, #fbbf24 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+            box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+            flex-shrink: 0;
+        }
 
-.kc-nav-brand-text {
-    display:flex;
-    flex-direction:column;
-}
-.kc-nav-brand-text strong {
-    font-size:18px;
-    letter-spacing: .03em;
-}
-.kc-nav-brand-text span {
-    font-size:18px;
-    color:#0284c7;
-    font-weight:700;
-    margin-left:2px;
-}
-.kc-nav-brand-text small {
-    font-size:11px;
-    color: var(--kc-muted);
-    margin-top: -2px;
-}
+        .brand-text {
+            margin-left: 12px;
+            display: flex;
+            flex-direction: column;
+            white-space: nowrap;
+        }
 
-/* ==== MENU chính ==== */
-.kc-nav-center {
-    flex:1;
-    display:flex;
-    justify-content:center;
-}
+        .brand-text span:first-child {
+            font-weight: 700;
+            font-size: 16px;
+            color: var(--text-main);
+        }
 
-.kc-nav-menu {
-    list-style:none;
-    margin:0;
-    padding:0;
-    display:flex;
-    align-items:center;
-    gap: 12px;
-    font-size:14px;
-    font-weight:500;
-}
+        .brand-text span:last-child {
+            font-size: 11px;
+            color: var(--primary-color);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
 
-.kc-nav-link {
-    position:relative;
-    text-decoration:none;
-    color: var(--kc-text);
-    padding:7px 11px;
-    border-radius:999px;
-    display:inline-flex;
-    align-items:center;
-    gap:5px;
-    transition: background .18s ease, color .18s ease, transform .1s ease, box-shadow .12s ease;
-    background: transparent;
-}
+        /* 2. MENU */
+        .sidebar-menu {
+            flex: 1;
+            padding: 20px 16px;
+            overflow-y: auto;
+            list-style: none;
+        }
+        .sidebar-menu::-webkit-scrollbar { width: 4px; }
+        .sidebar-menu::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 4px; }
 
-.kc-nav-link-icon {
-    font-size:15px;
-}
+        .menu-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            font-weight: 700;
+            margin-bottom: 8px;
+            padding-left: 12px;
+            margin-top: 16px;
+        }
+        .menu-title:first-child { margin-top: 0; }
 
-.kc-nav-link span {
-    white-space:nowrap;
-}
+        .menu-item { margin-bottom: 4px; }
 
-.kc-nav-link:hover {
-    background: var(--kc-primary-soft);
-    color:#0f172a;
-    transform: translateY(-1px);
-    box-shadow:0 4px 10px rgba(148,163,184,0.3);
-}
+        .menu-link {
+            display: flex;
+            align-items: center;
+            text-decoration: none;
+            color: var(--text-muted);
+            padding: 11px 14px;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            font-weight: 500;
+            font-size: 14px;
+            position: relative;
+            cursor: pointer; /* Đảm bảo con trỏ đúng */
+        }
 
-.kc-nav-link.is-active {
-    background: var(--kc-primary);
-    color: #f9fafb;
-    box-shadow: 0 8px 16px rgba(56,189,248,0.45);
-}
+        .menu-icon {
+            font-size: 20px;
+            min-width: 28px;
+            display: flex;
+            align-items: center;
+            transition: transform 0.2s;
+        }
 
-/* ==== Item có dropdown (Công cụ) ==== */
-.kc-nav-item-tools {
-    position: relative;
-}
-.kc-nav-link-tools {
-    padding-right: 20px;
-}
-.kc-nav-link-tools::after {
-    content: "▾";
-    font-size: 11px;
-    margin-left: 3px;
-    opacity: 0.8;
-}
+        .menu-text { margin-left: 8px; flex: 1; }
+        .chevron-icon { font-size: 18px; transition: transform 0.3s; }
 
-/* Submenu */
-.kc-nav-submenu {
-    position:absolute;
-    top:110%;
-    left:0;
-    min-width:210px;
-    background:#ffffff;
-    border-radius: 12px;
-    box-shadow: 0 16px 40px rgba(15,23,42,0.16);
-    padding: 6px 0;
-    border: 1px solid #e5e7eb;
-    display:none;
-    z-index: 9999;
-}
-.kc-nav-submenu::before {
-    content:"";
-    position:absolute;
-    top:-7px;
-    left:24px;
-    border-width:0 7px 7px 7px;
-    border-style:solid;
-    border-color:transparent transparent #ffffff transparent;
-}
-.kc-nav-submenu a {
-    display:block;
-    padding:8px 14px;
-    font-size:13px;
-    color:#0f172a;
-    text-decoration:none;
-}
-.kc-nav-submenu a span {
-    margin-right:6px;
-}
-.kc-nav-submenu a:hover {
-    background:#f3f4f6;
-}
-.kc-nav-submenu a.is-sub-active {
-    background: var(--kc-primary-soft);
-    font-weight:600;
-}
+        /* Hover & Active */
+        .menu-link:hover {
+            color: var(--primary-color);
+            background: #f0f9ff;
+        }
+        .menu-link:hover .menu-icon {
+            transform: scale(1.1) translateX(2px);
+            color: var(--primary-color);
+        }
 
-/* Hover hiển thị submenu trên desktop */
-@media (min-width: 1025px) {
-    .kc-nav-item-tools:hover .kc-nav-submenu {
-        display:block;
-    }
-}
+        /* Active State (PHP sẽ thêm class 'active' vào thẻ li cha) */
+        .menu-item.active .menu-link {
+            background: linear-gradient(90deg, var(--primary-color), var(--primary-dark));
+            color: white;
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+        }
+        .menu-item.active .menu-link .menu-icon,
+        .menu-item.active .menu-link .chevron-icon {
+            color: white;
+            transform: none;
+        }
 
-/* ==== Khu vực user + cart ==== */
-.kc-nav-right {
-    display:flex;
-    align-items:center;
-    gap:10px;
-}
+        /* 3. SUBMENU */
+        .submenu {
+            list-style: none;
+            padding-left: 44px;
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-in-out;
+        }
+        
+        /* Logic mở submenu: Class 'open' được thêm bởi JS hoặc PHP */
+        .menu-item.open .submenu {
+            max-height: 200px;
+            margin-bottom: 8px;
+        }
+        .menu-item.open .chevron-icon { transform: rotate(90deg); }
 
-/* Giỏ hàng */
-.kc-nav-cart {
-    position:relative;
-    text-decoration:none;
-    border-radius:999px;
-    padding:5px 10px;
-    border:1px solid #e5e7eb;
-    display:flex;
-    align-items:center;
-    gap:6px;
-    font-size:13px;
-    color:#0f172a;
-    background:#ffffff;
-}
-.kc-nav-cart:hover {
-    background:#f1f5f9;
-    box-shadow:0 4px 10px rgba(148,163,184,0.25);
-}
-.kc-nav-cart-icon {
-    font-size:18px;
-}
-.kc-nav-cart-badge {
-    position:absolute;
-    top:-4px;
-    right:-4px;
-    background:#ef4444;
-    color:#fff;
-    border-radius:999px;
-    font-size:10px;
-    padding:1px 6px;
-    min-width:18px;
-    text-align:center;
-    box-shadow:0 0 0 2px #ffffff;
-}
+        .submenu-link {
+            display: block;
+            text-decoration: none;
+            color: var(--text-muted);
+            font-size: 13px;
+            padding: 8px 0;
+            position: relative;
+            transition: color 0.2s;
+        }
+        .submenu-link::before {
+            content: "";
+            position: absolute;
+            left: -12px; top: 50%;
+            width: 5px; height: 5px;
+            background: #cbd5e1;
+            border-radius: 50%;
+            transform: translateY(-50%);
+            transition: 0.2s;
+        }
+        .submenu-link:hover { color: var(--text-main); }
+        .submenu-link:hover::before { background: var(--accent-color); }
 
-/* User */
-.kc-nav-user {
-    position:relative;
-    display:flex;
-    align-items:center;
-    gap:8px;
-    cursor:pointer;
-}
+        .submenu-link.active { color: var(--primary-color); font-weight: 600; }
+        .submenu-link.active::before { background: var(--primary-color); }
 
-.kc-nav-user-avatar {
-    width:32px;
-    height:32px;
-    border-radius:999px;
-    overflow:hidden;
-    border:2px solid #e0f2fe;
-    box-shadow:0 0 0 2px rgba(148,163,184,0.25);
-    background:#fff;
-}
-.kc-nav-user-avatar img {
-    width:100%; height:100%; object-fit:cover;
-}
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            /* Trên mobile, vùng trigger có thể cần tắt hoặc giữ nguyên tùy trải nghiệm */
+            /* Mặc định logic hover vẫn hoạt động trên mobile nếu chạm vào mép */
+        }
+    </style>
+</head>
+<body>
 
-.kc-nav-user-name {
-    font-size:13px;
-    font-weight:600;
-    max-width:140px;
-    white-space:nowrap;
-    text-overflow:ellipsis;
-    overflow:hidden;
-}
-.kc-nav-user-chevron {
-    font-size:12px;
-    opacity:.8;
-}
+    <!-- 1. Trigger Area: Vùng cảm ứng vô hình mép trái -->
+    <div class="sidebar-trigger-area"></div>
 
-/* Dropdown user */
-.kc-nav-user-menu {
-    position:absolute;
-    right:0;
-    top:110%;
-    min-width:210px;
-    background:#ffffff;
-    border-radius:12px;
-    box-shadow:0 18px 40px rgba(15,23,42,0.18);
-    padding:6px 0;
-    display:none;
-    z-index:9999;
-    border:1px solid #e5e7eb;
-}
+    <!-- 2. Sidebar Component -->
+    <aside class="sidebar" id="sidebar">
+        <!-- Brand -->
+        <a href="/HeThongChamSocCaKoi/frontend/dashboards/dashboard.php" class="sidebar-brand">
+            <div class="brand-logo"><i class='bx bxs-fish'></i></div>
+            <div class="brand-text">
+                <span>KoiCareS</span>
+            </div>
+        </a>
 
-.kc-nav-user-menu::before {
-    content:"";
-    position:absolute;
-    top:-6px;
-    right:20px;
-    border-width:0 6px 6px 6px;
-    border-style:solid;
-    border-color:transparent transparent #ffffff transparent;
-}
+        <!-- Menu List -->
+        <ul class="sidebar-menu">
+            <div class="menu-title">Tổng quan</div>
+            
+            <li class="menu-item <?= $active_menu === 'home' ? 'active' : '' ?>">
+                <a href="/HeThongChamSocCaKoi/frontend/dashboards/dashboard.php" class="menu-link">
+                    <i class='bx bx-grid-alt menu-icon'></i>
+                    <span class="menu-text">Trang chủ</span>
+                </a>
+            </li>
 
-.kc-nav-user-menu a {
-    display:flex;
-    align-items:center;
-    gap:6px;
-    color:#0f172a;
-    text-decoration:none;
-    padding:8px 14px;
-    font-size:13px;
-}
-.kc-nav-user-menu a:hover {
-    background:#f3f4f6;
-}
-.kc-nav-user-menu a.is-danger {
-    color:#b91c1c;
-}
+            <li class="menu-item <?= $active_menu === 'ponds' ? 'active' : '' ?>">
+                <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php" class="menu-link">
+                    <i class='bx bx-water menu-icon'></i>
+                    <span class="menu-text">Hồ cá</span>
+                </a>
+            </li>
 
-/* Toggle mobile */
-.kc-nav-toggle {
-    display:none;
-    margin-left:auto;
-    border:none;
-    background:#e0f2fe;
-    border-radius:999px;
-    padding:6px 9px;
-    color:#0f172a;
-    cursor:pointer;
-    box-shadow:0 1px 4px rgba(148,163,184,0.6);
-}
-.kc-nav-toggle span {
-    font-size:18px;
-}
+            <li class="menu-item <?= $active_menu === 'kois' ? 'active' : '' ?>">
+                <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php" class="menu-link">
+                    <i class='bx bxs-fish-original menu-icon'></i>
+                    <span class="menu-text">Cá Koi</span>
+                </a>
+            </li>
 
-/* ===== RESPONSIVE ===== */
-@media (max-width: 1024px) {
-    .kc-nav-shell {
-        padding:8px 12px;
-    }
-    .kc-nav-center {
-        order:3;
-        width:100%;
-        justify-content:flex-start;
-    }
-    .kc-nav-menu {
-        display:none;
-        flex-wrap:wrap;
-        justify-content:flex-start;
-        margin-top:6px;
-        padding-bottom:6px;
-    }
-    .kc-nav-menu.is-open {
-        display:flex;
-    }
-    .kc-nav-right {
-        margin-left:auto;
-    }
-    .kc-nav-toggle {
-        display:flex;
-    }
+            <div class="menu-title">Tiện ích</div>
 
-    /* Submenu trên mobile: dạng dropdown mở/đóng bằng JS */
-    .kc-nav-item-tools {
-        position:relative;
-    }
-    .kc-nav-submenu {
-        position:relative;
-        top:auto;
-        left:auto;
-        box-shadow:none;
-        border-radius:10px;
-        border:1px solid #e5e7eb;
-        margin-top:4px;
-    }
-    .kc-nav-submenu::before {
-        display:none;
-    }
-}
+            <!-- Công cụ (Dropdown) -->
+            <!-- PHP kiểm tra nếu menu con active thì thêm class 'open' -->
+            <li class="menu-item <?= $is_tools_open ?>" id="tools-menu">
+                <a href="javascript:void(0)" class="menu-link" onclick="toggleSubmenu(this)">
+                    <i class='bx bx-briefcase-alt-2 menu-icon'></i>
+                    <span class="menu-text">Công cụ</span>
+                    <i class='bx bx-chevron-right chevron-icon'></i>
+                </a>
+                <ul class="submenu">
+                    <li>
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/water_para.php" 
+                           class="submenu-link <?= $active_menu === 'water' ? 'active' : '' ?>">
+                           Thông số nước
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/salt.php" 
+                           class="submenu-link <?= $active_menu === 'salt' ? 'active' : '' ?>">
+                           Tính khối lượng muối
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/feeding.php" 
+                           class="submenu-link <?= $active_menu === 'feeding' ? 'active' : '' ?>">
+                           Tính lượng thức ăn
+                        </a>
+                    </li>
+                    <li>
+                        <a href="/HeThongChamSocCaKoi/frontend/ai-detect/health-check.php" 
+                           class="submenu-link <?= $active_menu === 'salt' ? 'active' : '' ?>">
+                           Kiểm tra sức khỏe
+                        </a>
+                    </li>
+                </ul>
+            </li>
 
-@media (max-width: 640px) {
-    .kc-nav-brand-text small {
-        display:none;
-    }
-    .kc-nav-brand-text strong {
-        font-size:16px;
-    }
-    .kc-nav-brand-text span {
-        font-size:16px;
-    }
-    .kc-nav-cart span:not(.kc-nav-cart-badge) {
-        display:none;
-    }
-}
-</style>
+            <li class="menu-item <?= $active_menu === 'products' ? 'active' : '' ?>">
+                <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="menu-link">
+                    <i class='bx bx-store-alt menu-icon'></i>
+                    <span class="menu-text">Cửa hàng</span>
+                </a>
+            </li>
 
-<nav class="kc-main-nav">
-  <div class="kc-nav-shell">
-    <!-- Brand -->
-    <div class="kc-nav-left">
-      <a href="/HeThongChamSocCaKoi/frontend/dashboards/dashboard.php" class="kc-nav-brand">
-        <div class="kc-nav-logo-circle">🐟</div>
-        <div class="kc-nav-brand-text">
-          <div>
-            <strong>KoiCare</strong><span>S</span>
-          </div>
-          <small>Chăm sóc & mua sắm cho hồ cá Koi</small>
+            <li class="menu-item <?= $active_menu === 'news' ? 'active' : '' ?>">
+                <a href="/HeThongChamSocCaKoi/frontend/community/index.php" class="menu-link">
+                    <i class='bx bx-group menu-icon'></i>
+                    <span class="menu-text">Cộng đồng Koi</span>
+                </a>
+            </li>
+
+            <!-- Chỉ hiện cho Admin/Shop (PHP Logic) -->
+            <?php if (in_array($role, ['Admin', 'Shop'])): ?>
+                <div class="menu-title">Hệ thống</div>
+                <li class="menu-item <?= $active_menu === 'admin' ? 'active' : '' ?>">
+                    <a href="/HeThongChamSocCaKoi/frontend/admin/dashboard.php" class="menu-link">
+                        <i class='bx bx-cog menu-icon'></i>
+                        <span class="menu-text">Quản trị</span>
+                    </a>
+                </li>
+            <?php endif; ?>
+        </ul>
+
+        <div style="padding: 15px; text-align: center; font-size: 10px; color: #94a3b8; border-top: 1px solid #e2e8f0;">
+            © 2024 KoiLover
         </div>
-      </a>
-    </div>
+    </aside>
 
-    <!-- Nút mobile -->
-    <button class="kc-nav-toggle" type="button" id="kcNavToggle">
-      <span>☰</span>
-    </button>
-
-    <!-- Menu chính -->
-    <div class="kc-nav-center">
-      <ul class="kc-nav-menu" id="kcNavMenu">
-        <li>
-          <a href="/HeThongChamSocCaKoi/frontend/dashboards/dashboard.php"
-             class="kc-nav-link <?= $active_menu==='home' ? 'is-active' : '' ?>">
-            <span class="kc-nav-link-icon">🏠</span><span>Trang chủ</span>
-          </a>
-        </li>
-        <li>
-          <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php"
-             class="kc-nav-link <?= $active_menu==='ponds' ? 'is-active' : '' ?>">
-            <span class="kc-nav-link-icon">🏞️</span><span>Hồ cá</span>
-          </a>
-        </li>
-        <li>
-          <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php"
-             class="kc-nav-link <?= $active_menu==='kois' ? 'is-active' : '' ?>">
-            <span class="kc-nav-link-icon">🐠</span><span>Cá Koi</span>
-          </a>
-        </li>
-
-        <!-- 🧰 CÔNG CỤ: gộp Thông số nước + Tính muối + Tính thức ăn -->
-        <li class="kc-nav-item-tools">
-          <button type="button"
-                  class="kc-nav-link kc-nav-link-tools <?= $tools_active ?>">
-            <span class="kc-nav-link-icon">🧰</span><span>Công cụ</span>
-          </button>
-          <div class="kc-nav-submenu" id="kcToolsMenu">
-            <a href="/HeThongChamSocCaKoi/frontend/customer/water_para.php"
-               class="<?= $active_menu==='water' ? 'is-sub-active' : '' ?>">
-              <span>💧</span><span>Thông số nước</span>
-            </a>
-            <a href="/HeThongChamSocCaKoi/frontend/customer/salt.php"
-               class="<?= $active_menu==='salt' ? 'is-sub-active' : '' ?>">
-              <span>🧂</span><span>Tính muối</span>
-            </a>
-            <a href="/HeThongChamSocCaKoi/frontend/customer/feeding.php"
-               class="<?= $active_menu==='feeding' ? 'is-sub-active' : '' ?>">
-              <span>🍚</span><span>Tính lượng thức ăn</span>
-            </a>
-          </div>
-        </li>
-
-        <li>
-          <a href="/HeThongChamSocCaKoi/frontend/shop/products.php"
-             class="kc-nav-link <?= $active_menu==='products' ? 'is-active' : '' ?>">
-            <span class="kc-nav-link-icon">🛍️</span><span>Sản phẩm</span>
-          </a>
-        </li>
-        <li>
-          <a href="/HeThongChamSocCaKoi/frontend/community/index.php"
-             class="kc-nav-link <?= $active_menu==='news' ? 'is-active' : '' ?>">
-            <span class="kc-nav-link-icon">👥</span><span>Cộng đồng Koi</span>
-          </a>
-        </li>
-        <?php if (in_array($role, ['Admin', 'Shop'])): ?>
-        <li>
-          <a href="/HeThongChamSocCaKoi/frontend/admin/dashboard.php"
-             class="kc-nav-link <?= $active_menu==='admin' ? 'is-active' : '' ?>">
-            <span class="kc-nav-link-icon">⚙️</span><span>Quản trị</span>
-          </a>
-        </li>
-        <?php endif; ?>
-      </ul>
-    </div>
-
-    <!-- User + cart -->
-    <div class="kc-nav-right">
-      <!-- Giỏ hàng -->
-      <a href="/HeThongChamSocCaKoi/frontend/shop/cart.php" class="kc-nav-cart" title="Giỏ hàng">
-        <span class="kc-nav-cart-icon">🛒</span>
-        <span>Giỏ hàng</span>
-        <?php if ($cart_count > 0): ?>
-          <span class="kc-nav-cart-badge" id="kcCartBadge"><?= $cart_count ?></span>
-        <?php endif; ?>
-      </a>
-
-      <!-- User -->
-      <div class="kc-nav-user" id="kcNavUser">
-        <div class="kc-nav-user-avatar">
-          <img src="<?= htmlspecialchars($avatar) ?>" alt="avatar">
-        </div>
-        <div class="kc-nav-user-name">
-          <?= htmlspecialchars($user_fullname) ?>
-        </div>
-        <div class="kc-nav-user-chevron">▾</div>
-
-        <div class="kc-nav-user-menu" id="kcNavUserMenu">
-          <a href="/HeThongChamSocCaKoi/frontend/users/profile.php">
-            <span>👤</span><span>Thông tin cá nhân</span>
-          </a>
-          <a href="/HeThongChamSocCaKoi/frontend/shop/orders.php">
-            <span>📦</span><span>Đơn hàng của tôi</span>
-          </a>
-          <a href="/HeThongChamSocCaKoi/frontend/users/wallet.php">
-            <span>🛒</span><span>Ví của tôi</span>
-          </a>
-          <?php if (!empty($_SESSION['username'])): ?>
-            <a href="/HeThongChamSocCaKoi/backend/api/auth/logout.php" class="is-danger">
-              <span>🚪</span><span>Đăng xuất</span>
-            </a>
-          <?php else: ?>
-            <a href="/HeThongChamSocCaKoi/frontend/auth/login.php" class="is-danger">
-              <span>🔐</span><span>Đăng nhập</span>
-            </a>
-          <?php endif; ?>
-        </div>
-      </div>
-    </div>
-  </div>
-</nav>
-
-<script>
-(function() {
-  const user     = document.getElementById('kcNavUser');
-  const userMenu = document.getElementById('kcNavUserMenu');
-  const toggle   = document.getElementById('kcNavToggle');
-  const navMenu  = document.getElementById('kcNavMenu');
-  const toolsBtn = document.querySelector('.kc-nav-link-tools');
-  const toolsMenu= document.getElementById('kcToolsMenu');
-
-  // Dropdown user
-  if (user && userMenu) {
-    user.addEventListener('click', function(e) {
-      e.stopPropagation();
-      const isOpen = userMenu.style.display === 'block';
-      userMenu.style.display = isOpen ? 'none' : 'block';
-      if (toolsMenu) toolsMenu.style.display = ''; // đóng tools khi mở user
-    });
-
-    window.addEventListener('click', function() {
-      userMenu.style.display = 'none';
-    });
-  }
-
-  // Toggle menu mobile
-  if (toggle && navMenu) {
-    toggle.addEventListener('click', function(e) {
-      e.stopPropagation();
-      navMenu.classList.toggle('is-open');
-    });
-
-    window.addEventListener('click', function() {
-      navMenu.classList.remove('is-open');
-    });
-  }
-
-  // Dropdown "Công cụ" (đặc biệt trên mobile)
-  if (toolsBtn && toolsMenu) {
-    toolsBtn.addEventListener('click', function(e) {
-      // Trên desktop: để mặc định hover; dưới 1024px: dùng click
-      if (window.innerWidth <= 1024) {
-        e.preventDefault();
-        e.stopPropagation();
-        const isOpen = toolsMenu.style.display === 'block';
-        toolsMenu.style.display = isOpen ? 'none' : 'block';
-      }
-    });
-
-    window.addEventListener('click', function() {
-      if (window.innerWidth <= 1024) {
-        toolsMenu.style.display = 'none';
-      }
-    });
-  }
-})();
-</script>
+    <script>
+        // JS Xử lý Dropdown (Click để mở/đóng)
+        function toggleSubmenu(element) {
+            const parentLi = element.parentElement;
+            parentLi.classList.toggle('open');
+        }
+    </script>
+</body>
+</html>

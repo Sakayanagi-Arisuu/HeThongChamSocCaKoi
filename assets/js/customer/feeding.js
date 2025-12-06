@@ -1,15 +1,15 @@
 // =============================================================================
 // FILE: /assets/js/customer/feeding.js
 // MODULE: Feeding Advisor System (Core Logic)
-// VERSION: V6.6 - UPDATE HOT WEATHER LOGIC & MAX TEMP LIMIT
+// VERSION: V6.8 - FIX MULTI-POND LOGIC & REALTIME UPDATE
 // AUTHOR: KoiCare System Dev Team
 // DESCRIPTION: 
 //    - Quản lý tính toán thức ăn cho cá Koi dựa trên AI và công thức ZNA.
 //    - Tích hợp dự báo thời tiết thời gian thực (Open-Meteo).
 //    - Hệ thống cảnh báo rủi ro môi trường khi sao chép kế hoạch cũ.
 //    - Hỗ trợ chế độ Manual Pro cho người dùng chuyên nghiệp.
-//    - [NEW] Tính năng xóa mềm lịch sử & Modal Confirm chuẩn UX.
-//    - [UPDATE] Thêm cảnh báo Sốc nhiệt nóng & Giới hạn nhiệt độ an toàn.
+//    - [FIX] Sửa lỗi check hoàn thành plan theo từng hồ (PondID).
+//    - [FIX] Sửa lỗi hiển thị realtime bảng "Kế hoạch đang chạy" (Global list).
 // =============================================================================
 
 $(function () {
@@ -438,15 +438,27 @@ $(function () {
 
   // Tải danh sách kế hoạch (Chạy & Lịch sử)
   function loadPlans(renderMini = true) {
-    // Chỉ tải plan của hồ đang chọn để tránh nhầm lẫn
-    const params = selectedPond ? { pond_id: selectedPond } : {};
+    // [FIX BUG REALTIME] Không truyền params pond_id vào request để lấy TOÀN BỘ danh sách (Global).
+    // Lý do: Sidebar "Kế hoạch đang chạy" cần hiển thị tất cả các hồ đang hoạt động.
+    // Nếu chỉ tải theo selectedPond thì khi chuyển đổi hoặc xóa plan hồ hiện tại, danh sách sẽ bị trống trơn.
+    const params = {}; 
 
     $.get(apiBase + "list_plans.php", params, function (res) {
       if (!res.success) return;
       
       const all = res.items || [];
+      
+      // Filter Active Plans: Lấy toàn bộ (Global) để hiển thị ở Sidebar
       activePlans  = all.filter(p => p.Status === "active");
-      historyPlans = all.filter(p => p.Status !== "active");
+      
+      // Filter History Plans: Chỉ lấy lịch sử của hồ ĐANG CHỌN (Client-side filter)
+      // Điều này sửa lỗi: Sidebar hiển thị đầy đủ, còn Modal Lịch Sử hiển thị chính xác theo hồ.
+      historyPlans = all.filter(p => {
+          const isNotActive = p.Status !== "active";
+          // Nếu chưa chọn hồ thì lấy hết, nếu chọn rồi thì phải trùng ID
+          const isCurrentPond = !selectedPond || String(p.PondID) === String(selectedPond); 
+          return isNotActive && isCurrentPond;
+      });
       
       if (renderMini) renderMiniPlans();
 
@@ -454,20 +466,25 @@ $(function () {
       
       if (!selectedPond) return;
       if (suggestionShown) return; // Chỉ hiện 1 lần mỗi phiên
-      if (activePlans.length > 0) return; // Đang chạy plan thì không gợi ý
+      
+      // Check xem HỒ NÀY có plan đang chạy không
+      const currentPondActive = activePlans.some(p => String(p.PondID) === String(selectedPond));
+      if (currentPondActive) return; // Đang chạy plan cho hồ này thì không gợi ý
 
       // Kiểm tra xem hôm nay đã hoàn thành plan nào chưa (tránh spam)
       const todayStr = new Date().toISOString().slice(0,10); // YYYY-MM-DD
       const doneToday = historyPlans.some(p => {
           if (!p.CreatedAt) return false; 
-          return p.CreatedAt.startsWith(todayStr) && p.Status === 'done';
+          // [FIX BUG LOGIC] Đã có filter historyPlans theo pond ở trên, nhưng check lại cho chắc chắn
+          const isSamePond = String(p.PondID) === String(selectedPond);
+          return isSamePond && p.CreatedAt.split(' ')[0] === todayStr && p.Status === 'done';
       });
 
       if (doneToday) return; // Hôm nay đã làm rồi, nghỉ ngơi thôi!
 
       // Nếu chưa có plan hôm nay, kiểm tra lịch sử để gợi ý Clone
       if (historyPlans.length > 0) {
-         const lastPlan = historyPlans[0]; // Plan gần nhất
+         const lastPlan = historyPlans[0]; // Plan gần nhất của hồ này
          suggestionShown = true;
          
          // [NÂNG CẤP] KIỂM TRA THỜI TIẾT TRƯỚC KHI HIỆN GỢI Ý
@@ -600,7 +617,7 @@ $(function () {
       return;
     }
 
-    // Render danh sách
+    // Render danh sách (hiển thị tất cả các hồ đang chạy)
     wrap.innerHTML = activePlans.map(p => `
       <div class="plan-mini">
         <div class="plan-mini__head">
@@ -668,7 +685,7 @@ $(function () {
               return;
             }
 
-            const plan   = res.plan;
+            const plan    = res.plan;
             const events = res.events || [];
             
             // Logic ReadOnly: Nếu plan đã xong/hủy, hoặc tham số truyền vào là true
@@ -730,19 +747,19 @@ $(function () {
               // Render nút bấm hành động
               let btnHtml = '';
               if (e.ExecutedAt) {
-                   // Đã xong -> Hiện dấu tích xanh
-                   btnHtml = `<button class="btn btn-xs" style="background:transparent; color:var(--green); border:none; cursor:default; font-weight:bold;">
+                    // Đã xong -> Hiện dấu tích xanh
+                    btnHtml = `<button class="btn btn-xs" style="background:transparent; color:var(--green); border:none; cursor:default; font-weight:bold;">
                                     <span class="material-icons" style="font-size:16px;">check</span> Đã xong
                               </button>`;
               } else {
-                   // Chưa xong
-                   if (!isReadOnly) {
-                      btnHtml = `<button class="btn btn-primary btn-xs act-save-event" data-id="${e.EventID}" ${inputDisabled}>
-                                        Lưu
-                                     </button>`;
-                   } else {
-                      btnHtml = `<span style="color:#ccc">--</span>`;
-                   }
+                    // Chưa xong
+                    if (!isReadOnly) {
+                        btnHtml = `<button class="btn btn-primary btn-xs act-save-event" data-id="${e.EventID}" ${inputDisabled}>
+                                            Lưu
+                                       </button>`;
+                    } else {
+                        btnHtml = `<span style="color:#ccc">--</span>`;
+                    }
               }
 
               // Label cảnh báo quá giờ
@@ -1313,7 +1330,7 @@ $(function () {
         }
         // Lưu kết quả để dùng cho nút Save
         calcResult = Object.assign({}, res, {
-          pond_id:      payload.pond_id,
+          pond_id:    payload.pond_id,
           objective:    payload.objective,
           protein_pct:  payload.protein_pct,
           water_temp:   payload.water_temp,
@@ -1336,42 +1353,91 @@ $(function () {
     });
   }
 
+  // Hàm xử lý lưu kế hoạch (Tách riêng để tái sử dụng)
+  function executeSavePlan(planningDate = null) {
+      if (!calcResult) return;
+      
+      const btn = $("#btn-save-plan");
+      const originalText = btn.html();
+      btn.prop("disabled", true).html('<div class="spinner-sm"></div> Đang lưu...');
+      
+      // Nếu có ngày chỉ định (ngày mai), thêm vào payload
+      const payload = Object.assign({}, calcResult);
+      if (planningDate) {
+          payload.planning_date = planningDate;
+      }
+
+      $.ajax({
+          url: apiBase + "create_plan.php",
+          method: "POST",
+          contentType: "application/json",
+          data: JSON.stringify(payload),
+          success: function (res) {
+              btn.prop("disabled", false).html(originalText);
+              if (res.success) {
+                  closeModal("#feed-result-modal");
+                  closeModal("#feed-planner-modal");
+                  
+                  if (planningDate) {
+                      pushToast(`Đã lưu kế hoạch cho ngày mai (${formatDateDMY(planningDate)}).`, "success");
+                  } else {
+                      pushToast("Đã lưu kế hoạch cho ăn.", "success");
+                  }
+                  
+                  loadPlans(true); // Reload list
+                  if (res.plan_id) {
+                      openPlanDetail(res.plan_id); // Mở chi tiết plan vừa tạo
+                  }
+              }
+          },
+          error: function (xhr, status, error) {
+              btn.prop("disabled", false).html(originalText);
+              let msg = "Không thể lưu kế hoạch";
+              if (xhr.responseJSON && xhr.responseJSON.error) {
+                  msg = xhr.responseJSON.error;
+              }
+              pushToast(msg, "error", 5000);
+          }
+      });
+  }
+
+  // Hàm Wrapper khi bấm nút Save: Thêm Logic kiểm tra lịch sử trong ngày
   function savePlan() {
     if (!calcResult) {
       pushToast("Chưa có dữ liệu kế hoạch để lưu", "error");
       return;
     }
-    
-    const btn = $("#btn-save-plan");
-    const originalText = btn.html();
-    btn.prop("disabled", true).html('<div class="spinner-sm"></div> Đang lưu...');
 
-    $.ajax({
-      url: apiBase + "create_plan.php",
-      method: "POST",
-      contentType: "application/json",
-      data: JSON.stringify(calcResult),
-      success: function (res) {
-        btn.prop("disabled", false).html(originalText);
-        if (res.success) {
-          closeModal("#feed-result-modal");
-          closeModal("#feed-planner-modal");
-          pushToast("Đã lưu kế hoạch cho ăn.", "success");
-          loadPlans(true); // Reload list
-          if (res.plan_id) {
-            openPlanDetail(res.plan_id); // Mở chi tiết plan vừa tạo
-          }
-        }
-      },
-      error: function (xhr, status, error) {
-        btn.prop("disabled", false).html(originalText);
-        let msg = "Không thể lưu kế hoạch";
-        if (xhr.responseJSON && xhr.responseJSON.error) {
-           msg = xhr.responseJSON.error;
-        }
-        pushToast(msg, "error", 5000);
-      }
+    // [NEW LOGIC - FIX BUG] Kiểm tra xem HỒ NÀY (selectedPond) đã có kế hoạch "Done" hôm nay chưa
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const doneToday = historyPlans.some(p => {
+        // Lấy ngày từ CreatedAt (YYYY-MM-DD HH:MM:SS) -> YYYY-MM-DD
+        const pDate = p.CreatedAt ? p.CreatedAt.split(' ')[0] : '';
+        // Kiểm tra 3 điều kiện: Cùng ngày, Đã xong, VÀ CÙNG HỒ (Quan trọng)
+        return pDate === todayStr && p.Status === 'done' && String(p.PondID) === String(selectedPond);
     });
+
+    if (doneToday) {
+        showConfirm(
+            "Đã hoàn thành cữ hôm nay", 
+            "Hôm nay bạn đã cho ăn hồ này rồi. Bạn có muốn lưu kế hoạch cho <b>hôm sau (Ngày mai)</b> không?",
+            function() {
+                // Tính toán ngày mai
+                const tmr = new Date();
+                tmr.setDate(tmr.getDate() + 1);
+                // Định dạng YYYY-MM-DD
+                const tmrStr = tmr.toISOString().slice(0, 10);
+                
+                // Gọi lưu với ngày mai
+                executeSavePlan(tmrStr);
+            }
+        );
+        // Nếu user hủy confirm, không làm gì cả (tránh double save)
+        return; 
+    }
+    
+    // Nếu chưa xong hôm nay, lưu bình thường
+    executeSavePlan(null);
   }
 
   // ===========================================================================
@@ -1380,43 +1446,37 @@ $(function () {
 
   function openHistory() {
     openModal("#feed-history-modal");
-    const box = $("#feed-history-list");
-    box.html(`<div class="hint">Đang tải lịch sử...</div>`);
     
-    $.get(apiBase + "list_plans.php", function (res) {
-      if (!res.success) {
-        box.html(`<div class="hint">Không tải được lịch sử</div>`);
-        return;
-      }
-      const all       = res.items || [];
-      const done      = all.filter(p => p.Status === "done");
-      const cancelled = all.filter(p => p.Status === "cancelled");
-      
-      const renderList = (arr, isHistory = true) => arr.map(p => `
-        <div class="history-card">
-          <div class="history-row" style="display:flex;justify-content:space-between">
-            <span class="id" style="font-family:monospace; color:#666;">#${p.PlanID}</span>${statusPill(p.Status)}
-          </div>
-          <div class="title">${p.PondName || "Hồ"} • ${p.Objective}</div>
-          <div class="meta">Tổng/ngày: <b>${p.DailyFeedGrams}</b> g</div>
-          <div class="meta" style="font-size:11px; color:#999;">${formatDateDMY(p.CreatedAt)}</div>
-          <div class="actions">
-            <button class="btn btn-outline-gray btn-xs act-plan-detail" data-id="${p.PlanID}">
-              <span class="material-icons">visibility</span> Xem chi tiết
-            </button>
-            ${isHistory ? `
-            <button class="btn btn-danger btn-xs act-delete-plan" data-id="${p.PlanID}" title="Xóa khỏi lịch sử">
-                <span class="material-icons">delete</span>
-            </button>` : ''}
-          </div>
-        </div>`).join("") || `<i style="color:#999; font-size:13px;">(Trống)</i>`;
-      
-      box.html(`
-        <div class="history-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div><h4 style="font-size:14px; color:var(--ink);">Đã hoàn tất</h4>${renderList(done)}</div>
-          <div><h4 style="font-size:14px; color:var(--ink);">Đã hủy</h4>${renderList(cancelled)}</div>
-        </div>`);
-    });
+    // Sử dụng historyPlans đã được load từ hàm loadPlans (đã filter theo pond)
+    const all       = historyPlans; // Đây là danh sách đã filter theo hồ hiện tại
+    const done      = all.filter(p => p.Status === "done");
+    const cancelled = all.filter(p => p.Status === "cancelled");
+    
+    const renderList = (arr, isHistory = true) => arr.map(p => `
+      <div class="history-card">
+        <div class="history-row" style="display:flex;justify-content:space-between">
+          <span class="id" style="font-family:monospace; color:#666;">#${p.PlanID}</span>${statusPill(p.Status)}
+        </div>
+        <div class="title">${p.PondName || "Hồ"} • ${p.Objective}</div>
+        <div class="meta">Tổng/ngày: <b>${p.DailyFeedGrams}</b> g</div>
+        <div class="meta" style="font-size:11px; color:#999;">${formatDateDMY(p.CreatedAt)}</div>
+        <div class="actions">
+          <button class="btn btn-outline-gray btn-xs act-plan-detail" data-id="${p.PlanID}">
+            <span class="material-icons">visibility</span> Xem chi tiết
+          </button>
+          ${isHistory ? `
+          <button class="btn btn-danger btn-xs act-delete-plan" data-id="${p.PlanID}" title="Xóa khỏi lịch sử">
+              <span class="material-icons">delete</span>
+          </button>` : ''}
+        </div>
+      </div>`).join("") || `<i style="color:#999; font-size:13px;">(Trống)</i>`;
+    
+    const box = $("#feed-history-list");
+    box.html(`
+      <div class="history-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div><h4 style="font-size:14px; color:var(--ink);">Đã hoàn tất</h4>${renderList(done)}</div>
+        <div><h4 style="font-size:14px; color:var(--ink);">Đã hủy</h4>${renderList(cancelled)}</div>
+      </div>`);
   }
 
   function markPlanDone(planId) {
@@ -1440,7 +1500,7 @@ $(function () {
         return;
       }
       pushToast("Đã hủy kế hoạch.", "success");
-      loadPlans(true);
+      loadPlans(true); // Load lại danh sách, sidebar sẽ cập nhật đúng mà không mất các hồ khác
       if ($("#feed-detail-modal").css("display") !== "none") {
         closeModal("#feed-detail-modal");
       }
@@ -1455,8 +1515,11 @@ $(function () {
               return;
           }
           pushToast("Đã xóa kế hoạch khỏi lịch sử.", "success");
-          // Refresh lại modal lịch sử
-          openHistory();
+          
+          // Refresh lại list và mở lại modal lịch sử
+          loadPlans(true);
+          // Cần đợi 1 chút để loadPlans chạy xong hoặc gọi thủ công cập nhật UI
+          setTimeout(openHistory, 300); 
       });
   }
 

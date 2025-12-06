@@ -46,7 +46,7 @@ include '../../includes/navbar.php';
       </div>
 
       <div id="pond-brief" class="pond-brief" style="display:none;">
-        <img id="pond-img" src="/HeThongChamSocCaKoi/assets/img/no-pond.jpg" alt="pond">
+        <img id="pond-img" src="/HeThongChamSocCaKoi/assets/images/no-pond.jpg" alt="pond">
         <div>
           <div id="pond-name" class="pond-brief__name">Hồ</div>
           <div class="pond-brief__sub" id="pond-info">Số cá: -, thể tích: -</div>
