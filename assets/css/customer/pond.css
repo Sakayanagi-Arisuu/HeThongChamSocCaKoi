@@ -43,6 +43,8 @@
   margin-bottom: 30px;
   animation: fadeInUp 0.6s var(--ease-out-expo);
   position: relative;
+  flex-wrap: wrap; /* Responsive: Wrap items on small screens */
+  gap: 20px;
 }
 
 .header-left {
@@ -71,11 +73,10 @@
   animation: textGradientShift 6s ease infinite;
 }
 
-/* NEW: Header Description */
 .header-desc { font-size: 14px; color: var(--muted); margin: 0; font-weight: 500; }
 
 /* ============ TOOLBAR ============ */
-.toolbar-group { display: flex; gap: 12px; padding-bottom: 5px; }
+.toolbar-group { display: flex; gap: 12px; padding-bottom: 5px; flex-wrap: wrap; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center;
@@ -83,6 +84,7 @@
   cursor: pointer; transition: all 0.2s; text-decoration: none;
   border: 1px solid transparent; font-size: 14px; position: relative; overflow: hidden;
   box-shadow: var(--shadow-sm);
+  white-space: nowrap;
 }
 
 .btn-primary {
@@ -105,14 +107,17 @@
 .sort-dropdown li { padding: 10px 16px; cursor: pointer; color: var(--ink); font-size: 13px; font-weight: 500; transition:0.2s;}
 .sort-dropdown li:hover { background: rgba(15, 118, 110, 0.05); color: var(--primary); }
 
-/* ============ GRID (FIXED SYNC) ============ */
+/* ============ GRID (FIXED FOR EXPANSION) ============ */
 .pond-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  /* Responsive columns logic handled here */
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   gap: 30px;
   padding-bottom: 60px;
-  /* FIXED: Stretch items so 'Add New' matches height of others */
-  align-items: stretch; 
+  
+  /* QUAN TRỌNG: Sửa 'stretch' thành 'flex-start' để khi 1 card dài ra, 
+     các card bên cạnh KHÔNG bị kéo dài theo */
+  align-items: flex-start; 
 }
 
 /* ============ CARD ============ */
@@ -120,9 +125,10 @@
   background: var(--card); border-radius: var(--radius-2xl); box-shadow: var(--shadow-md);
   border: 1.5px solid var(--line); overflow: hidden; position: relative;
   transition: all var(--transition-normal); animation: staggerReveal 0.5s backwards;
-  /* FIXED: Use Flex to push footer down if needed and fill height */
-  display: flex; flex-direction: column; 
-  height: 100%;
+  
+  display: flex; flex-direction: column;
+  /* Bỏ height: 100% để card tự co giãn theo nội dung */
+  height: auto; 
 }
 .pond-card:hover { transform: translateY(-6px); box-shadow: var(--shadow-lg); border-color: var(--primary); }
 
@@ -132,7 +138,7 @@
 .card-img.error-placeholder { object-fit: contain; padding: 40px; opacity: 0.5; }
 .pond-card:hover .card-img { transform: scale(1.08); }
 
-/* Glass Panels with Animation */
+/* Glass Panels */
 .glass-panel {
   position: absolute; background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -140,7 +146,6 @@
   padding: 8px 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); z-index: 10;
 }
 
-/* FIXED: Re-added Animation */
 .panel-stats { 
     top: 15px; left: 15px; min-width: 140px; 
     animation: floatSmooth 4s ease-in-out infinite;
@@ -152,7 +157,6 @@
 .tag { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: #f1f5f9; color: var(--muted); border: 1px solid var(--line); }
 .tag.alert { background: #fee2e2; color: #ef4444; border-color: #fca5a5; }
 
-/* FIXED: Re-added Animation (Reverse phase) */
 .panel-schedule { 
     bottom: 15px; right: 15px; max-width: 160px; 
     animation: floatSmooth 5s ease-in-out infinite reverse;
@@ -207,7 +211,7 @@
     max-height: 0; overflow: hidden;
     transition: max-height 0.4s cubic-bezier(0, 1, 0, 1);
     border-radius: 0 0 var(--radius-2xl) var(--radius-2xl);
-    margin: 0 -20px -16px; /* Negative margin to reach edges */
+    margin: 0 -20px -16px;
 }
 .pond-details-panel.expanded { max-height: 600px; transition: max-height 0.4s ease-in-out; border-top: 1px solid var(--line); }
 
@@ -230,15 +234,18 @@
 }
 .btn-view-fish:hover { opacity: 0.95; transform: translateY(-2px); box-shadow: 0 8px 20px rgba(234, 88, 12, 0.35); }
 
-/* --- ADD NEW CARD (FIXED) --- */
+/* --- ADD NEW CARD (FIXED HEIGHT) --- */
 .pond-card-add {
   background: rgba(255, 255, 255, 0.6);
   border: 2px dashed var(--line);
-  /* Height is handled by grid stretch, removing min-height conflict */
   cursor: pointer; transition: all 0.3s ease; color: var(--muted);
   display: flex; 
   align-items: center; 
   justify-content: center;
+  
+  /* ĐÃ CHỈNH SỬA: Giảm từ 420px xuống 330px để bằng với card hồ bình thường */
+  min-height: 330px; 
+  box-sizing: border-box;
 }
 .pond-card-add:hover {
   border-color: var(--primary); background: #f0f9ff;
@@ -282,7 +289,6 @@
 /* --- FORM STYLES --- */
 .form-grid { display: grid; gap: 16px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-@media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
 
 .form-field label { display: block; font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
 .form-field input, .form-field select, .form-field textarea {
@@ -306,3 +312,66 @@
 .toast-info { border-left: 4px solid var(--primary); }
 .toast-icon { font-size: 22px; }
 .toast-msg { flex: 1; font-size: 14px; font-weight: 500; color: var(--ink); line-height: 1.4; }
+
+/* ============ RESPONSIVE BREAKPOINTS (NEW) ============ */
+
+/* Tablet & Smaller Desktops */
+@media (max-width: 992px) {
+  .pond-grid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+  }
+}
+
+/* Mobile Devices */
+@media (max-width: 768px) {
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 15px;
+  }
+
+  .toolbar-group {
+    width: 100%;
+    /* ĐÃ SỬA: Đổi từ space-between sang flex-end để dồn nút về bên phải */
+    justify-content: flex-end; 
+    gap: 10px;
+  }
+
+  .btn {
+    /* ĐÃ SỬA: Bỏ flex: 1 để nút không bị kéo dài ra, gọn lại theo nội dung */
+    flex: initial; 
+    width: auto;
+    
+    padding: 6px 12px;
+    font-size: 13px;
+    height: 38px;
+  }
+
+  /* Chỉnh lại kích thước icon bên trong nút trên mobile */
+  .btn .material-icons {
+    font-size: 18px !important; 
+    margin-right: 4px !important;
+  }
+
+  .pond-grid {
+    grid-template-columns: 1fr; /* Single column on mobile */
+    gap: 24px;
+  }
+
+  .pond-card-add {
+    min-height: 280px; 
+  }
+
+  .header-left h1 {
+    font-size: 24px;
+  }
+  
+  .header-icon {
+      font-size: 32px;
+  }
+  
+  .form-row { 
+    grid-template-columns: 1fr; 
+  }
+}
