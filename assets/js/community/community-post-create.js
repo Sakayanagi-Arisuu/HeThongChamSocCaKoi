@@ -4,19 +4,6 @@
 // Lưu file chọn
 window.SELECTED_FILES = [];
 
-// Helper function kiểm tra an toàn
-function isVideoFileSafe(file) {
-    if (!file || typeof file !== 'object') return false;
-    if (!file.type) return false;
-    
-    try {
-        const fileType = String(file.type);
-        return fileType.startsWith && fileType.startsWith("video");
-    } catch (error) {
-        return false;
-    }
-}
-
 // Khi chọn ảnh
 document.addEventListener("DOMContentLoaded", () => {
     const mediaInput = document.getElementById("community-media");
@@ -76,19 +63,19 @@ function renderCreatePreview() {
     // Render layout
     if (files.length === 1) {
         wrap.classList.add("grid-1");
-        renderCreateMediaItem(files[0], 0, wrap);
+        renderMediaItem(files[0], 0, wrap);
         
     } else if (files.length === 2) {
         wrap.classList.add("grid-2");
-        files.forEach((file, i) => renderCreateMediaItem(file, i, wrap));
+        files.forEach((file, i) => renderMediaItem(file, i, wrap));
         
     } else if (files.length === 3) {
         wrap.classList.add("grid-3");
-        files.forEach((file, i) => renderCreateMediaItem(file, i, wrap));
+        files.forEach((file, i) => renderMediaItem(file, i, wrap));
         
     } else if (files.length === 4) {
         wrap.classList.add("grid-4");
-        files.forEach((file, i) => renderCreateMediaItem(file, i, wrap));
+        files.forEach((file, i) => renderMediaItem(file, i, wrap));
         
     } else {
         wrap.classList.add("grid-many");
@@ -96,12 +83,6 @@ function renderCreatePreview() {
         files.slice(0, 6).forEach((file, i) => {
             const isLast = i === 5;
             const remaining = files.length - 6;
-            
-            // KIỂM TRA FILE TỒN TẠI
-            if (!file || typeof file !== 'object') {
-                console.warn('File không hợp lệ, bỏ qua:', file);
-                return;
-            }
             
             const itemDiv = document.createElement("div");
             itemDiv.className = `media-preview-item ${isLast ? 'overlay-item' : ''}`;
@@ -112,13 +93,12 @@ function renderCreatePreview() {
             });
             
             const url = URL.createObjectURL(file);
-            // SỬ DỤNG HÀM KIỂM TRA AN TOÀN
-            const isVideo = isVideoFileSafe(file);
+            const isVideo = file.type.startsWith("video");
             
             itemDiv.innerHTML = `
                 ${isVideo ? 
                     `<video src="${url}" muted controls class="media-preview-media"></video>` : 
-                    `<img src="${url}" class="media-preview-media" alt="Preview">`
+                    `<img src="${url}" class="media-preview-media">`
                 }
                 ${isLast && remaining > 0 ? 
                     `<div class="more-overlay">
@@ -156,17 +136,10 @@ function renderCreatePreview() {
     }
 }
 
-// Hàm render từng media item (ĐỔI TÊN ĐỂ TRÁNH XUNG ĐỘT)
-function renderCreateMediaItem(file, index, container) {
-    // KIỂM TRA FILE TỒN TẠI
-    if (!file || typeof file !== 'object') {
-        console.warn('File không hợp lệ trong renderCreateMediaItem:', file);
-        return;
-    }
-    
+// Hàm render từng media item
+function renderMediaItem(file, index, container) {
     const url = URL.createObjectURL(file);
-    // SỬ DỤNG HÀM KIỂM TRA AN TOÀN
-    const isVideo = isVideoFileSafe(file);
+    const isVideo = file.type.startsWith("video");
     
     const itemDiv = document.createElement("div");
     itemDiv.className = "media-preview-item";
@@ -188,7 +161,7 @@ function renderCreateMediaItem(file, index, container) {
     itemDiv.innerHTML = `
         ${isVideo ? 
             `<video src="${url}" muted controls class="media-preview-media"></video>` : 
-            `<img src="${url}" class="media-preview-media" alt="Preview">`
+            `<img src="${url}" class="media-preview-media">`
         }
         <button class="remove-preview-btn" onclick="removePreviewImage(${index}); event.stopPropagation();">×</button>
     `;
@@ -264,15 +237,14 @@ async function submitCommunityPost(e) {
         console.error("Lỗi khi đăng bài:", error);
     }
 }
-
 function openPreviewMediaViewer(startIndex = 0) {
     const files = window.SELECTED_FILES;
     if (!files || files.length === 0) return;
     
-    // Tạo media items từ TẤT CẢ files
+    // Tạo media items từ TẤT CẢ files, không chỉ 6 ảnh đầu
     const mediaItems = files.map((file, index) => {
         const url = URL.createObjectURL(file);
-        const isVideo = isVideoFileSafe(file); // Sử dụng hàm an toàn
+        const isVideo = file.type.startsWith("video");
         return {
             type: isVideo ? "video" : "image",
             src: url,
@@ -368,7 +340,7 @@ function updatePreviewThumbnails() {
             ${item.type === "image" ? 
                 `<img src="${item.src}" alt="Thumb ${index + 1}">` : 
                 `<div class="pmv-thumb-video">
-                    <video src="${item.src}" muted></video>
+                    <video src="${item.src}"></video>
                     <span class="pmv-play-icon">▶</span>
                 </div>`
             }

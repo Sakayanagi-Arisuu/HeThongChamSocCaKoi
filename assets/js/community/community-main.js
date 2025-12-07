@@ -877,7 +877,6 @@ function renderPostMediaLayout(media, postId) {
     
     return "";
 }
-/* ========= Render post ========= */
 function renderPostCard(post) {
     const user = post.user || {};
     
@@ -905,9 +904,13 @@ function renderPostCard(post) {
     console.log("  - user.UserID:", user.UserID);
     console.log("  - CURRENT_USER_ID:", window.CURRENT_USER_ID);
     
+    // 🟢 THÊM: Kiểm tra trạng thái ghim bài
+    const isPinned = post.IsPinned || post.is_pinned || false;
+    console.log("📌 Pin status:", isPinned);
+    
     // 🟢 FIX: Xử lý role display - CHỈ HIỂN THỊ 1 BADGE
     let roleBadgeHtml = '';
-    let postClass = '';
+    let postClass = isPinned ? 'pinned-post' : ''; // 🆕 Thêm class pinned-post nếu được ghim
 
     if (user.Role) {
         const role = (user.Role || '').toString().toLowerCase().trim();
@@ -1187,6 +1190,14 @@ function renderPostCard(post) {
                         more_horiz
                     </span>
                     <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                        <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
+                        ${currentUserIsAdmin ? `
+                        <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                            <span class="material-icons">push_pin</span>
+                            ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                        </button>
+                        <div class="post-menu-divider"></div>
+                        ` : ''}
                         <button class="post-menu-item edit" onclick="editPost(${post.PostID})">
                             <span class="material-icons">edit</span>
                             Chỉnh sửa nội dung chia sẻ
@@ -1212,6 +1223,14 @@ function renderPostCard(post) {
                         more_horiz
                     </span>
                     <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                        <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
+                        ${currentUserIsAdmin ? `
+                        <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                            <span class="material-icons">push_pin</span>
+                            ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                        </button>
+                        <div class="post-menu-divider"></div>
+                        ` : ''}
                         <div class="admin-section">
                             <div class="admin-section-title">Quản trị viên</div>
                             <button class="admin-action-btn delete" onclick="adminDeletePost(${post.PostID})">
@@ -1240,6 +1259,14 @@ function renderPostCard(post) {
                         more_horiz
                     </span>
                     <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                        <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
+                        ${currentUserIsAdmin ? `
+                        <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                            <span class="material-icons">push_pin</span>
+                            ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                        </button>
+                        <div class="post-menu-divider"></div>
+                        ` : ''}
                         <button class="post-menu-item edit" onclick="editPost(${post.PostID})">
                             <span class="material-icons">edit</span>
                             Chỉnh sửa nội dung chia sẻ
@@ -1332,12 +1359,17 @@ function renderPostCard(post) {
         }
 
         return `
-        <article class="community-post shared-post ${sharedPostClass} ${isOriginalPostByAdmin ? 'post-by-admin' : ''}" 
+        <article class="community-post shared-post ${sharedPostClass} ${isOriginalPostByAdmin ? 'post-by-admin' : ''} ${isPinned ? 'pinned-post' : ''}" 
                  data-post-id="${post.PostID}" 
                  data-user-id="${sharer.UserID || 0}"
                  data-post-owner-id="${original.UserID || 0}"
                  data-post-owner-role="${original.Role || ''}"
-                 data-privacy="${post.Privacy}">
+                 data-privacy="${post.Privacy}"
+                 data-pinned="${isPinned ? '1' : '0'}">
+        
+        <!-- 🆕 BADGE ĐÃ GHIM NẾU BÀI ĐƯỢC GHIM -->
+        ${isPinned ? `<div class="pin-badge" title="Bài viết đã được ghim lên đầu trang">📌 ĐÃ GHIM</div>` : ''}
+        
         <header class="post-header">
             <div class="post-avatar" onclick="openUserProfile('${sharer.Username}')">
             ${sharerAvatar
@@ -1361,6 +1393,13 @@ function renderPostCard(post) {
 
             <!-- ⭐ MENU 3 CHẤM CHO BÀI CHIA SẺ -->
             ${menuHtml}
+            
+            <!-- 🆕 ICON GHIM TRONG HEADER (CHỈ HIỆN CHO ADMIN) -->
+            ${currentUserIsAdmin ? `
+            <div class="pin-icon" onclick="togglePinPost(${post.PostID})" title="${isPinned ? 'Bài đã ghim (bấm để bỏ ghim)' : 'Ghim bài viết'}">
+                <span class="material-icons" ${isPinned ? 'style="color:#ff9800;"' : ''}>push_pin</span>
+            </div>
+            ` : ''}
         </header>
             ${post.Content ? `<div class="shared-caption">${escapeHtml(post.Content)}</div>` : ""}
 
@@ -1401,15 +1440,13 @@ function renderPostCard(post) {
                         onclick="openReactionUserModal(${post.PostID}, 'all')">
                         ${totalReact}
                     </span>
-                </div>`
-                : ""
+                </div>` : ""
             }
             ${comments.total > 0
                 ? `<span class="stat-item comment-count clickable"
                         onclick="toggleComments(${post.PostID})">
                         ${comments.total} bình luận
-                    </span>`
-                : ""
+                    </span>` : ""
             }
             <!-- THÊM SỐ LƯỢNG BÁO CÁO NẾU LÀ ADMIN VÀ ĐANG XEM BÀI CỦA NGƯỜI KHÁC -->
             ${isSharedAdminViewingOthers && post.ReportCount > 0 ? `
@@ -1458,7 +1495,6 @@ function renderPostCard(post) {
                 </button>
             </div>
             </div>
-
 
             <div class="comment-list" id="comment-list-${post.PostID}"></div>
 
@@ -1705,6 +1741,12 @@ function renderPostCard(post) {
                     more_horiz
                 </span>
                 <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                    <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
+                    <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                        <span class="material-icons">push_pin</span>
+                        ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                    </button>
+                    <div class="post-menu-divider"></div>
                     <button class="post-menu-item edit" onclick="editPost(${post.PostID})">
                         <span class="material-icons">edit</span>
                         Chỉnh sửa bài viết
@@ -1730,6 +1772,12 @@ function renderPostCard(post) {
                     more_horiz
                 </span>
                 <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                    <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
+                    <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                        <span class="material-icons">push_pin</span>
+                        ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                    </button>
+                    <div class="post-menu-divider"></div>
                     <div class="admin-section">
                         <div class="admin-section-title">Quản trị viên</div>
                         <button class="admin-action-btn delete" onclick="adminDeletePost(${post.PostID})">
@@ -1759,6 +1807,12 @@ function renderPostCard(post) {
                     more_horiz
                 </span>
                 <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                    <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
+                    <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                        <span class="material-icons">push_pin</span>
+                        ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                    </button>
+                    <div class="post-menu-divider"></div>
                     <button class="post-menu-item" onclick="copyPostLink(${post.PostID})">
                         <span class="material-icons">link</span>
                         Sao chép liên kết
@@ -1811,7 +1865,12 @@ function renderPostCard(post) {
              data-post-id="${post.PostID}" 
              data-user-id="${user.UserID || 0}"
              data-user-role="${user.Role || ''}"
-             data-privacy="${post.Privacy}">
+             data-privacy="${post.Privacy}"
+             data-pinned="${isPinned ? '1' : '0'}">
+    
+    <!-- 🆕 BADGE ĐÃ GHIM NẾU BÀI ĐƯỢC GHIM -->
+    ${isPinned ? `<div class="pin-badge" title="Bài viết đã được ghim lên đầu trang">📌 ĐÃ GHIM</div>` : ''}
+    
     <header class="post-header">
         <div class="post-avatar" onclick="openUserProfile('${user.Username}')">
         ${user.AvatarURL
@@ -1836,6 +1895,13 @@ function renderPostCard(post) {
 
         <!-- ⭐ MENU 3 CHẤM -->
         ${menuHtml}
+        
+        <!-- 🆕 ICON GHIM TRONG HEADER (CHỈ HIỆN CHO ADMIN) -->
+        ${currentUserIsAdmin ? `
+        <div class="pin-icon" onclick="togglePinPost(${post.PostID})" title="${isPinned ? 'Bài đã ghim (bấm để bỏ ghim)' : 'Ghim bài viết'}">
+            <span class="material-icons" ${isPinned ? 'style="color:#ff9800;"' : ''}>push_pin</span>
+        </div>
+        ` : ''}
 
     </header>
 
@@ -1852,15 +1918,13 @@ function renderPostCard(post) {
             onclick="openReactionUserModal(${post.PostID}, 'all')">
             ${totalReact}
             </span>
-            </div>`
-        : ""
+            </div>` : ""
     }
     ${comments.total > 0
         ? `<span class="stat-item comment-count clickable"
             onclick="toggleComments(${post.PostID})">
             ${comments.total} bình luận
-        </span>`
-        : ""
+        </span>` : ""
     }
     <!-- THÊM SỐ LƯỢNG BÁO CÁO NẾU LÀ ADMIN VÀ ĐANG XEM BÀI CỦA NGƯỜI KHÁC -->
     ${currentUserIsAdmin && !isCurrentUserPost && !isPostByAdmin && post.ReportCount > 0 ? `
@@ -4452,6 +4516,432 @@ if (typeof window !== 'undefined') {
     window.showAdminManageMenu = showAdminManageMenu;
     window.closeAllPostMenus = closeAllPostMenus;
 }
+async function togglePinPost(postId) {
+    console.log("🔄 Toggle pin for post:", postId);
+    
+    try {
+        // Kiểm tra quyền admin
+        if (!window.CURRENT_USER_ROLE || window.CURRENT_USER_ROLE !== 'Admin') {
+            showAdminNotification('❌ Chỉ quản trị viên mới có quyền ghim bài', 'error');
+            return;
+        }
+
+        // Hiển thị loading
+        const postElement = document.querySelector(`[data-post-id="${postId}"]`);
+        if (!postElement) {
+            showAdminNotification('❌ Không tìm thấy bài viết', 'error');
+            return;
+        }
+        
+        const isCurrentlyPinned = postElement.dataset.pinned === '1';
+        const pinIcon = postElement.querySelector('.pin-icon');
+        const pinMenuBtn = postElement.querySelector('.post-menu-item.pin');
+        
+        // Hiển thị loading
+        if (pinIcon) {
+            pinIcon.innerHTML = '<span class="material-icons" style="color:#ff9800;">hourglass_empty</span>';
+            pinIcon.style.pointerEvents = 'none';
+        }
+        
+        if (pinMenuBtn) {
+            pinMenuBtn.innerHTML = '<span class="material-icons">hourglass_empty</span> Đang xử lý...';
+            pinMenuBtn.disabled = true;
+        }
+
+        // Gọi API
+        const response = await fetch(`${BASE_URL}/backend/api/community/posts/pin.php`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
+            },
+            body: `post_id=${encodeURIComponent(postId)}&reason=${encodeURIComponent('Ghim bởi Admin')}`
+        });
+        
+        const data = await response.json();
+        
+        if (!data.success) {
+            throw new Error(data.error || "Không thể cập nhật trạng thái ghim.");
+        }
+
+        // Cập nhật UI ngay lập tức
+        updatePinPostUI(postId, data);
+        
+        // Hiển thị thông báo
+        showAdminNotification(data.message, 'success');
+        
+        // 🆕 Load lại feed để cập nhật thứ tự
+        setTimeout(() => {
+            loadCommunityFeed(1, COMMUNITY_SCOPE);
+        }, 500);
+        
+    } catch (err) {
+        console.error("❌ Lỗi toggle pin:", err);
+        showAdminNotification("❌ Lỗi: " + err.message, 'error');
+        
+        // Khôi phục UI nếu có lỗi
+        const post = document.querySelector(`[data-post-id="${postId}"]`);
+        if (post) {
+            const pinIcon = post.querySelector('.pin-icon');
+            const pinMenuBtn = post.querySelector('.post-menu-item.pin');
+            const isPinned = post.dataset.pinned === '1';
+            
+            if (pinIcon) {
+                pinIcon.innerHTML = isPinned ? 
+                    '<span class="material-icons" style="color:#ff9800;">push_pin</span>' : 
+                    '<span class="material-icons">push_pin</span>';
+                pinIcon.style.pointerEvents = 'auto';
+            }
+            
+            if (pinMenuBtn) {
+                pinMenuBtn.innerHTML = isPinned ? 
+                    '<span class="material-icons">push_pin</span>Bỏ ghim bài viết' : 
+                    '<span class="material-icons">push_pin</span>Ghim bài viết';
+                pinMenuBtn.disabled = false;
+            }
+        }
+    }
+}
+
+
+/* ===== UPDATE PIN POST UI ===== */
+function updatePinPostUI(postId, data) {
+    const post = document.querySelector(`[data-post-id="${postId}"]`);
+    if (!post) {
+        console.error("❌ Không tìm thấy post:", postId);
+        return;
+    }
+    
+    const isPinned = data.is_pinned || false;
+    
+    // Cập nhật data attribute
+    post.dataset.pinned = isPinned ? '1' : '0';
+    
+    // Thêm/Xóa class pinned
+    if (isPinned) {
+        post.classList.add('pinned-post');
+        
+        // Thêm badge "📌 ĐÃ GHIM" nếu chưa có
+        if (!post.querySelector('.pin-badge')) {
+            const pinBadge = document.createElement('div');
+            pinBadge.className = 'pin-badge';
+            pinBadge.innerHTML = '📌 ĐÃ GHIM';
+            pinBadge.title = 'Bài viết đã được ghim lên đầu trang';
+            post.style.position = 'relative';
+            post.appendChild(pinBadge);
+        }
+    } else {
+        post.classList.remove('pinned-post');
+        
+        // Xóa badge nếu có
+        const pinBadge = post.querySelector('.pin-badge');
+        if (pinBadge) {
+            pinBadge.remove();
+        }
+    }
+    
+    // Cập nhật biểu tượng ghim trong header
+    const pinIcon = post.querySelector('.pin-icon');
+    if (pinIcon) {
+        pinIcon.innerHTML = isPinned ? 
+            '<span class="material-icons" style="color:#ff9800;">push_pin</span>' : 
+            '<span class="material-icons">push_pin</span>';
+        pinIcon.title = isPinned ? 'Bài đã ghim (bấm để bỏ ghim)' : 'Ghim bài viết';
+        pinIcon.style.pointerEvents = 'auto';
+    }
+    
+    // Cập nhật text trong menu
+    const menuPinBtn = post.querySelector('.post-menu-item.pin');
+    if (menuPinBtn) {
+        menuPinBtn.innerHTML = isPinned ? 
+            '<span class="material-icons">push_pin</span>Bỏ ghim bài viết' : 
+            '<span class="material-icons">push_pin</span>Ghim bài viết';
+        menuPinBtn.disabled = false;
+    }
+    
+    console.log("✅ Pin UI updated for post:", postId, "Pinned:", isPinned);
+}
+
+/* ===== DI CHUYỂN BÀI GHIM LÊN ĐẦU ===== */
+function movePinnedPostToTop(postId) {
+    const post = document.querySelector(`[data-post-id="${postId}"]`);
+    const feed = document.getElementById("community-feed");
+    
+    if (!post || !feed) return;
+    
+    // Tìm tất cả bài ghim
+    const pinnedPosts = feed.querySelectorAll('.pinned-post');
+    const nonPinnedPosts = feed.querySelectorAll('.community-post:not(.pinned-post)');
+    
+    // Xóa tất cả bài viết khỏi feed
+    feed.innerHTML = '';
+    
+    // Thêm bài ghim lên đầu
+    pinnedPosts.forEach(pinnedPost => {
+        if (pinnedPost.dataset.postId !== postId) {
+            feed.appendChild(pinnedPost);
+        } else {
+            // Thêm bài vừa ghim đầu tiên
+            feed.prepend(pinnedPost);
+        }
+    });
+    
+    // Thêm bài không ghim sau
+    nonPinnedPosts.forEach(nonPinnedPost => {
+        feed.appendChild(nonPinnedPost);
+    });
+    
+    console.log("📌 Đã sắp xếp lại feed: bài ghim lên đầu");
+}
+/* ===== ADD PIN BUTTON TO POST HEADER (ADMIN ONLY) ===== */
+function addPinButtonToPost(post) {
+    const postId = post.dataset.postId;
+    const isPinned = post.dataset.pinned === '1';
+    
+    // Chỉ hiển thị cho admin
+    if (!window.CURRENT_USER_ROLE || window.CURRENT_USER_ROLE !== 'Admin') {
+        return;
+    }
+    
+    // Kiểm tra nếu đã có pin button
+    if (post.querySelector('.pin-icon')) return;
+    
+    // Thêm icon ghim vào header
+    const header = post.querySelector('.post-header');
+    if (!header) return;
+    
+    const pinIcon = document.createElement('div');
+    pinIcon.className = 'pin-icon';
+    pinIcon.innerHTML = isPinned ? 
+        '<span class="material-icons" style="color:#ff9800;">push_pin</span>' : 
+        '<span class="material-icons">push_pin</span>';
+    pinIcon.title = isPinned ? 'Bài đã ghim (bấm để bỏ ghim)' : 'Ghim bài viết';
+    pinIcon.style.cssText = `
+        margin-left: auto;
+        margin-right: 8px;
+        cursor: pointer;
+        opacity: 0.7;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+    `;
+    
+    pinIcon.onclick = (e) => {
+        e.stopPropagation();
+        togglePinPost(postId);
+    };
+    
+    pinIcon.onmouseenter = () => {
+        pinIcon.style.opacity = '1';
+        pinIcon.style.transform = 'scale(1.1)';
+        pinIcon.style.background = isPinned ? 'rgba(255, 152, 0, 0.15)' : 'rgba(0, 0, 0, 0.05)';
+    };
+    
+    pinIcon.onmouseleave = () => {
+        pinIcon.style.opacity = '0.7';
+        pinIcon.style.transform = 'scale(1)';
+        pinIcon.style.background = 'transparent';
+    };
+    
+    // Chèn trước menu 3 chấm
+    const menu = post.querySelector('.post-menu');
+    if (menu) {
+        header.insertBefore(pinIcon, menu);
+    } else {
+        header.appendChild(pinIcon);
+    }
+}
+
+/* ===== ADD PIN OPTION TO MENU 3 CHẤM ===== */
+function addPinOptionToMenu(post) {
+    const postId = post.dataset.postId;
+    const isPinned = post.dataset.pinned === '1';
+    const menu = post.querySelector('.post-menu-dropdown');
+    
+    if (!menu) return;
+    
+    // Chỉ thêm cho admin
+    if (!window.CURRENT_USER_ROLE || window.CURRENT_USER_ROLE !== 'Admin') return;
+    
+    // Kiểm tra nếu đã có option ghim
+    if (menu.querySelector('.pin')) return;
+    
+    // Tạo menu item ghim
+    const pinItem = document.createElement('button');
+    pinItem.className = 'post-menu-item pin';
+    pinItem.innerHTML = isPinned ? 
+        '<span class="material-icons">push_pin</span>Bỏ ghim bài viết' : 
+        '<span class="material-icons">push_pin</span>Ghim bài viết';
+    
+    pinItem.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePinPost(postId);
+        closeAllPostMenus();
+    };
+    
+    // Chèn vào đầu menu (sau các item user)
+    const firstAdminItem = menu.querySelector('.admin-section');
+    if (firstAdminItem) {
+        menu.insertBefore(pinItem, firstAdminItem);
+    } else {
+        // Thêm divider trước
+        const divider = document.createElement('div');
+        divider.className = 'post-menu-divider';
+        menu.appendChild(divider);
+        menu.appendChild(pinItem);
+    }
+}
+
+/* ===== ADD PIN STYLES ===== */
+function addPinStyles() {
+    if (document.getElementById('pin-styles')) return;
+    
+    const style = document.createElement('style');
+    style.id = 'pin-styles';
+    style.textContent = `
+        /* Bài viết được ghim */
+        .pinned-post {
+            border-left: 4px solid #ff9800 !important;
+            background: linear-gradient(90deg, rgba(255, 248, 225, 0.1) 0%, transparent 100%) !important;
+            position: relative;
+        }
+        
+        .pin-badge {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #ff9800;
+            color: white;
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 4px;
+            z-index: 10;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; }
+            100% { opacity: 0.7; }
+        }
+        
+        /* Icon ghim */
+        .pin-icon {
+            margin-left: auto;
+            margin-right: 8px;
+            cursor: pointer;
+            opacity: 0.7;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+        }
+        
+        .pin-icon:hover {
+            opacity: 1;
+            background: rgba(255, 152, 0, 0.1);
+            transform: scale(1.1);
+        }
+        
+        .pin-icon .material-icons {
+            font-size: 20px;
+        }
+        
+        /* Menu item ghim */
+        .post-menu-item.pin .material-icons {
+            color: #ff9800;
+        }
+        
+        .post-menu-item.pin:hover {
+            background: rgba(255, 152, 0, 0.1);
+        }
+        
+        /* Feed sắp xếp */
+        #community-feed {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .pinned-post {
+            order: -1 !important;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .pin-icon {
+                width: 28px;
+                height: 28px;
+            }
+            
+            .pin-icon .material-icons {
+                font-size: 18px;
+            }
+            
+            .pin-badge {
+                font-size: 9px;
+                padding: 1px 6px;
+                top: 8px;
+                right: 8px;
+            }
+        }
+    `;
+    
+    document.head.appendChild(style);
+}
+/* ===== INITIALIZE PIN FEATURES ===== */
+function initPinFeatures() {
+    // Chỉ thêm cho admin
+    if (window.CURRENT_USER_ROLE !== 'Admin') return;
+    
+    // Thêm styles
+    addPinStyles();
+    
+    // Thêm nút ghim cho mỗi bài viết
+    document.querySelectorAll('.community-post').forEach(post => {
+        addPinButtonToPost(post);
+        addPinOptionToMenu(post);
+        
+        // Thêm badge nếu bài đã ghim
+        if (post.dataset.pinned === '1') {
+            post.classList.add('pinned-post');
+            
+            if (!post.querySelector('.pin-badge')) {
+                const pinBadge = document.createElement('div');
+                pinBadge.className = 'pin-badge';
+                pinBadge.innerHTML = '📌 ĐÃ GHIM';
+                pinBadge.title = 'Bài viết đã được ghim lên đầu trang';
+                post.style.position = 'relative';
+                post.appendChild(pinBadge);
+            }
+        }
+    });
+    
+    console.log("✅ Pin features initialized for admin");
+}
+if (typeof window !== 'undefined') {
+    window.togglePinPost = togglePinPost;
+    window.initPinFeatures = initPinFeatures;
+    window.addPinButtonToPost = addPinButtonToPost;
+    window.addPinOptionToMenu = addPinOptionToMenu;
+}
+
+// Gọi init khi load
+document.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+        if (window.CURRENT_USER_ROLE === 'Admin') {
+            initPinFeatures();
+        }
+    }, 1000);
+});
 // Kiểm tra URL parameters cho admin view
 function checkAdminUrlParams() {
     const urlParams = new URLSearchParams(window.location.search);

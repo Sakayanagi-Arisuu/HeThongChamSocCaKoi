@@ -475,7 +475,7 @@ CREATE TABLE IF NOT EXISTS CommunityPost (
   ADD COLUMN IsHiddenByAdmin TINYINT(1) DEFAULT 0 AFTER ReportCount,
   ADD COLUMN HiddenByAdminID INT DEFAULT NULL AFTER IsHiddenByAdmin,
   ADD COLUMN HiddenReason TEXT DEFAULT NULL AFTER HiddenByAdminID,
-  ADD COLUMN HiddenAt DATETIME DEFAULT NULL AFTER HiddenReason,
+  ADD COLUMN HiddenAt DATETIME DEFAULT NULL AFTER HiddenReason,   
   ADD COLUMN IsLocked TINYINT(1) DEFAULT 0 AFTER HiddenAt,
   ADD COLUMN LockedByAdminID INT DEFAULT NULL AFTER IsLocked,
   ADD COLUMN LockReason TEXT DEFAULT NULL AFTER LockedByAdminID,
@@ -484,7 +484,15 @@ CREATE TABLE IF NOT EXISTS CommunityPost (
   ADD FOREIGN KEY (LockedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
   ADD INDEX (IsReported),
   ADD INDEX (IsHiddenByAdmin),
-  ADD INDEX (IsLocked);
+  ADD INDEX (IsLocked),
+  ADD COLUMN IsPinned TINYINT(1) DEFAULT 0 AFTER IsLocked,
+  ADD COLUMN PinnedByAdminID INT DEFAULT NULL AFTER IsPinned,
+  ADD COLUMN PinnedAt DATETIME DEFAULT NULL AFTER PinnedByAdminID,
+  ADD COLUMN UnpinnedAt DATETIME DEFAULT NULL AFTER PinnedAt,
+  ADD COLUMN PinReason TEXT DEFAULT NULL AFTER UnpinnedAt,
+  ADD FOREIGN KEY (PinnedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
+  ADD INDEX idx_pinned (IsPinned, PinnedAt),
+  ADD INDEX idx_pinned_by_admin (PinnedByAdminID);
 
 -- Media đính kèm bài viết (ảnh / video)
 CREATE TABLE IF NOT EXISTS CommunityPostMedia (
@@ -571,7 +579,9 @@ CREATE TABLE IF NOT EXISTS CommunityFollow (
       'user_banned',
       'post_reported',        -- THÊM
       'user_warned',          -- THÊM
-      'ban_appeal'
+      'ban_appeal',
+      'post_pinned',          
+      'post_unpinned'
     ) NOT NULL,
     PostID INT DEFAULT NULL,
     CommentID INT DEFAULT NULL,
@@ -698,8 +708,10 @@ CREATE TABLE IF NOT EXISTS AdminActionLog (
       'warn_user',
       'delete_post_report',
       'dismiss_post_report',
-      'ban_appeal_created',      -- THÊM
-      'ban_appeal_reviewed'      -- THÊM
+      'ban_appeal_created',    
+      'ban_appeal_reviewed',
+      'pin_post',       
+      'unpin_post'   
   ) NOT NULL;
 
   ALTER TABLE AdminActionLog
