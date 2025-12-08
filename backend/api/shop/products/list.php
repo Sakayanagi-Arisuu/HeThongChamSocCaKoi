@@ -4,7 +4,7 @@ require_once '../../../../includes/db.php';
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-// Lấy user & role
+// Lấy user & role (để check quyền xem sản phẩm nếu là Shop)
 $userId = null;
 $role   = 'Customer';
 
@@ -19,6 +19,7 @@ if (!empty($_SESSION['username'])) {
     }
 }
 
+// 1. Nhận các tham số từ Frontend
 $page      = max(1, (int)($_GET['page'] ?? 1));
 $per_page  = min(50, max(5, (int)($_GET['per_page'] ?? 12)));
 $q         = trim($_GET['q'] ?? '');
@@ -30,28 +31,37 @@ $min_price = isset($_GET['min_price']) && $_GET['min_price'] !== '' ? (float)$_G
 $max_price = isset($_GET['max_price']) && $_GET['max_price'] !== '' ? (float)$_GET['max_price'] : null;
 $in_stock  = trim($_GET['in_stock'] ?? '');
 
+// [FIX] Nhận tham số địa chỉ shop
+$shop_address = trim($_GET['shop_address'] ?? '');
+
+// 2. Xây dựng câu truy vấn động
 $where  = "WHERE 1=1";
 $params = [];
 $types  = "";
 
-// Nếu là shop -> chỉ xem được sản phẩm của chính shop đó
+// Nếu là tài khoản Shop -> chỉ xem được sản phẩm của chính mình
 if ($role === 'Shop' && $userId) {
     $where   .= " AND P.ShopID = ?";
     $params[] = $userId;
     $types   .= "i";
 }
 
+// Lọc theo từ khóa (Tên hoặc Mô tả)
 if ($q !== '') {
     $where   .= " AND (P.Name LIKE CONCAT('%', ?, '%') OR P.Description LIKE CONCAT('%', ?, '%'))";
     $params[] = $q;
     $params[] = $q;
     $types   .= "ss";
 }
+
+// Lọc theo danh mục
 if ($category !== '') {
     $where   .= " AND P.CategoryID = ?";
     $params[] = (int)$category;
     $types   .= "i";
 }
+
+// Lọc theo khoảng giá
 if ($min_price !== null && $min_price >= 0) {
     $where   .= " AND P.Price >= ?";
     $params[] = $min_price;
@@ -62,12 +72,27 @@ if ($max_price !== null && $max_price > 0) {
     $params[] = $max_price;
     $types   .= "d";
 }
+
+// Lọc theo tồn kho
 if ($in_stock === '1') {
     $where .= " AND P.Stock > 0";
 }
 
-// Đếm tổng
-$count_sql = "SELECT COUNT(*) AS cnt FROM Product P $where";
+// [FIX] Lọc theo địa chỉ Shop (QUAN TRỌNG)
+// Sử dụng bảng Users (U) đã được JOIN ở dưới để lọc theo cột Address
+if ($shop_address !== '') {
+    $where   .= " AND U.Address LIKE CONCAT('%', ?, '%')";
+    $params[] = $shop_address;
+    $types   .= "s";
+}
+
+// 3. Đếm tổng số bản ghi (Để phân trang)
+// Cần JOIN Users ngay tại đây để đếm đúng nếu có lọc theo Address
+$count_sql = "SELECT COUNT(*) AS cnt 
+              FROM Product P 
+              LEFT JOIN Users U ON P.ShopID = U.UserID 
+              $where";
+
 $st = $conn->prepare($count_sql);
 if ($types) {
     $st->bind_param($types, ...$params);
@@ -75,9 +100,11 @@ if ($types) {
 $st->execute();
 $total = (int)$st->get_result()->fetch_assoc()['cnt'];
 
+// Tính offset phân trang
 $offset = ($page - 1) * $per_page;
 
-// Chuẩn bị phần SELECT dấu tim
+// 4. Lấy dữ liệu chi tiết
+// Chuẩn bị phần SELECT dấu tim (Yêu thích)
 $wishlistSelect = $userId
     ? "CASE WHEN W.ProductID IS NULL THEN 0 ELSE 1 END AS IsFavorite,"
     : "0 AS IsFavorite,";
@@ -87,7 +114,6 @@ $wishlistJoin = $userId
     ? "LEFT JOIN Wishlist W ON W.ProductID = P.ProductID AND W.UserID = " . (int)$userId
     : "";
 
-// Lấy danh sách sản phẩm + tên loại + địa chỉ shop + trạng thái yêu thích + tổng số người yêu thích
 $sql = "
     SELECT 
         $wishlistSelect
@@ -100,13 +126,13 @@ $sql = "
     LEFT JOIN Users U ON P.ShopID = U.UserID
     $wishlistJoin
     $where
-    ORDER BY $order_by $order_dir
+    ORDER BY P.$order_by $order_dir
     LIMIT ? OFFSET ?
 ";
 
 $st = $conn->prepare($sql);
 if ($types) {
-    $types2  = $types . 'ii';
+    $types2   = $types . 'ii';
     $params2 = [...$params, $per_page, $offset];
     $st->bind_param($types2, ...$params2);
 } else {

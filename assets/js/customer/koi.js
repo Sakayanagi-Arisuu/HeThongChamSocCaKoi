@@ -3,6 +3,7 @@
  * Features: Custom Notification/Confirm Modals, Tabbed Modals, Enhanced Grid Cards, Growth Chart, New K-Factor Logic, Validation.
  * V10: FINAL UI/LOGIC FIX. Addressed: 1. Strict sorting (Newest -> Oldest) for Growth History. 2. Applied scrolling directly to Growth History Table body. 3. Ensured correct data index (data[0]) is used for CF calculation.
  * V11: FIX ISSUE 7 (HEALTH STATUS SYNC) & CUSTOM MODAL INTEGRATION.
+ * V12: FIX BUG: Load fish by pond_id from URL if present.
  */
 
 let koiData = [];
@@ -11,36 +12,14 @@ let growthChart = null;
 let searchTimeout = null;
 let confirmCallback = null;
 
-// ================= INITIALIZATION =================
-document.addEventListener('DOMContentLoaded', () => {
-    // Inject tab UI elements dynamically on load if it hasn't been done (for hot reload)
-    setupModalTabs();
-    
-    renderSkeleton();
-    Promise.all([fetchPonds(), fetchKois()]).catch(err => {
-        console.error("Init Error:", err);
-        showMessageModal('error', 'Khởi tạo lỗi', 'Không thể tải dữ liệu ban đầu. Vui lòng kiểm tra kết nối.');
-    });
-
-    document.getElementById('search-input')?.addEventListener('input', (e) => {
-        clearTimeout(searchTimeout);
-        searchTimeout = setTimeout(renderGrid, 300);
-    });
-    
-    document.getElementById('filter-pond')?.addEventListener('change', renderGrid);
-    document.getElementById('sort-select')?.addEventListener('change', renderGrid);
-
-    const dateInput = document.getElementById('growth-date');
-    if(dateInput) dateInput.valueAsDate = new Date();
-
-    // Attach form submit handler
-    document.getElementById('koi-form')?.addEventListener('submit', handleFormSubmit);
-
-    // Attach input formatting for price (Vietnamese currency format)
-    document.getElementById('input-price')?.addEventListener('input', formatPriceInput);
-});
-
 // ================= UTILS =================
+function getUrlParameter(name) {
+    name = name.replace(/[\[]/, '\\[').replace(/[\]]/, '\\]');
+    var regex = new RegExp('[\\?&]' + name + '=([^&#]*)');
+    var results = regex.exec(location.search);
+    return results === null ? '' : decodeURIComponent(results[1].replace(/\+/g, ' '));
+};
+
 const formatCurrency = (amount) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
 
 const formatPriceInput = (e) => {
@@ -68,8 +47,40 @@ function closeModal(id) {
     document.getElementById(id)?.classList.add('hidden');
 }
 
+// ================= INITIALIZATION =================
+document.addEventListener('DOMContentLoaded', () => {
+    // Inject tab UI elements dynamically on load if it hasn't been done (for hot reload)
+    setupModalTabs();
+    
+    renderSkeleton();
+    // Chạy fetchPonds trước để có danh sách hồ trước khi fetchKois
+    fetchPonds().then(() => {
+        // Sau khi có pondData, mới fetchKois
+        fetchKois();
+    }).catch(err => {
+        console.error("Init Error:", err);
+        showMessageModal('error', 'Khởi tạo lỗi', 'Không thể tải dữ liệu ban đầu. Vui lòng kiểm tra kết nối.');
+    });
+
+    document.getElementById('search-input')?.addEventListener('input', (e) => {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(renderGrid, 300);
+    });
+    
+    document.getElementById('filter-pond')?.addEventListener('change', renderGrid);
+    document.getElementById('sort-select')?.addEventListener('change', renderGrid);
+
+    const dateInput = document.getElementById('growth-date');
+    if(dateInput) dateInput.valueAsDate = new Date();
+
+    // Attach form submit handler
+    document.getElementById('koi-form')?.addEventListener('submit', handleFormSubmit);
+
+    // Attach input formatting for price (Vietnamese currency format)
+    document.getElementById('input-price')?.addEventListener('input', formatPriceInput);
+});
+
 // ================= CUSTOM MODAL LOGIC (Replaces alert/confirm) (Vấn đề 1: Đã được thực hiện trong koi.php) =================
-// Vì koi.php đã định nghĩa sẵn showMessageModal, ta giữ nguyên tên hàm để đảm bảo tính tương thích
 /**
  * Shows a custom modal notification.
  * @param {'success'|'error'|'confirm'|'info'} type Type of message
@@ -161,22 +172,40 @@ async function fetchPonds() {
         
         if(filterSel) filterSel.innerHTML = html;
         if(modalSel) modalSel.innerHTML = modalHtml;
+        
+        // CẬP NHẬT: Set giá trị mặc định nếu có pond_id trong URL (Fix bug)
+        const pondIdFromUrl = getUrlParameter('pond_id');
+        if (pondIdFromUrl && filterSel) {
+            filterSel.value = pondIdFromUrl;
+        }
+
     } catch (err) { console.error("Error fetching ponds:", err); }
 }
 
 async function fetchKois() {
+    const pondIdFromUrl = getUrlParameter('pond_id');
     const refreshBtn = document.querySelector('.sticky-toolbar button[title="Làm mới dữ liệu"]');
+    
     if (refreshBtn) {
         refreshBtn.innerHTML = '<span class="material-icons animate-spin">sync</span>';
         refreshBtn.disabled = true;
     }
     
     try {
-        // [FIX Vấn đề 7] Đảm bảo fetch lấy dữ liệu mới nhất
-        const res = await fetch('/HeThongChamSocCaKoi/backend/api/customer/kois/list.php');
+        let url = '/HeThongChamSocCaKoi/backend/api/customer/kois/list.php';
+        
+        // CẬP NHẬT: Nếu có pond_id trong URL, sử dụng API lọc theo hồ (Fix bug)
+        if (pondIdFromUrl) {
+            url = `/HeThongChamSocCaKoi/backend/api/customer/kois/list_by_pond.php?pond_id=${pondIdFromUrl}`;
+        }
+
+        const res = await fetch(url);
         const data = await res.json();
+        
         if(data.success) {
-            koiData = data.kois;
+            // Cả hai API list.php và list_by_pond.php đều trả về key là 'kois'
+            koiData = data.kois || [];
+            
             updateStats();
             renderGrid();
         } else {
@@ -238,7 +267,7 @@ function updateStats() {
             </div>
             <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4 hover:shadow-md transition-shadow">
                 <div class="w-14 h-14 rounded-full bg-purple-50 flex items-center justify-center text-purple-600 shadow-sm border border-purple-100"><span class="material-icons text-2xl">payments</span></div>
-                <div><p class="text-xs text-slate-500 uppercase font-bold tracking-wider">Tổng giá trị</p><p class="text-2xl font-extrabold text-slate-800">${new Intl.NumberFormat('vi-VN', { notation: "compact", compactDisplay: "short" }).format(totalVal)}</p></div>
+                <div><p class="text-xs text-slate-500 uppercase font-bold tracking-wider">Tổng giá trị</p><p class="text-2xl font-extrabold text-slate-800">${new Intl.NumberFormat('vi-VN', { notation: "compact", compactDisplay: "short" }).format(totalVal)} <span class="text-sm font-medium text-slate-400">VNĐ</span></p></div>
             </div>
         `;
     }
@@ -289,7 +318,7 @@ function renderGrid() {
         // Dùng FishID để tải dữ liệu chi tiết trong openModal
         const safeFishID = k.FishID; 
         
-        const imgUrl = k.ImageURL && k.ImageURL.length > 5 ? k.ImageURL : '[https://placehold.co/400x300/e2e8f0/94a3b8?text=No+Image](https://placehold.co/400x300/e2e8f0/94a3b8?text=No+Image)';
+        const imgUrl = k.ImageURL && k.ImageURL.length > 5 ? k.ImageURL : 'https://placehold.co/400x300/e2e8f0/94a3b8?text=No+Image';
         
         let sexIcon = '<span class="material-icons text-slate-400 text-sm">question_mark</span>';
         if(k.Sex === 'Male') sexIcon = '<span class="material-icons text-blue-500 text-sm">male</span>';
@@ -313,7 +342,7 @@ function renderGrid() {
                 
                 <div class="h-48 overflow-hidden relative cursor-pointer bg-slate-50" onclick='openModal("edit", ${safeFishID})'>
                     
-                    <img src="${imgUrl}" onerror="this.onerror=null;this.src='[https://placehold.co/400x300/e2e8f0/94a3b8?text=No+Image](https://placehold.co/400x300/e2e8f0/94a3b8?text=No+Image)';" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy">
+                    <img src="${imgUrl}" onerror="this.onerror=null;this.src='https://placehold.co/400x300/e2e8f0/94a3b8?text=No+Image';" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" loading="lazy">
                     
                     <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-100"></div>
                     

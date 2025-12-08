@@ -1102,3 +1102,5 @@ BEGIN
     WHERE FishID = NEW.FishID;
 END$$
 DELIMITER ;
+
+INSERT INTO Category (CategoryName) VALUES ('Khác');

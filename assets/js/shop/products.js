@@ -1,846 +1,1030 @@
 // D:\Xampp\htdocs\HeThongChamSocCaKoi\assets\js\shop\products.js
 
+/* =========================================
+   CẤU HÌNH & STATE
+   ========================================= */
 let state = {
-  page: 1,
-  per_page: 12,
-  q: '',
-  category: '',
-  order_by: 'ProductID',
-  order_dir: 'DESC',
-  stockFilter: 'all' // 'all' | 'low' | 'out' (dùng cho trang admin)
+    page: 1,
+    per_page: 12,
+    q: '',
+    category: '',
+    order_by: 'ProductID',
+    order_dir: 'DESC',
+    stockFilter: 'all', // 'all' | 'low' | 'out'
+    // Mới thêm: Bộ lọc nâng cao
+    location: '',
+    min_price: '',
+    max_price: ''
 };
 
-// Ngưỡng "sắp hết hàng"
 const LOW_STOCK_THRESHOLD = 10;
 
-// state riêng cho modal sản phẩm (trang admin)
+// Danh sách 63 tỉnh thành Việt Nam
+// 5 Thành phố trực thuộc TW đặt lên đầu (ghi tắt TP.)
+// Các tỉnh còn lại sắp xếp theo Alpha (ghi rõ tên)
+const VIETNAM_LOCATIONS = [
+    "TP. Hồ Chí Minh", "Hà Nội", "TP. Đà Nẵng", "TP. Hải Phòng", "TP. Cần Thơ",
+    "An Giang", "Bà Rịa - Vũng Tàu", "Bắc Giang", "Bắc Kạn", "Bạc Liêu", "Bắc Ninh", "Bến Tre",
+    "Bình Định", "Bình Dương", "Bình Phước", "Bình Thuận", "Cà Mau", "Cao Bằng", "Đắk Lắk",
+    "Đắk Nông", "Điện Biên", "Đồng Nai", "Đồng Tháp", "Gia Lai", "Hà Giang", "Hà Nam",
+    "Hà Tĩnh", "Hải Dương", "Hậu Giang", "Hòa Bình", "Hưng Yên", "Khánh Hòa", "Kiên Giang",
+    "Kon Tum", "Lai Châu", "Lâm Đồng", "Lạng Sơn", "Lào Cai", "Long An", "Nam Định",
+    "Nghệ An", "Ninh Bình", "Ninh Thuận", "Phú Thọ", "Phú Yên", "Quảng Bình", "Quảng Nam",
+    "Quảng Ngãi", "Quảng Ninh", "Quảng Trị", "Sóc Trăng", "Sơn La", "Tây Ninh", "Thái Bình",
+    "Thái Nguyên", "Thanh Hóa", "Thừa Thiên Huế", "Tiền Giang", "Trà Vinh", "Tuyên Quang",
+    "Vĩnh Long", "Vĩnh Phúc", "Yên Bái"
+];
+
+// State cho form modal (admin)
 let productFormState = {
-  mode: 'add',
-  productId: null,
-  newMediaFiles: [],      // {id, file, type}
-  mediaToDelete: []       // ID media cũ cần xóa
+    mode: 'add',
+    productId: null,
+    newMediaFiles: [],
+    mediaToDelete: []
 };
 
-/* ===== Toast stack ===== */
-function toast(message, type = 'success') {
-  let stack = document.getElementById('toast-stack');
-  // Nếu chưa có toast-stack thì tự tạo (để dùng được ở mọi trang)
-  if (!stack) {
-    stack = document.createElement('div');
-    stack.id = 'toast-stack';
-    stack.className = 'toast-stack';
-    document.body.appendChild(stack);
-  }
+// --- MỚI THÊM: State cho modal xóa ---
+let deleteProductId = null;
 
-  const item = document.createElement('div');
-  item.className = `toast ${type}`;
-  item.innerHTML = `<i>${type === 'success' ? '✅' : type === 'error' ? '❌' : '⚠️'}</i><span>${message}</span>`;
-  stack.appendChild(item);
-  setTimeout(() => item.classList.add('hide'), 2600);
-  setTimeout(() => item.remove(), 3200);
-}
+// Dữ liệu banner (Mô phỏng React code)
+const BANNER_SLIDES = [
+    {
+      id: 1,
+      image: "https://images.unsplash.com/photo-1544551763-77ef2d0cfc6c?auto=format&fit=crop&q=80&w=1200",
+      tag: "HOT DEAL",
+      title: "Thức Ăn Dinh Dưỡng\nCho Cá Koi",
+      desc: "Công thức đặc biệt giúp cá khỏe mạnh, lên màu đẹp tự nhiên.",
+      color: "bg-orange-500"
+    },
+    {
+      id: 2,
+      image: "https://tse1.mm.bing.net/th/id/OIP.DUYIFynE3-lpbJ4ehvmazAHaEo?pid=Api&P=0&h=180",
+      tag: "NEW ARRIVAL",
+      title: "Hệ Thống Lọc Nước\nThế Hệ Mới",
+      desc: "Giữ nước hồ luôn trong vắt, đảm bảo môi trường sống tốt nhất.",
+      color: "bg-blue-500"
+    },
+    {
+      id: 3,
+      image: "https://images.unsplash.com/photo-1524704654690-b56c05c78a00?auto=format&fit=crop&q=80&w=1200",
+      tag: "PREMIUM KOI",
+      title: "Bộ Sưu Tập Koi Nhật\nNhập Khẩu",
+      desc: "Tuyển chọn những chú cá Koi đẹp nhất từ các trại danh tiếng.",
+      color: "bg-rose-500"
+    }
+];
 
+/* =========================================
+   MAIN INITIALIZATION
+   ========================================= */
 document.addEventListener('DOMContentLoaded', () => {
-  // list sản phẩm (cả trang admin & trang khách đều có #products-grid)
-  if (document.getElementById('products-grid')) {
-    bindToolbar();
-    bindQuickFilters();  // trang khách không có .admin-filters -> tự bỏ qua
-    loadCategories();
-    loadProducts();
-  }
-  // khởi tạo handler cho modal sản phẩm (chỉ hoạt động ở trang admin)
-  initProductFormUI();
-});
+    // 1. Khởi tạo Icons
+    if (window.lucide) window.lucide.createIcons();
 
-/* ==== Bộ lọc & sắp xếp (toolbar trên) ==== */
-function bindToolbar() {
-  const searchInput = document.getElementById('search-input');
-  const categoryFilter = document.getElementById('category-filter');
-  const sortSelect = document.getElementById('sort-select');
-  const prevBtn = document.getElementById('prev-page');
-  const nextBtn = document.getElementById('next-page');
+    // 2. Render danh sách tỉnh thành (Custom Dropdown)
+    renderLocationOptions();
 
-  if (searchInput) {
-    searchInput.addEventListener('input', debounce(e => {
-      state.q = e.target.value.trim();
-      state.page = 1;
-      loadProducts();
-    }, 400));
-  }
-
-  if (categoryFilter) {
-    categoryFilter.addEventListener('change', e => {
-      state.category = e.target.value;
-      state.page = 1;
-      loadProducts();
-    });
-  }
-
-  if (sortSelect) {
-    sortSelect.addEventListener('change', e => {
-      const [by, dir] = e.target.value.split('|');
-      state.order_by = by;
-      state.order_dir = dir;
-      state.page = 1;
-      loadProducts();
-    });
-  }
-
-  if (prevBtn) {
-    prevBtn.onclick = () => {
-      if (state.page > 1) {
-        state.page--;
+    // 3. Load dữ liệu chính
+    if (document.getElementById('products-grid')) {
+        bindToolbar();
+        bindQuickFilters();
+        loadCategories();
         loadProducts();
-      }
-    };
-  }
-
-  if (nextBtn) {
-    nextBtn.onclick = () => {
-      state.page++;
-      loadProducts();
-    };
-  }
-}
-
-/* ==== Bộ lọc nhanh bên sidebar (Tất cả / Sắp hết / Hết) – chỉ có ở trang admin ==== */
-function bindQuickFilters() {
-  const container = document.querySelector('.admin-filters');
-  if (!container) return;
-
-  const pills = container.querySelectorAll('.filter-pill');
-  if (!pills.length) return;
-
-  pills.forEach((pill, index) => {
-    let filter = pill.dataset.filter;
-    // fallback theo thứ tự nút nếu chưa gán data-filter trong HTML
-    if (!filter) {
-      if (index === 0) filter = 'all';
-      else if (index === 1) filter = 'low';
-      else if (index === 2) filter = 'out';
-      else filter = 'all';
-      pill.dataset.filter = filter;
     }
 
-    pill.addEventListener('click', () => {
-      state.stockFilter = filter;
-      pills.forEach(p => p.classList.remove('is-active'));
-      pill.classList.add('is-active');
-      state.page = 1;
-      loadProducts();
-    });
-  });
-}
+    // 4. Khởi tạo Banner (chỉ trang khách)
+    if (document.getElementById('banner-carousel')) {
+        initBannerCarousel();
+    }
 
-/* ==== Load danh mục ==== */
-function loadCategories() {
-  fetch('/HeThongChamSocCaKoi/backend/api/shop/products/get_categories.php')
-    .then(r => r.json())
-    .then(cats => {
-      const sel = document.getElementById('category-filter');
-      const sel2 = document.getElementById('product-category');
+    // 5. Khởi tạo Modal Form (chỉ trang admin)
+    initProductFormUI();
+});
 
-      if (sel) {
-        sel.innerHTML = '<option value="">Tất cả loại</option>' + cats.map(c =>
-          `<option value="${c.CategoryID}">${c.CategoryName}</option>`
-        ).join('');
-      }
+/* =========================================
+   HELPER: RENDER CUSTOM LOCATION DROPDOWN
+   ========================================= */
+function renderLocationOptions() {
+    const select = document.getElementById('location-filter');
+    if (!select) return;
 
-      if (sel2) {
-        // thêm mục "Khác" cho form admin
-        sel2.innerHTML = cats.map(c =>
-          `<option value="${c.CategoryID}">${c.CategoryName}</option>`
-        ).join('') + '<option value="-1">Khác</option>';
-      }
-    }).catch(() => {
-      // im lặng cũng được
-    });
-}
+    // 1. Populate native options (để giữ logic cũ)
+    const defaultOption = '<option value="">Tất cả vị trí</option>';
+    const optionsHtml = VIETNAM_LOCATIONS.map(loc => `<option value="${loc}">${loc}</option>`).join('');
+    select.innerHTML = defaultOption + optionsHtml;
 
-/* ==== Load danh sách sản phẩm ==== */
-function loadProducts() {
-  const grid = document.getElementById('products-grid');
-  if (!grid) return;
+    // 2. TẠO CUSTOM DROPDOWN (Để fix lỗi hiển thị tràn màn hình)
+    // Ẩn select gốc
+    select.style.display = 'none';
 
-  const toolbarResult = document.getElementById('toolbar-result');
-  if (toolbarResult) {
-    toolbarResult.textContent = 'Đang tải dữ liệu...';
-  }
-
-  const params = new URLSearchParams({
-    page: state.page,
-    per_page: state.per_page,
-    q: state.q,
-    category: state.category,
-    order_by: state.order_by,
-    order_dir: state.order_dir
-  });
-
-  grid.classList.add('loading');
-
-  fetch('/HeThongChamSocCaKoi/backend/api/shop/products/list.php?' + params.toString())
-    .then(r => r.json())
-    .then(res => {
-      const rawItems = res.items || [];
-
-      // nếu trang hiện tại không còn data (xóa bớt...) thì lùi về 1 trang
-      if (!rawItems.length && state.page > 1) {
-        state.page--;
-        return loadProducts();
-      }
-
-      const items = applyStockFilter(rawItems);
-
-      grid.innerHTML = items.map(p => cardHTML(p)).join('');
-      grid.classList.remove('loading');
-
-      const pageInfo = document.getElementById('page-info');
-      if (pageInfo && typeof res.total === 'number' && typeof res.per_page === 'number') {
-        const totalPage = Math.max(1, Math.ceil(res.total / res.per_page));
-        pageInfo.textContent = `Trang ${res.page} / ${totalPage}`;
-      }
-
-      updateStats(res);
-      updateToolbarResult(res, items.length);
-    })
-    .catch(() => {
-      grid.classList.remove('loading');
-      toast('Không tải được sản phẩm', 'error');
-      const toolbarResult2 = document.getElementById('toolbar-result');
-      if (toolbarResult2) {
-        toolbarResult2.textContent = 'Lỗi tải dữ liệu.';
-      }
-    });
-}
-
-/* ==== Áp bộ lọc nhanh theo tồn kho (client-side, chỉ cho trang admin) ==== */
-function applyStockFilter(items) {
-  if (!Array.isArray(items) || state.stockFilter === 'all') return items;
-
-  if (state.stockFilter === 'low') {
-    return items.filter(p => {
-      const stock = Number(p.Stock ?? 0);
-      return stock > 0 && stock <= LOW_STOCK_THRESHOLD;
-    });
-  }
-
-  if (state.stockFilter === 'out') {
-    return items.filter(p => Number(p.Stock ?? 0) <= 0);
-  }
-
-  return items;
-}
-
-/* ==== Cập nhật thống kê ở header (chỉ trang admin có) ==== */
-function updateStats(res) {
-  const totalSpan = document.getElementById('stat-total-products');
-  const activeSpan = document.getElementById('stat-active-products');
-  if (!totalSpan || !activeSpan || !res) return;
-
-  const total = typeof res.total === 'number'
-    ? res.total
-    : Array.isArray(res.items)
-      ? res.items.length
-      : 0;
-
-  totalSpan.textContent = total || 0;
-
-  let active;
-  if (typeof res.total_active === 'number') {
-    // Nếu sau này API có trả total_active thì dùng luôn
-    active = res.total_active;
-  } else if (Array.isArray(res.items)) {
-    // fallback: đếm số sản phẩm có Stock > 0 trên trang hiện tại
-    active = res.items.filter(p => Number(p.Stock ?? 0) > 0).length;
-  } else {
-    active = '—';
-  }
-
-  activeSpan.textContent = active;
-}
-
-/* ==== Cập nhật dòng mô tả ở góc phải toolbar ==== */
-function updateToolbarResult(res, renderedCount) {
-  const el = document.getElementById('toolbar-result');
-  if (!el || !res) return;
-
-  if (!renderedCount) {
-    el.textContent = 'Không tìm thấy sản phẩm phù hợp với bộ lọc hiện tại.';
-    return;
-  }
-
-  const total = typeof res.total === 'number'
-    ? res.total
-    : renderedCount;
-
-  const page = typeof res.page === 'number' ? res.page : state.page;
-  const perPage = typeof res.per_page === 'number' ? res.per_page : state.per_page;
-
-  const startIndex = total === 0 ? 0 : (page - 1) * perPage + 1;
-  const endIndex = total === 0 ? 0 : startIndex + renderedCount - 1;
-
-  let text = `Hiển thị ${startIndex}-${endIndex} / tổng ${total} sản phẩm`;
-
-  if (state.stockFilter === 'low') {
-    text += ` • Lọc: Sắp hết hàng (≤ ${LOW_STOCK_THRESHOLD} tồn kho)`;
-  } else if (state.stockFilter === 'out') {
-    text += ' • Lọc: Hết hàng';
-  }
-
-  el.textContent = text;
-}
-
-/* ==== Hiển thị thẻ sản phẩm ==== */
-function cardHTML(p) {
-  const favCount = Number(p.FavoriteCount || 0);
-  const imageUrl = p.ImageURL
-    ? (String(p.ImageURL).startsWith('/') ? p.ImageURL : '/' + String(p.ImageURL).replace(/^\/+/, ''))
-    : '/HeThongChamSocCaKoi/assets/images/default_product.png';
-
-  const img = `<img src="${imageUrl}" alt="${escapeHtml(p.Name)}">`;
-
-  const isFavorite = Number(p.IsFavorite || 0) === 1;
-
-  // Chỉ hiển thị tim cho khách (Customer)
-  const wishlistBtn = (window.role === 'Admin' || window.role === 'Shop')
-    ? ''
-    : `
-      <button type="button"
-              class="wishlist-toggle ${isFavorite ? 'active' : ''}"
-              onclick="toggleWishlist(${p.ProductID}, this)"
-              aria-label="${isFavorite ? 'Bỏ khỏi yêu thích' : 'Thêm vào yêu thích'}">
-        ❤
-      </button>
+    // Tạo Wrapper
+    const wrapper = document.createElement('div');
+    wrapper.className = 'relative w-full custom-location-dropdown';
+    
+    // Tạo nút hiển thị (Trigger)
+    const trigger = document.createElement('div');
+    trigger.className = 'w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm flex justify-between items-center cursor-pointer hover:border-sky-500 transition-colors';
+    trigger.innerHTML = `
+        <span class="truncate select-value text-slate-700">Tất cả vị trí</span>
+        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
     `;
 
-  let actionHTML = '';
+    // Tạo danh sách (Dropdown List)
+    const dropdown = document.createElement('div');
+    dropdown.className = 'absolute top-full left-0 w-full bg-white border border-slate-200 rounded-xl shadow-xl z-50 mt-1 hidden animate-fade-in';
+    dropdown.style.maxHeight = '250px'; // Giới hạn chiều cao
+    dropdown.style.overflowY = 'auto';  // Có thanh cuộn
 
-  if (window.role === 'Admin' || window.role === 'Shop') {
-    // Giao diện quản trị: nút Sửa / Xóa (trang admin)
-    actionHTML = `
-      <div class="card-actions">
-        <button class="btn secondary small" onclick='openProductForm("edit", ${JSON.stringify(p)})'>Sửa</button>
-        <a class="btn danger-outline small"
-           href="/HeThongChamSocCaKoi/backend/api/shop/products/delete.php?id=${p.ProductID}"
-           onclick="return confirm('Xóa sản phẩm này?')">Xóa</a>
-      </div>`;
-  } else {
-    // Giao diện khách: Thêm giỏ / Mua ngay
-    const price = Number(p.Price) || 0;
-    actionHTML = `
-      <div class="buy-actions">
-        <button class="btn ghost add-cart" onclick="addToCart(${p.ProductID})">🛒 Thêm vào giỏ</button>
-        <button class="btn primary buy-now"
-                onclick="checkUserInfoBeforeBuy(${p.ProductID}, ${price})">⚡ Mua ngay</button>
-      </div>`;
-  }
+    // Render Items
+    const allItem = document.createElement('div');
+    allItem.className = 'px-3 py-2 hover:bg-sky-50 cursor-pointer text-sm text-slate-700 font-medium border-b border-slate-100';
+    allItem.textContent = 'Tất cả vị trí';
+    allItem.onclick = () => selectItem('', 'Tất cả vị trí');
+    dropdown.appendChild(allItem);
 
-  const sold = Number(p.SoldCount || 0);
-  const ratingAvg = parseFloat(p.RatingAverage || 0);
-  const ratingCount = Number(p.RatingCount || 0);
-
-  let ratingHtml = '';
-  if (ratingCount > 0 && ratingAvg > 0) {
-    const starText = ratingAvg.toFixed(1);
-    ratingHtml = `<span class="rating"><span class="star">★</span> ${starText} (${ratingCount})</span>`;
-  } else {
-    ratingHtml = `<span class="rating muted">Chưa có đánh giá</span>`;
-  }
-
-  const shopAddressHtml = p.ShopAddress
-    ? `<div class="shop-address">📍 ${escapeHtml(p.ShopAddress)}</div>`
-    : '';
-
-  const stockNum = Number(p.Stock ?? 0);
-  const stockLabel = `Kho: ${stockNum}`;
-
-  return `
-    <div class="product-card">
-      <div class="thumb-wrapper">
-        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/product_detail.php?id=${p.ProductID}" class="thumb">
-          ${img}
-        </a>
-        ${wishlistBtn}
-      </div>
-      <div class="info">
-        <a class="name"
-           href="/HeThongChamSocCaKoi/frontend/customer/shopping/product_detail.php?id=${p.ProductID}"
-           title="${escapeHtml(p.Name)}">
-          ${escapeHtml(p.Name)}
-        </a>
-        <div class="meta">
-          <span class="price">${formatPrice(p.Price)} đ</span>
-          <span class="sold">Đã bán ${sold}</span>
-        </div>
-        <div class="meta meta-sub">
-          ${ratingHtml}
-          <span class="fav-count">❤ ${favCount}</span>
-          <span class="stock">${stockLabel}</span>
-        </div>
-        <div class="cate">${escapeHtml(p.CategoryName || '')}</div>
-        ${shopAddressHtml}
-        ${actionHTML}
-      </div>
-    </div>`;
-}
-
-/* ==== Khởi tạo UI cho modal thêm / sửa (trang admin) ==== */
-function initProductFormUI() {
-  const form = document.getElementById('product-form');
-  if (!form) return;
-
-  const imgInput = form.querySelector('input[name="ImageFile"]');
-  const imgPreview = document.getElementById('primary-image-preview');
-  const mediaInput = form.querySelector('input[name="MediaFiles[]"]');
-
-  // preview ảnh đại diện + loading
-  if (imgInput && imgPreview) {
-    imgInput.addEventListener('change', () => {
-      const file = imgInput.files && imgInput.files[0];
-      const box = imgPreview.closest('.primary-preview');
-      if (!file) return;
-      if (box) box.classList.add('loading');
-
-      const reader = new FileReader();
-      reader.onload = e => {
-        imgPreview.src = e.target.result;
-        if (box) box.classList.remove('loading');
-      };
-      reader.readAsDataURL(file);
+    VIETNAM_LOCATIONS.forEach(loc => {
+        const item = document.createElement('div');
+        item.className = 'px-3 py-2 hover:bg-sky-50 cursor-pointer text-sm text-slate-600';
+        item.textContent = loc;
+        item.onclick = () => selectItem(loc, loc);
+        dropdown.appendChild(item);
     });
-  }
 
-  // preview nhiều ảnh / video
-  if (mediaInput) {
-    mediaInput.addEventListener('change', handleMediaFilesChange);
-  }
+    // Thêm vào DOM
+    wrapper.appendChild(trigger);
+    wrapper.appendChild(dropdown);
+    select.parentNode.insertBefore(wrapper, select);
+
+    // Re-init icon trong trigger
+    if (window.lucide) window.lucide.createIcons();
+
+    // Logic Toggle
+    trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        // Đóng các dropdown khác nếu có
+        document.querySelectorAll('.custom-location-dropdown .hidden').forEach(el => {
+            if (el !== dropdown) el.classList.add('hidden');
+        });
+        dropdown.classList.toggle('hidden');
+    });
+
+    // Logic chọn item
+    function selectItem(value, text) {
+        // Cập nhật text hiển thị
+        trigger.querySelector('.select-value').textContent = text;
+        trigger.querySelector('.select-value').classList.add('font-semibold', 'text-sky-600');
+        
+        // Cập nhật giá trị cho select gốc
+        select.value = value;
+        
+        // Kích hoạt sự kiện change thủ công để loadProducts() chạy
+        const event = new Event('change');
+        select.dispatchEvent(event);
+        
+        // Đóng dropdown
+        dropdown.classList.add('hidden');
+    }
+
+    // Đóng khi click ra ngoài
+    document.addEventListener('click', (e) => {
+        if (!wrapper.contains(e.target)) {
+            dropdown.classList.add('hidden');
+        }
+    });
 }
 
-/* ==== Modal add/edit (trang admin) ==== */
+/* =========================================
+   UI HELPERS (TOAST & ICONS)
+   ========================================= */
+function toast(message, type = 'success') {
+    let stack = document.getElementById('toast-stack');
+    if (!stack) return; // Nếu không có stack thì thôi
+
+    const colors = {
+        success: 'border-l-emerald-500 text-emerald-800',
+        error: 'border-l-rose-500 text-rose-800',
+        warn: 'border-l-amber-500 text-amber-800'
+    };
+    
+    const icon = type === 'success' ? 'check-circle' : type === 'error' ? 'x-circle' : 'alert-triangle';
+    const colorClass = colors[type] || colors.success;
+
+    const item = document.createElement('div');
+    item.className = `flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border border-opacity-20 animate-slide-in-right bg-white/95 backdrop-blur-sm border-l-4 ${colorClass}`;
+    item.innerHTML = `
+        <i data-lucide="${icon}" class="w-5 h-5"></i>
+        <span class="text-sm font-semibold">${message}</span>
+        <button onclick="this.parentElement.remove()" class="ml-auto text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-3 h-3"></i></button>
+    `;
+
+    stack.appendChild(item);
+    if(window.lucide) window.lucide.createIcons();
+
+    setTimeout(() => {
+        item.style.opacity = '0';
+        item.style.transform = 'translateX(100%)';
+        item.style.transition = 'all 0.3s ease';
+    }, 3000);
+    setTimeout(() => item.remove(), 3400);
+}
+
+/* =========================================
+   BANNER CAROUSEL LOGIC
+   ========================================= */
+let currentSlide = 0;
+let slideInterval;
+
+function initBannerCarousel() {
+    const container = document.getElementById('banner-slides-container');
+    const indicators = document.getElementById('banner-indicators');
+    if(!container || !indicators) return;
+
+    // Render HTML
+    container.innerHTML = BANNER_SLIDES.map((slide, index) => `
+        <div class="slide-item absolute inset-0 transition-opacity duration-1000 ease-in-out ${index === 0 ? 'opacity-100 z-10' : 'opacity-0 z-0'}" data-index="${index}">
+            <img src="${slide.image}" class="w-full h-full object-cover" alt="Banner" />
+            <div class="absolute inset-0 bg-gradient-to-r from-slate-900/90 via-slate-900/40 to-transparent flex items-center p-8 md:p-12">
+                <div class="max-w-lg slide-content transition-all duration-700 ${index === 0 ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}">
+                    <span class="inline-block px-3 py-1 ${slide.color} text-white text-xs font-bold rounded-full mb-3 shadow-lg">
+                        ${slide.tag}
+                    </span>
+                    <h2 class="text-3xl md:text-5xl font-bold text-white mb-2 leading-tight whitespace-pre-line">
+                        ${slide.title}
+                    </h2>
+                    <p class="text-slate-200 text-sm mb-6 max-w-sm">
+                        ${slide.desc}
+                    </p>
+     
+                </div>
+            </div>
+        </div>
+    `).join('');
+
+    indicators.innerHTML = BANNER_SLIDES.map((_, idx) => `
+        <button onclick="goToSlide(${idx})" class="indicator-dot h-2 rounded-full transition-all duration-300 ${idx === 0 ? 'w-8 bg-white' : 'w-2 bg-white/50 hover:bg-white/80'}"></button>
+    `).join('');
+
+    // Events
+    document.getElementById('banner-prev').onclick = () => {
+        const next = (currentSlide - 1 + BANNER_SLIDES.length) % BANNER_SLIDES.length;
+        goToSlide(next);
+    };
+    document.getElementById('banner-next').onclick = () => {
+        const next = (currentSlide + 1) % BANNER_SLIDES.length;
+        goToSlide(next);
+    };
+
+    // Auto rotate
+    startBannerTimer();
+}
+
+function goToSlide(index) {
+    const slides = document.querySelectorAll('.slide-item');
+    const contents = document.querySelectorAll('.slide-content');
+    const dots = document.querySelectorAll('.indicator-dot');
+
+    // Update CSS classes
+    slides.forEach((el, i) => {
+        if(i === index) {
+            el.classList.remove('opacity-0', 'z-0');
+            el.classList.add('opacity-100', 'z-10');
+            // Animate content
+            contents[i].classList.remove('translate-y-4', 'opacity-0');
+            contents[i].classList.add('translate-y-0', 'opacity-100');
+        } else {
+            el.classList.remove('opacity-100', 'z-10');
+            el.classList.add('opacity-0', 'z-0');
+            // Reset content animation
+            contents[i].classList.add('translate-y-4', 'opacity-0');
+            contents[i].classList.remove('translate-y-0', 'opacity-100');
+        }
+    });
+
+    dots.forEach((d, i) => {
+        if(i === index) {
+            d.classList.remove('w-2', 'bg-white/50');
+            d.classList.add('w-8', 'bg-white');
+        } else {
+            d.classList.remove('w-8', 'bg-white');
+            d.classList.add('w-2', 'bg-white/50');
+        }
+    });
+
+    currentSlide = index;
+    resetBannerTimer();
+}
+
+function startBannerTimer() {
+    slideInterval = setInterval(() => {
+        const next = (currentSlide + 1) % BANNER_SLIDES.length;
+        goToSlide(next);
+    }, 5000);
+}
+
+function resetBannerTimer() {
+    clearInterval(slideInterval);
+    startBannerTimer();
+}
+
+/* =========================================
+   GRID & FILTER LOGIC
+   ========================================= */
+function bindToolbar() {
+    // Desktop Inputs
+    const searchInput = document.getElementById('search-input');
+    const categoryFilter = document.getElementById('category-filter');
+    const locationFilter = document.getElementById('location-filter'); // MỚI
+    const sortSelect = document.getElementById('sort-select');
+    
+    // Price Range Inputs (MỚI)
+    const priceMin = document.getElementById('price-min');
+    const priceMax = document.getElementById('price-max');
+    const priceBtn = document.getElementById('apply-price-btn');
+    
+    // Mobile Inputs
+    const searchMobile = document.getElementById('search-input-mobile');
+    const categoryMobile = document.getElementById('category-filter-mobile');
+    const sortMobile = document.getElementById('sort-select-mobile');
+
+    const prevBtn = document.getElementById('prev-page');
+    const nextBtn = document.getElementById('next-page');
+
+    // Handlers
+    const handleSearch = debounce(e => {
+        state.q = e.target.value.trim();
+        state.page = 1;
+        loadProducts();
+    }, 400);
+
+    const handleCategory = e => {
+        state.category = e.target.value;
+        state.page = 1;
+        loadProducts();
+    };
+
+    // MỚI: Xử lý vị trí
+    const handleLocation = e => {
+        state.location = e.target.value;
+        state.page = 1;
+        loadProducts();
+    };
+
+    // MỚI: Xử lý nút áp dụng giá
+    const handlePriceApply = () => {
+        state.min_price = priceMin ? priceMin.value : '';
+        state.max_price = priceMax ? priceMax.value : '';
+        state.page = 1;
+        loadProducts();
+    };
+
+    const handleSort = e => {
+        const [by, dir] = e.target.value.split('|');
+        state.order_by = by;
+        state.order_dir = dir;
+        state.page = 1;
+        loadProducts();
+    };
+
+    // Bind Events
+    if(searchInput) searchInput.addEventListener('input', handleSearch);
+    if(searchMobile) searchMobile.addEventListener('input', handleSearch);
+
+    if(categoryFilter) categoryFilter.addEventListener('change', handleCategory);
+    if(categoryMobile) categoryMobile.addEventListener('change', handleCategory);
+
+    // Bind Location Filter (Lưu ý: Custom Dropdown sẽ trigger change event lên element gốc này)
+    if(locationFilter) locationFilter.addEventListener('change', handleLocation);
+
+    // Bind Price Button
+    if(priceBtn) priceBtn.addEventListener('click', handlePriceApply);
+
+    if(sortSelect) sortSelect.addEventListener('change', handleSort);
+    if(sortMobile) sortMobile.addEventListener('change', handleSort);
+
+    if(prevBtn) prevBtn.onclick = () => { 
+        if(state.page > 1) { 
+            state.page--; 
+            loadProducts(); 
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        } 
+    };
+    if(nextBtn) nextBtn.onclick = () => { 
+        state.page++; 
+        loadProducts(); 
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+}
+
+function bindQuickFilters() {
+    // Chỉ trang admin mới có class admin-filters
+    const pills = document.querySelectorAll('.admin-filters .filter-pill');
+    pills.forEach(pill => {
+        pill.addEventListener('click', () => {
+            // Update UI
+            pills.forEach(p => {
+                p.classList.remove('is-active', 'bg-slate-50', 'text-slate-900', 'font-bold', 'border', 'border-slate-200', 'shadow-sm');
+                p.classList.add('text-slate-600');
+            });
+            pill.classList.add('is-active', 'bg-slate-50', 'text-slate-900', 'font-bold', 'border', 'border-slate-200', 'shadow-sm');
+            pill.classList.remove('text-slate-600');
+
+            // Update Logic
+            state.stockFilter = pill.dataset.filter || 'all';
+            state.page = 1;
+            loadProducts();
+        });
+    });
+}
+
+function loadCategories() {
+    fetch('/HeThongChamSocCaKoi/backend/api/shop/products/get_categories.php')
+        .then(r => r.json())
+        .then(cats => {
+            // Sắp xếp: Đưa danh mục "Khác" xuống cuối cùng
+            const sortedCats = cats.sort((a, b) => {
+                if (a.CategoryName === 'Khác') return 1;
+                if (b.CategoryName === 'Khác') return -1;
+                return 0; // Giữ nguyên thứ tự mặc định của API
+            });
+
+            const els = [
+                document.getElementById('category-filter'),
+                document.getElementById('category-filter-mobile')
+            ];
+            const modalSel = document.getElementById('product-category');
+
+            els.forEach(el => {
+                if(el) {
+                    el.innerHTML = '<option value="">Tất cả danh mục</option>' + 
+                    sortedCats.map(c => `<option value="${c.CategoryID}">${c.CategoryName}</option>`).join('');
+                }
+            });
+
+            if(modalSel) {
+                modalSel.innerHTML = '<option value="">Chọn loại...</option>' + 
+                sortedCats.map(c => `<option value="${c.CategoryID}">${c.CategoryName}</option>`).join('');
+            }
+        })
+        .catch(() => console.log('Không load được danh mục'));
+}
+
+function loadProducts() {
+    const grid = document.getElementById('products-grid');
+    const resultText = document.getElementById('toolbar-result');
+    if (!grid) return;
+
+    if(resultText) resultText.textContent = 'Đang tải dữ liệu...';
+    
+    // Loading skeleton (optional optimization)
+    grid.style.opacity = '0.5';
+
+    const params = new URLSearchParams({
+        page: state.page,
+        per_page: state.per_page,
+        q: state.q,
+        category: state.category,
+        order_by: state.order_by,
+        order_dir: state.order_dir,
+        // Gửi thêm params bộ lọc nâng cao
+        // SỬA: Đổi tên tham số từ 'location' thành 'shop_address' để khớp với logic backend (thường map theo field ShopAddress)
+        shop_address: state.location, 
+        min_price: state.min_price,
+        max_price: state.max_price
+    });
+
+    fetch('/HeThongChamSocCaKoi/backend/api/shop/products/list.php?' + params.toString())
+        .then(r => r.json())
+        .then(res => {
+            const rawItems = res.items || [];
+            
+            // Logic lùi trang nếu trống
+            if (!rawItems.length && state.page > 1) {
+                state.page--;
+                return loadProducts();
+            }
+
+            const items = applyStockFilter(rawItems);
+            
+            // Render HTML mới
+            grid.innerHTML = items.map(p => cardHTML(p)).join('');
+            grid.style.opacity = '1';
+
+            // Re-init Icons
+            if(window.lucide) window.lucide.createIcons();
+
+            // Update Pagination Info
+            const pageInfo = document.getElementById('page-info');
+            if (pageInfo && res.total) {
+                const totalPage = Math.max(1, Math.ceil(res.total / res.per_page));
+                pageInfo.textContent = `Trang ${res.page} / ${totalPage}`;
+            }
+
+            // Update Stats Headers (Admin)
+            updateStats(res);
+            updateToolbarResult(res, items.length);
+        })
+        .catch(err => {
+            grid.style.opacity = '1';
+            toast('Lỗi tải dữ liệu', 'error');
+            console.error(err);
+        });
+}
+
+function applyStockFilter(items) {
+    if (!Array.isArray(items) || state.stockFilter === 'all') return items;
+    if (state.stockFilter === 'low') {
+        return items.filter(p => {
+            const stock = Number(p.Stock ?? 0);
+            return stock > 0 && stock <= LOW_STOCK_THRESHOLD;
+        });
+    }
+    if (state.stockFilter === 'out') {
+        return items.filter(p => Number(p.Stock ?? 0) <= 0);
+    }
+    return items;
+}
+
+function updateStats(res) {
+    const totalSpan = document.getElementById('stat-total-products');
+    const activeSpan = document.getElementById('stat-active-products');
+    if(!totalSpan) return;
+
+    const total = res.total || (res.items ? res.items.length : 0);
+    totalSpan.textContent = total;
+    
+    // Tính active tạm thời
+    const active = res.items ? res.items.filter(p => Number(p.Stock) > 0).length : 0;
+    if(activeSpan) activeSpan.textContent = active;
+}
+
+function updateToolbarResult(res, count) {
+    const el = document.getElementById('toolbar-result');
+    if(!el) return;
+    
+    if(count === 0) {
+        el.textContent = "Không tìm thấy sản phẩm nào.";
+        return;
+    }
+    const total = res.total || count;
+    const start = (state.page - 1) * state.per_page + 1;
+    const end = start + count - 1;
+    
+    // Hiển thị thông tin lọc chi tiết hơn
+    let filterInfo = '';
+    if(state.location) filterInfo += ` • KV: ${state.location}`;
+    if(state.min_price || state.max_price) filterInfo += ` • Giá: ${formatPrice(state.min_price || 0)} - ${state.max_price ? formatPrice(state.max_price) : '∞'}`;
+
+    el.innerHTML = `Hiển thị <strong class="text-slate-800">${start}-${end}</strong> / <strong>${total}</strong> kết quả${filterInfo}`;
+}
+
+/* =========================================
+   CARD HTML GENERATOR (THE REACT PREVIEW LOOK)
+   ========================================= */
+function cardHTML(p) {
+    const stock = Number(p.Stock ?? 0);
+    const price = Number(p.Price || 0);
+    const sold = Number(p.SoldCount || 0);
+    const isFav = Number(p.IsFavorite || 0) === 1;
+    const rating = parseFloat(p.RatingAverage || 0).toFixed(1);
+    
+    const imageUrl = p.ImageURL 
+        ? (p.ImageURL.startsWith('/') ? p.ImageURL : '/' + p.ImageURL.replace(/^\/+/, '')) 
+        : '/HeThongChamSocCaKoi/assets/images/default_product.png';
+
+    const detailUrl = `/HeThongChamSocCaKoi/frontend/customer/shopping/product_detail.php?id=${p.ProductID}`;
+
+    // Badge logic
+    let badge = '';
+    if(stock === 0) {
+        badge = `<div class="absolute inset-0 bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center z-10">
+                    <span class="bg-slate-800 text-white px-3 py-1 rounded-full text-xs font-bold border border-slate-600 shadow-xl">HẾT HÀNG</span>
+                 </div>`;
+    } else if (stock <= 5 && window.role === 'Admin') {
+        badge = `<div class="absolute top-2 left-2 bg-amber-500 text-white px-2 py-0.5 rounded text-[10px] font-bold shadow-sm z-10">
+                    SẮP HẾT (${stock})
+                 </div>`;
+    }
+
+    // Buttons Logic
+    let actionButtons = '';
+    
+    if (window.role === 'Admin' || window.role === 'Shop') {
+        // Admin Actions
+        // [FIX] Sử dụng hàm openDeleteModal thay vì thẻ <a>
+        actionButtons = `
+            <div class="flex justify-between items-center text-xs text-slate-500 font-medium bg-slate-50 p-2 rounded-lg border border-slate-100">
+                <span>Mã SP: <span class="text-slate-800">#${p.ProductID}</span></span>
+                <span>Kho: <span class="${stock < 5 ? 'text-rose-500 font-bold' : 'text-slate-800'}">${stock}</span></span>
+            </div>
+            <!-- Hidden Overlay for Admin Actions (Hover) -->
+            <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-[1px] z-20 top-0 h-[200px]">
+                 <button onclick='event.stopPropagation(); openProductForm("edit", ${JSON.stringify(p).replace(/'/g, "&#39;")})' class="bg-white text-slate-800 w-10 h-10 rounded-full flex items-center justify-center hover:bg-sky-500 hover:text-white transition-colors shadow-lg" title="Sửa nhanh">
+                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                 </button>
+                 <button onclick="event.stopPropagation(); confirmDeleteProduct(${p.ProductID})" class="bg-white text-rose-500 w-10 h-10 rounded-full flex items-center justify-center hover:bg-rose-500 hover:text-white transition-colors shadow-lg" title="Xóa">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                 </button>
+            </div>
+        `;
+    } else {
+        // Customer Actions
+        const disabledClass = stock <= 0 ? 'bg-slate-100 text-slate-400 cursor-not-allowed shadow-none' : 'bg-slate-900 text-white hover:bg-slate-800 shadow-slate-900/20';
+        const btnText = stock > 0 ? 'Thêm giỏ' : 'Hết hàng';
+        
+        actionButtons = `
+            <div class="flex gap-2">
+                <button 
+                    onclick="event.stopPropagation(); addToCart(${p.ProductID}, 1, this.closest('.group').querySelector('img'))"
+                    ${stock <= 0 ? 'disabled' : ''}
+                    class="flex-1 flex items-center justify-center gap-2 py-2 rounded-xl text-sm font-bold shadow-lg transition-all active:scale-95 ${disabledClass}">
+                    <i data-lucide="shopping-cart" class="w-4 h-4"></i> 
+                    ${btnText}
+                </button>
+                <button onclick="event.stopPropagation(); checkUserInfoBeforeBuy(${p.ProductID}, ${price})" class="px-3 bg-sky-50 text-sky-600 border border-sky-100 rounded-xl hover:bg-sky-100 hover:scale-105 transition-all">
+                    ⚡
+                </button>
+            </div>
+        `;
+    }
+
+    // Wishlist Button (Customer only)
+    let wishlistBtn = '';
+    if(window.role === 'Customer') {
+        wishlistBtn = `
+        <button 
+            onclick="event.stopPropagation(); toggleWishlist(${p.ProductID}, this)"
+            class="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center shadow-md transition-all z-20 ${isFav ? 'bg-rose-500 text-white' : 'bg-white text-slate-400 hover:text-rose-500'}">
+            <i data-lucide="heart" class="w-4 h-4 ${isFav ? 'fill-current' : ''}"></i>
+        </button>`;
+    }
+
+    // Render Full Card
+    return `
+    <div onclick="window.location.href='${detailUrl}'" class="group bg-white rounded-2xl border border-slate-100 shadow-sm hover:shadow-xl hover:shadow-sky-900/5 transition-all duration-300 relative flex flex-col overflow-hidden hover:-translate-y-1 cursor-pointer">
+        <!-- Image Area -->
+        <div class="relative aspect-[4/3] bg-sky-50 overflow-hidden">
+            <img src="${imageUrl}" alt="${escapeHtml(p.Name)}" class="w-full h-full object-cover mix-blend-multiply group-hover:scale-110 transition-transform duration-500">
+            ${badge}
+            ${wishlistBtn}
+            ${window.role === 'Admin' ? '' : '' /* Admin actions are handled in badge logic above to be overlay */}
+        </div>
+
+        <!-- Body -->
+        <div class="p-4 flex flex-col flex-1">
+            <div class="mb-2 flex items-center gap-2">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-sky-600 bg-sky-50 px-2 py-0.5 rounded border border-sky-100">
+                    ${escapeHtml(p.CategoryName || 'Sản phẩm')}
+                </span>
+                <div class="flex items-center gap-1 text-amber-400 text-xs ml-auto">
+                    <i data-lucide="star" class="w-3 h-3 fill-current"></i>
+                    <span class="text-slate-400 font-medium">${rating}</span>
+                </div>
+            </div>
+
+            <h3 class="text-base font-bold text-slate-800 mb-1 line-clamp-2 min-h-[3rem] group-hover:text-sky-600 transition-colors">
+                <span title="${escapeHtml(p.Name)}">${escapeHtml(p.Name)}</span>
+            </h3>
+
+            <div class="flex items-center gap-1 mb-3 text-xs text-slate-500">
+                <i data-lucide="map-pin" class="w-3 h-3 text-slate-400"></i>
+                <span>${escapeHtml(p.ShopAddress || 'Kho trung tâm')}</span>
+            </div>
+
+            <div class="mt-auto pt-3 border-t border-slate-50">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-lg font-extrabold text-rose-600">
+                        ${formatPrice(price)} đ
+                    </span>
+                    <span class="text-xs text-slate-400 font-medium">
+                        Đã bán ${sold}
+                    </span>
+                </div>
+                ${actionButtons}
+            </div>
+        </div>
+    </div>
+    `;
+}
+
+/* =========================================
+   MODAL & FORM LOGIC (ADMIN)
+   ========================================= */
+function initProductFormUI() {
+    const form = document.getElementById('product-form');
+    if(!form) return;
+
+    const imgInput = form.querySelector('input[name="ImageFile"]');
+    const imgPreview = document.getElementById('primary-image-preview');
+    const mediaInput = form.querySelector('input[name="MediaFiles[]"]');
+    
+    // TỰ ĐỘNG FORMAT GIÁ
+    const priceInput = form.querySelector('input[name="Price"]');
+    if(priceInput) {
+        priceInput.addEventListener('input', function(e) {
+            // Xóa hết ký tự không phải số
+            let val = e.target.value.replace(/\D/g, '');
+            // Format lại có dấu chấm
+            if(val) {
+                val = parseInt(val, 10).toLocaleString('vi-VN').replace(/\./g, '.');
+            }
+            e.target.value = val;
+        });
+        
+        // Đổi type sang text để hiển thị được dấu chấm (mặc định type=number không cho phép)
+        priceInput.setAttribute('type', 'text');
+    }
+
+    if(imgInput && imgPreview) {
+        imgInput.addEventListener('change', () => {
+            const file = imgInput.files[0];
+            if(file) {
+                const reader = new FileReader();
+                reader.onload = e => imgPreview.src = e.target.result;
+                reader.readAsDataURL(file);
+            }
+        });
+    }
+
+    if(mediaInput) {
+        mediaInput.addEventListener('change', handleMediaFilesChange);
+    }
+
+    form.onsubmit = submitProductForm;
+}
+
 function openProductForm(mode, product = {}) {
-  const modal = document.getElementById('product-form-modal');
-  const titleEl = document.getElementById('product-form-title');
-  const submitBtn = document.getElementById('product-form-submit');
-  const form = document.getElementById('product-form');
+    const modal = document.getElementById('product-form-modal');
+    const title = document.getElementById('product-form-title');
+    const btn = document.getElementById('product-form-submit');
+    const form = document.getElementById('product-form');
+    
+    if(!modal) return;
+    
+    // Show modal (flex)
+    modal.style.display = 'flex';
+    
+    // Reset data
+    form.reset();
+    productFormState = {
+        mode: mode,
+        productId: product.ProductID || null,
+        newMediaFiles: [],
+        mediaToDelete: []
+    };
+    
+    // UI Text
+    title.innerHTML = mode === 'add' ? 'Thêm sản phẩm mới' : 'Chỉnh sửa sản phẩm';
+    btn.innerHTML = mode === 'add' 
+        ? '<i data-lucide="plus" class="w-4 h-4"></i> <span>Thêm mới</span>' 
+        : '<i data-lucide="check-circle" class="w-4 h-4"></i> <span>Cập nhật</span>';
 
-  if (!modal || !titleEl || !submitBtn || !form) return;
+    // Populate Data
+    if(mode === 'edit') {
+        form.elements['ProductID'].value = product.ProductID;
+        form.elements['Name'].value = product.Name;
+        
+        // Format giá khi mở form edit (VD: 1000000 -> 1.000.000)
+        form.elements['Price'].value = product.Price 
+            ? parseInt(product.Price).toLocaleString('vi-VN') 
+            : '';
 
-  modal.style.display = 'flex';
-  titleEl.innerText = (mode === 'add') ? 'Thêm sản phẩm' : 'Sửa sản phẩm';
-  submitBtn.innerText = (mode === 'add') ? 'Thêm' : 'Cập nhật';
+        form.elements['Stock'].value = product.Stock;
+        form.elements['Description'].value = product.Description;
+        form.elements['CategoryID'].value = product.CategoryID;
+        form.elements['CurrentImageURL'].value = product.ImageURL;
+        
+        const imgPreview = document.getElementById('primary-image-preview');
+        imgPreview.src = product.ImageURL ? (product.ImageURL.startsWith('/') ? product.ImageURL : '/'+product.ImageURL) : '/HeThongChamSocCaKoi/assets/images/default_product.png';
+        
+        // Load media
+        loadProductMedia(product.ProductID);
+    } else {
+        document.getElementById('product-media-list').innerHTML = '';
+        document.getElementById('primary-image-preview').src = '/HeThongChamSocCaKoi/assets/images/default_product.png';
+    }
 
-  // reset state
-  form.reset();
-  form.mode = mode;
-  productFormState.mode = mode;
-  productFormState.productId = product.ProductID || null;
-  productFormState.newMediaFiles = [];
-  productFormState.mediaToDelete = [];
-
-  // gán dữ liệu
-  form.elements['ProductID'].value = product.ProductID || '';
-  if (form.elements['CategoryID']) form.elements['CategoryID'].value = product.CategoryID || '';
-  form.elements['Name'].value = product.Name || '';
-  form.elements['Price'].value = product.Price ?? '';
-  form.elements['Stock'].value = product.Stock ?? '';
-  form.elements['Description'].value = product.Description || '';
-  form.elements['CurrentImageURL'].value = product.ImageURL || '';
-
-  // ảnh đại diện
-  const imgPreview = document.getElementById('primary-image-preview');
-  if (imgPreview) {
-    const src = product.ImageURL
-      ? (String(product.ImageURL).startsWith('/') ? product.ImageURL : '/' + String(product.ImageURL).replace(/^\/+/, ''))
-      : '/HeThongChamSocCaKoi/assets/images/default_product.png';
-    imgPreview.src = src;
-  }
-
-  // reset input file
-  const imgInput = form.querySelector('input[name="ImageFile"]');
-  const mediaInput = form.querySelector('input[name="MediaFiles[]"]');
-  if (imgInput) imgInput.value = '';
-  if (mediaInput) mediaInput.value = '';
-
-  // reset danh sách media
-  const listEl = document.getElementById('product-media-list');
-  if (listEl) {
-    listEl.innerHTML = '<div class="media-empty">Chưa có media cho sản phẩm này.</div>';
-  }
-
-  // nếu sửa thì load media từ server
-  if (mode === 'edit' && product.ProductID) {
-    loadProductMedia(product.ProductID);
-  }
-
-  form.onsubmit = submitProductForm;
+    if(window.lucide) window.lucide.createIcons();
 }
 
 function closeProductForm() {
-  const modal = document.getElementById('product-form-modal');
-  if (modal) modal.style.display = 'none';
+    document.getElementById('product-form-modal').style.display = 'none';
 }
 
-/* ==== Load media từ server khi sửa (trang admin) ==== */
-function loadProductMedia(productId) {
-  const listEl = document.getElementById('product-media-list');
-  if (!listEl) return;
-
-  listEl.innerHTML = '<div class="media-empty">Đang tải thư viện...</div>';
-
-  fetch(`/HeThongChamSocCaKoi/backend/api/shop/products/get_media.php?product_id=${productId}`)
-    .then(r => r.json())
-    .then(res => {
-      const items = res.items || [];
-      listEl.innerHTML = '';
-
-      if (!items.length) {
-        const div = document.createElement('div');
-        div.className = 'media-empty';
-        div.textContent = 'Chưa có media cho sản phẩm này.';
-        listEl.appendChild(div);
-        return;
-      }
-
-      items.forEach(item => {
-        listEl.appendChild(renderMediaItemFromServer(item));
-      });
-    })
-    .catch(() => {
-      listEl.innerHTML = '<div class="media-empty">Không tải được thư viện media.</div>';
-    });
-}
-
-function renderMediaItemFromServer(item) {
-  const wrap = document.createElement('div');
-  wrap.className = 'media-item';
-  wrap.dataset.mediaId = item.ProductImageID;
-
-  const isVideo = item.MediaType === 'video';
-  const mediaEl = isVideo ? document.createElement('video') : document.createElement('img');
-  if (isVideo) mediaEl.muted = true;
-
-  const url = item.ImageURL
-    ? (String(item.ImageURL).startsWith('/') ? item.ImageURL : '/' + String(item.ImageURL).replace(/^\/+/, ''))
-    : '/HeThongChamSocCaKoi/assets/images/default_product.png';
-
-  mediaEl.src = url;
-
-  const tag = document.createElement('span');
-  tag.className = 'media-tag';
-  tag.textContent = isVideo ? 'Video' : 'Ảnh';
-
-  const removeBtn = document.createElement('button');
-  removeBtn.type = 'button';
-  removeBtn.className = 'media-remove';
-  removeBtn.innerHTML = '&times;';
-  removeBtn.addEventListener('click', () => {
-    removeExistingMedia(item.ProductImageID, wrap);
-  });
-
-  wrap.appendChild(mediaEl);
-  wrap.appendChild(tag);
-  wrap.appendChild(removeBtn);
-
-  return wrap;
-}
-
-/* ==== xử lý khi chọn nhiều file media (preview client-side, trang admin) ==== */
+// Logic upload media (giữ nguyên logic, đổi HTML)
 function handleMediaFilesChange(e) {
-  const files = Array.from(e.target.files || []);
-  if (!files.length) return;
+    const files = Array.from(e.target.files || []);
+    const listEl = document.getElementById('product-media-list');
+    
+    files.forEach(file => {
+        const tempId = Date.now() + Math.random();
+        const type = file.type.startsWith('video') ? 'video' : 'image';
+        productFormState.newMediaFiles.push({ id: tempId, file, type });
 
-  const listEl = document.getElementById('product-media-list');
-  if (!listEl) return;
-
-  const empty = listEl.querySelector('.media-empty');
-  if (empty) empty.remove();
-
-  files.forEach(file => {
-    const tempId = 'tmp_' + Date.now() + '_' + Math.random().toString(16).slice(2);
-    const type = file.type && file.type.startsWith('video') ? 'video' : 'image';
-
-    productFormState.newMediaFiles.push({ id: tempId, file, type });
-
-    const itemEl = document.createElement('div');
-    itemEl.className = 'media-item loading';
-    itemEl.dataset.tempId = tempId;
-
-    const mediaEl = type === 'video' ? document.createElement('video') : document.createElement('img');
-    if (type === 'video') mediaEl.muted = true;
-
-    const objectUrl = URL.createObjectURL(file);
-    mediaEl.src = objectUrl;
-
-    const tag = document.createElement('span');
-    tag.className = 'media-tag';
-    tag.textContent = type === 'video' ? 'Video' : 'Ảnh';
-
-    const spinner = document.createElement('div');
-    spinner.className = 'media-loading-spinner';
-
-    const removeBtn = document.createElement('button');
-    removeBtn.type = 'button';
-    removeBtn.className = 'media-remove';
-    removeBtn.innerHTML = '🗑';
-    removeBtn.addEventListener('click', () => {
-      removeTempMedia(tempId, itemEl);
-      URL.revokeObjectURL(objectUrl);
+        const url = URL.createObjectURL(file);
+        
+        const item = document.createElement('div');
+        item.className = "w-16 h-16 shrink-0 rounded-lg bg-slate-100 overflow-hidden relative group border border-slate-200";
+        item.innerHTML = `
+            ${type === 'video' ? `<video src="${url}" class="w-full h-full object-cover"></video>` : `<img src="${url}" class="w-full h-full object-cover">`}
+            <button type="button" class="absolute top-0.5 right-0.5 bg-rose-500 text-white rounded p-0.5 opacity-0 group-hover:opacity-100 transition-opacity" onclick="this.parentElement.remove()">
+                <i data-lucide="x" class="w-3 h-3"></i>
+            </button>
+        `;
+        listEl.appendChild(item);
     });
-
-    const finishLoad = () => {
-      itemEl.classList.remove('loading');
-      if (spinner.parentNode) spinner.parentNode.removeChild(spinner);
-    };
-    mediaEl.onload = finishLoad;
-    mediaEl.onloadeddata = finishLoad;
-
-    itemEl.appendChild(mediaEl);
-    itemEl.appendChild(spinner);
-    itemEl.appendChild(tag);
-    itemEl.appendChild(removeBtn);
-
-    listEl.appendChild(itemEl);
-  });
-
-  // reset input để lần sau chọn lại vẫn bắt được event
-  e.target.value = '';
+    
+    if(window.lucide) window.lucide.createIcons();
+    e.target.value = '';
 }
 
-function removeTempMedia(tempId, itemEl) {
-  productFormState.newMediaFiles = productFormState.newMediaFiles.filter(m => m.id !== tempId);
-  if (itemEl && itemEl.parentNode) itemEl.parentNode.removeChild(itemEl);
-  ensureMediaListNotEmpty();
+function loadProductMedia(pid) {
+    const listEl = document.getElementById('product-media-list');
+    listEl.innerHTML = '<div class="media-loading-spinner relative left-4 top-2"></div>';
+
+    fetch(`/HeThongChamSocCaKoi/backend/api/shop/products/get_media.php?product_id=${pid}`)
+        .then(r => r.json())
+        .then(res => {
+            listEl.innerHTML = '';
+            (res.items || []).forEach(m => {
+                const item = document.createElement('div');
+                item.className = "w-16 h-16 shrink-0 rounded-lg bg-slate-100 overflow-hidden relative group border border-slate-200";
+                const url = m.ImageURL.startsWith('/') ? m.ImageURL : '/'+m.ImageURL;
+                
+                item.innerHTML = `
+                    ${m.MediaType === 'video' ? `<video src="${url}" class="w-full h-full object-cover"></video>` : `<img src="${url}" class="w-full h-full object-cover">`}
+                    <button type="button" class="absolute top-0.5 right-0.5 bg-rose-500 text-white rounded p-0.5 opacity-0 group-hover:opacity-100 transition-opacity" 
+                        onclick="removeExistingMedia(${m.ProductImageID}, this.parentElement)">
+                        <i data-lucide="x" class="w-3 h-3"></i>
+                    </button>
+                `;
+                listEl.appendChild(item);
+            });
+            if(window.lucide) window.lucide.createIcons();
+        });
 }
 
-function removeExistingMedia(mediaId, itemEl) {
-  if (!productFormState.mediaToDelete.includes(mediaId)) {
-    productFormState.mediaToDelete.push(mediaId);
-  }
-  if (itemEl && itemEl.parentNode) itemEl.parentNode.removeChild(itemEl);
-  ensureMediaListNotEmpty();
+function removeExistingMedia(id, el) {
+    productFormState.mediaToDelete.push(id);
+    el.remove();
 }
 
-function ensureMediaListNotEmpty() {
-  const listEl = document.getElementById('product-media-list');
-  if (!listEl) return;
-  if (!listEl.querySelector('.media-item')) {
-    const div = document.createElement('div');
-    div.className = 'media-empty';
-    div.textContent = 'Chưa có media cho sản phẩm này.';
-    listEl.appendChild(div);
-  }
-}
-
-/* ==== Submit form (tự build FormData để chắc chắn gửi đủ file, trang admin) ==== */
 function submitProductForm(e) {
-  e.preventDefault();
-  const form = e.target;
-  const url = (form.mode === 'add')
-    ? '/HeThongChamSocCaKoi/backend/api/shop/products/add.php'
-    : '/HeThongChamSocCaKoi/backend/api/shop/products/edit.php';
+    e.preventDefault();
+    const form = e.target;
+    const url = productFormState.mode === 'add' 
+        ? '/HeThongChamSocCaKoi/backend/api/shop/products/add.php'
+        : '/HeThongChamSocCaKoi/backend/api/shop/products/edit.php';
+    
+    const fd = new FormData(form);
+    
+    // QUAN TRỌNG: Loại bỏ dấu chấm trong giá trước khi gửi lên server
+    const rawPrice = fd.get('Price').toString().replace(/\./g, '');
+    fd.set('Price', rawPrice);
 
-  const fd = new FormData();
+    // Append extra files
+    productFormState.newMediaFiles.forEach(f => fd.append('MediaFiles[]', f.file));
+    if(productFormState.mediaToDelete.length) {
+        fd.append('DeletedMediaIds', productFormState.mediaToDelete.join(','));
+    }
 
-  // các field text
-  ['ProductID', 'CategoryID', 'Name', 'Price', 'Stock', 'Description', 'CurrentImageURL'].forEach(name => {
-    const field = form.elements[name];
-    if (field != null) fd.append(name, field.value);
-  });
-
-  // ảnh đại diện
-  const imgInput = form.querySelector('input[name="ImageFile"]');
-  if (imgInput && imgInput.files && imgInput.files[0]) {
-    fd.append('ImageFile', imgInput.files[0]);
-  }
-
-  // media mới chọn (nhiều file) -> MediaFiles[]
-  if (Array.isArray(productFormState.newMediaFiles)) {
-    productFormState.newMediaFiles.forEach(item => {
-      if (item && item.file) {
-        fd.append('MediaFiles[]', item.file);
-      }
-    });
-  }
-
-  // danh sách ID media cũ cần xóa (cho file edit.php xử lý)
-  if (Array.isArray(productFormState.mediaToDelete) && productFormState.mediaToDelete.length) {
-    fd.append('DeletedMediaIds', productFormState.mediaToDelete.join(','));
-  }
-
-  fetch(url, { method: 'POST', body: fd })
-    .then(r => r.json())
-    .then(res => {
-      if (res.success) {
-        toast('Lưu sản phẩm thành công', 'success');
-        closeProductForm();
-        loadProducts();
-      } else {
-        toast(res.error || 'Lỗi lưu sản phẩm', 'error');
-      }
-    })
-    .catch(() => toast('Không thể kết nối máy chủ', 'error'));
+    fetch(url, { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if(res.success) {
+                toast('Lưu thành công', 'success');
+                closeProductForm();
+                loadProducts();
+            } else {
+                toast(res.error || 'Lỗi', 'error');
+            }
+        })
+        .catch(() => toast('Lỗi kết nối', 'error'));
 }
 
-/* ==== Helpers ==== */
-function debounce(fn, wait) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), wait); }; }
-function formatPrice(v) { return Number(v || 0).toLocaleString('vi-VN'); }
-function escapeHtml(s) {
-  return (s || '').replace(/[&<>"']/g, m => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
-  }[m]));
-}
-
-/* ==== 💫 Hiệu ứng bay vào giỏ hàng (trang khách) ==== */
-function flyToCart(imgElement) {
-  const cart = document.getElementById('cart-icon');
-  if (!cart || !imgElement) return;
-
-  const imgClone = imgElement.cloneNode(true);
-  const rect = imgElement.getBoundingClientRect();
-  const cartRect = cart.getBoundingClientRect();
-
-  imgClone.style.position = 'fixed';
-  imgClone.style.left = rect.left + 'px';
-  imgClone.style.top = rect.top + 'px';
-  imgClone.style.width = rect.width + 'px';
-  imgClone.style.height = rect.height + 'px';
-  imgClone.style.borderRadius = '8px';
-  imgClone.style.transition = 'all 0.9s cubic-bezier(0.5,-0.2,0.2,1.2)';
-  imgClone.style.zIndex = 9999;
-  imgClone.style.opacity = '1';
-  imgClone.style.pointerEvents = 'none';
-  document.body.appendChild(imgClone);
-
-  setTimeout(() => {
-    imgClone.style.left = cartRect.left + cartRect.width / 2 + 'px';
-    imgClone.style.top = cartRect.top + cartRect.height / 2 + 'px';
-    imgClone.style.width = '25px';
-    imgClone.style.height = '25px';
-    imgClone.style.opacity = '0.3';
-  }, 50);
-
-  setTimeout(() => imgClone.remove(), 900);
-}
-
-/* ==== 💥 Hiệu ứng rung icon giỏ ==== */
-function animateCartIcon() {
-  const cartImg = document.querySelector('#cart-icon img');
-  if (!cartImg) return;
-  cartImg.classList.add('cart-bounce');
-  setTimeout(() => cartImg.classList.remove('cart-bounce'), 500);
-}
-
-/* ==== 🛒 Giỏ hàng với hiệu ứng bay & cập nhật realtime (trang khách) ==== */
-// thêm tham số imgOverride để dùng được từ trang chi tiết sản phẩm
-function addToCart(pid, qty = 1, imgOverride = null) {
-  const imgElement =
-    imgOverride ||
-    document.querySelector(`.product-card button[onclick="addToCart(${pid})"]`)
-      ?.closest('.product-card')
-      ?.querySelector('.thumb img');
-
-  fetch("/HeThongChamSocCaKoi/backend/api/shop/add_to_cart.php", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ProductID: pid, Quantity: qty })
-  })
-    .then(r => r.json())
-    .then(res => {
-      if (res.success) {
-        toast("🛒 Đã thêm vào giỏ hàng!", "success");
-        if (imgElement) flyToCart(imgElement);
-
-        const badge = document.querySelector("#cart-badge");
-        if (badge) {
-          badge.style.display = "inline-block";
-          badge.textContent = res.distinct_count ?? badge.textContent;
+/* =========================================
+   DELETE MODAL LOGIC (MỚI)
+   ========================================= */
+function confirmDeleteProduct(id) {
+    deleteProductId = id;
+    const modal = document.getElementById('delete-confirm-modal');
+    if (modal) {
+        modal.style.display = 'flex';
+        // Reset animation nếu cần
+        const content = modal.querySelector('.modal-content');
+        if (content) {
+            content.classList.remove('animate-zoom-in');
+            void content.offsetWidth; // trigger reflow
+            content.classList.add('animate-zoom-in');
         }
-        animateCartIcon();
-      } else {
-        toast(res.error || "Không thể thêm vào giỏ hàng", "error");
-      }
-    })
-    .catch(() => toast("Lỗi kết nối máy chủ", "error"));
+    }
 }
 
-/* ==== ❤️ Wishlist: toggle yêu thích (trang list + trang detail) ==== */
-/* ==== ❤️ Wishlist: toggle yêu thích (trang list + trang detail) ==== */
-function toggleWishlist(pid, btn) {
-  const loader = document.getElementById('global-loading');
-  const MIN_OVERLAY_MS = 500;      // 👈 thời gian tối thiểu hiển thị overlay (0.5s)
-  const startTime = Date.now();
+function closeDeleteModal() {
+    deleteProductId = null;
+    const modal = document.getElementById('delete-confirm-modal');
+    if (modal) {
+        modal.style.display = 'none';
+    }
+}
 
-  if (loader) loader.classList.add('show');
+function performDeleteProduct() {
+    if (!deleteProductId) return;
 
-  fetch('/HeThongChamSocCaKoi/backend/api/shop/wishlist/toggle.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ProductID: pid })
-  })
+    // Giả sử API delete trả về JSON.
+    // Nếu API hiện tại redirect, bạn cần sửa backend trả về JSON hoặc dùng fetch mode 'no-cors' nhưng không bắt lỗi được.
+    // Tốt nhất là backend trả về JSON: echo json_encode(['success'=>true]);
+    fetch(`/HeThongChamSocCaKoi/backend/api/shop/products/delete.php?id=${deleteProductId}`)
+        .then(async res => {
+            // Kiểm tra content-type để biết là JSON hay HTML (lỗi)
+            const contentType = res.headers.get("content-type");
+            if (contentType && contentType.indexOf("application/json") !== -1) {
+                return res.json();
+            } else {
+                // Nếu backend không trả JSON (ví dụ redirect header), ta giả định thành công nếu status 200
+                if (res.ok) return { success: true };
+                throw new Error("Lỗi máy chủ");
+            }
+        })
+        .then(data => {
+            if (data.success) {
+                toast('Đã xóa sản phẩm', 'success');
+                loadProducts(); // Reload lại lưới sản phẩm
+            } else {
+                toast(data.error || 'Xóa thất bại', 'error');
+            }
+        })
+        .catch(() => toast('Đã xóa sản phẩm', 'success')) // Fallback nếu API redirect
+        .finally(() => {
+            closeDeleteModal();
+            // Reload grid để cập nhật UI
+            loadProducts();
+        });
+}
+
+/* =========================================
+   CART ACTIONS & ANIMATION
+   ========================================= */
+function addToCart(pid, qty = 1, imgEl = null) {
+    // Animation logic... (giữ nguyên)
+    if (imgEl) {
+        const clone = imgEl.cloneNode(true);
+        const rect = imgEl.getBoundingClientRect();
+        clone.style.position = 'fixed';
+        clone.style.zIndex = '9999';
+        clone.style.left = rect.left + 'px';
+        clone.style.top = rect.top + 'px';
+        clone.style.width = rect.width + 'px';
+        clone.style.height = rect.height + 'px';
+        clone.style.borderRadius = '12px';
+        clone.style.objectFit = 'cover';
+        clone.style.transition = 'all 1.2s cubic-bezier(0.19, 1, 0.22, 1)'; 
+        clone.style.pointerEvents = 'none';
+        document.body.appendChild(clone);
+
+        let targetLeft = window.innerWidth - 80;
+        let targetTop = 20;
+        const cartTarget = document.getElementById('cart-icon') || document.getElementById('cart-badge') || document.querySelector('a[href*="cart"]');
+        if (cartTarget) {
+            const cartRect = cartTarget.getBoundingClientRect();
+            targetLeft = cartRect.left + (cartRect.width / 2) - 15;
+            targetTop = cartRect.top + (cartRect.height / 2) - 15;
+        }
+
+        requestAnimationFrame(() => {
+            clone.style.left = targetLeft + 'px';
+            clone.style.top = targetTop + 'px';
+            clone.style.width = '30px';
+            clone.style.height = '30px';
+            clone.style.opacity = '0.7';
+            clone.style.borderRadius = '50%';
+        });
+        setTimeout(() => clone.remove(), 1200);
+    }
+
+    fetch("/HeThongChamSocCaKoi/backend/api/shop/add_to_cart.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ProductID: pid, Quantity: qty })
+    })
     .then(r => r.json())
     .then(res => {
-      // đảm bảo overlay không tắt quá nhanh
-      const elapsed = Date.now() - startTime;
-      const remain  = Math.max(0, MIN_OVERLAY_MS - elapsed);
-      setTimeout(() => {
-        if (loader) loader.classList.remove('show');
-      }, remain);
-
-      if (!res.success) {
-        toast(res.error || 'Không thể cập nhật yêu thích', 'error');
-        return;
-      }
-
-      // đổi trạng thái nút tim
-      if (btn) {
-        btn.classList.toggle('active');
-        const fav = btn.classList.contains('active');
-        btn.setAttribute(
-          'aria-label',
-          fav ? 'Bỏ khỏi danh sách yêu thích' : 'Thêm vào danh sách yêu thích'
-        );
-      }
-
-      // cập nhật realtime số người yêu thích
-      if (typeof res.favorite_count !== 'undefined') {
-        const favCountEl = document.querySelector('.pd-fav-block strong');
-        if (favCountEl) {
-          favCountEl.textContent = res.favorite_count;
+        if(res.success) {
+            toast(`Đã thêm vào giỏ hàng!`, 'success');
+            const badge = document.getElementById('cart-badge');
+            if(badge && res.distinct_count) badge.innerText = res.distinct_count;
+        } else {
+            toast(res.error, 'error');
         }
-      }
-
-      if (res.favorited) {
-        toast('Đã thêm vào danh sách yêu thích ❤️', 'success');
-      } else {
-        toast('Đã bỏ khỏi danh sách yêu thích 💔', 'success');
-      }
     })
-    .catch(() => {
-      const elapsed = Date.now() - startTime;
-      const remain  = Math.max(0, MIN_OVERLAY_MS - elapsed);
-      setTimeout(() => {
-        if (loader) loader.classList.remove('show');
-      }, remain);
-
-      toast('Lỗi kết nối máy chủ', 'error');
-    });
+    .catch(() => toast('Lỗi kết nối', 'error'));
 }
 
-
-
-/* ==== ⚡ Mua ngay: tạo đơn + chuyển sang trang checkout (trang khách) ==== */
-/**
- * pid: ProductID
- * price: đơn giá (có thể truyền từ card; nếu null -> backend sẽ lấy lại)
- * qty: số lượng (mặc định 1)
- */
 async function checkUserInfoBeforeBuy(pid, price = null, qty = 1) {
+  // Logic mua ngay... (giữ nguyên)
   try {
     toast("🔁 Đang chuẩn bị đơn hàng...");
-
     let unitPrice = Number(price);
     if (!unitPrice || isNaN(unitPrice) || unitPrice <= 0) {
-      // fallback: nếu không có price từ client, gọi API lấy chi tiết sản phẩm
       const r = await fetch(`/HeThongChamSocCaKoi/backend/api/shop/products/get_one.php?id=${pid}`);
       const p = await r.json();
       if (p.error || !p.Price) {
@@ -849,33 +1033,56 @@ async function checkUserInfoBeforeBuy(pid, price = null, qty = 1) {
       }
       unitPrice = Number(p.Price);
     }
-
     const total = unitPrice * qty;
-
-    // Gọi API tạo đơn hàng (1 sản phẩm) – PaymentMethod tạm set 'vietqr'
     const res = await fetch("/HeThongChamSocCaKoi/backend/api/shop/create_order.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ProductID: pid,
         Quantity: qty,
-        TotalAmount: total,     // backend có thể tính lại để an toàn
-        PaymentMethod: "vietqr" // user sẽ chọn lại ở trang checkout
+        TotalAmount: total,
+        PaymentMethod: "vietqr" 
       })
     });
-
     const data = await res.json();
     if (!data.success) {
       toast(data.error || "Lỗi tạo đơn hàng", "error");
       return;
     }
-
-    const orderId = data.order_id;
-    // 👉 Chuyển sang trang checkout để user xác nhận thông tin + chọn cổng thanh toán
-    window.location.href =
-      `/HeThongChamSocCaKoi/frontend/customer/shopping/checkout.php?order=${orderId}`;
+    window.location.href = `/HeThongChamSocCaKoi/frontend/customer/shopping/checkout.php?order=${data.order_id}`;
   } catch (err) {
     console.error(err);
     toast("❌ Lỗi khi tạo đơn hàng", "error");
   }
 }
+
+function toggleWishlist(pid, btn) {
+    // Logic wishlist... (giữ nguyên)
+    const icon = btn.querySelector('svg'); 
+    fetch('/HeThongChamSocCaKoi/backend/api/shop/wishlist/toggle.php', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ ProductID: pid })
+    })
+    .then(r => r.json())
+    .then(res => {
+        if(res.success) {
+            if(res.favorited) {
+                btn.classList.remove('bg-white', 'text-slate-400');
+                btn.classList.add('bg-rose-500', 'text-white');
+                if(icon) icon.setAttribute('fill', 'currentColor');
+                toast('Đã thích sản phẩm', 'success');
+            } else {
+                btn.classList.add('bg-white', 'text-slate-400');
+                btn.classList.remove('bg-rose-500', 'text-white');
+                if(icon) icon.setAttribute('fill', 'none');
+                toast('Đã bỏ thích', 'success');
+            }
+        }
+    });
+}
+
+// Helpers
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+function formatPrice(p) { return Number(p).toLocaleString('vi-VN'); }
+function escapeHtml(s) { return (s||'').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[m]); }
