@@ -4,13 +4,13 @@ header("Content-Type: application/json");
 // URL Python Flask
 $AI_API_URL = "http://127.0.0.1:5000/detect";
 
-// Kiểm tra ảnh
+// Kiểm tra ảnh upload
 if (!isset($_FILES['image'])) {
     echo json_encode(["success" => false, "message" => "Image is required"]);
     exit;
 }
 
-// Đọc ảnh dạng base64
+// Đọc ảnh base64
 $imageData = file_get_contents($_FILES["image"]["tmp_name"]);
 $base64 = base64_encode($imageData);
 
@@ -28,38 +28,68 @@ curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 $response = curl_exec($ch);
 curl_close($ch);
 
-// Parse JSON từ Python
+// Parse JSON
 $data = json_decode($response, true);
 
-// Nếu Python trả error → gửi lại luôn
-if (!$data || empty($data["detections"])) {
-    echo json_encode($data);
+if (!$data) {
+    echo json_encode(["success" => false, "message" => "AI response invalid"]);
     exit;
 }
 
-/* -----------------------------------------
-    THÊM MÔ TẢ THEO CHUẨN "C)"
------------------------------------------- */
-
-$descriptions = [
-    "fungus" => "Có khả năng cá bị nấm. Thường xuất hiện khi nước bẩn hoặc cá bị trầy xước. 
-    → Khuyên: cách ly cá và tăng nồng độ muối nhẹ.",
-    "ulcer" => "Có dấu hiệu loét da. Thường liên quan đến vi khuẩn trong nước. → Khuyên: kiểm tra chất lượng nước và theo dõi cá.",
-    "parasite" => "Có khả năng bị ký sinh trùng ngoài da. → Khuyên: quan sát cá và kiểm tra nước.",
-    "anchor_worm" => "Dấu hiệu giống sán neo bám. → Khuyên: cách ly cá và kiểm tra da kỹ hơn.",
-    "fin_rot" => "Vây có dấu hiệu phân rã. → Khuyên: thay nước và giảm stress cho cá.",
-    "red_spot" => "Vùng da bị đỏ hoặc bị viêm. → Khuyên: kiểm tra NH3, NO2 và pH.",
+/* ----------------------------------------------------
+    TÊN TIẾNG VIỆT CHO CÁC BỆNH (display_name)
+----------------------------------------------------- */
+$vnNames = [
+    "fungus"        => "Nấm",
+    "ulcer"         => "Loét da",
+    "parasite"      => "Ký sinh trùng",
+    "anchor_worm"   => "Sán neo",
+    "fin_rot"       => "Thối vây",
+    "red_spot"      => "Đốm đỏ / Xuất huyết",
 ];
 
-/* -----------------------------------------
-    GHÉP MÔ TẢ VÀO TỪNG DETECTION
------------------------------------------- */
+/* ----------------------------------------------------
+    MÔ TẢ CHI TIẾT TIẾNG VIỆT CHO MỖI BỆNH
+----------------------------------------------------- */
+$descriptions = [
+    "fungus" => "Có khả năng cá bị nấm. Thường xuất hiện khi nước bẩn hoặc cá bị trầy xước. 
+    → Khuyên: Cách ly cá và tăng nồng độ muối nhẹ.",
 
-foreach ($data["detections"] as &$d) {
-    $name = $d["class_name"];
-    $d["description"] = $descriptions[$name] ?? "Khu vực này có dấu hiệu bất thường. → Khuyên: theo dõi thêm.";
+    "ulcer" => "Có dấu hiệu loét da do vi khuẩn. Thường liên quan đến chất lượng nước kém. 
+    → Khuyên: Kiểm tra nước và quan sát cá 2–3 ngày.",
+
+    "parasite" => "Khả năng xuất hiện ký sinh trùng ngoài da. Cá có thể cọ mình hoặc bơi bất thường. 
+    → Khuyên: Kiểm tra nước và theo dõi chuyển động của cá.",
+
+    "anchor_worm" => "Vùng nghi ngờ có sán neo bám vào da cá. 
+    → Khuyên: Cách ly cá và kiểm tra kỹ bằng mắt thường.",
+
+    "fin_rot" => "Vây có dấu hiệu phân rã do nhiễm khuẩn. 
+    → Khuyên: Thay nước, tăng oxy và giảm stress cho cá.",
+
+    "red_spot" => "Da cá xuất hiện mảng đỏ hoặc viêm. Có thể do sốc nước hoặc nhiễm khuẩn. 
+    → Khuyên: Kiểm tra NH3, NO2, pH ngay lập tức.",
+];
+
+/* ----------------------------------------------------
+    GHÉP TÊN TIẾNG VIỆT + MÔ TẢ VÀO DATA
+----------------------------------------------------- */
+if (!empty($data["detections"])) {
+    foreach ($data["detections"] as &$det) {
+        $cls = $det["class_name"];
+
+        // Tên tiếng Việt
+        $det["display_name"] = $vnNames[$cls] ?? $cls;
+
+        // Mô tả tiếng Việt
+        $det["description"] = $descriptions[$cls] 
+                            ?? "Khu vực này có dấu hiệu bất thường. 
+                            → Khuyên: Theo dõi thêm và kiểm tra chất lượng nước.";
+    }
 }
 
-// Xuất kết quả về client
+/* ----------------------------------------------------
+    TRẢ KẾT QUẢ VỀ CLIENT
+----------------------------------------------------- */
 echo json_encode($data);
 ?>
