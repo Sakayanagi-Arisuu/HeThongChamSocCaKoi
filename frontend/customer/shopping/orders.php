@@ -4,8 +4,8 @@ require_once '../../../includes/db.php';
 
 $username = $_SESSION['username'] ?? null;
 if (!$username) {
-  header('Location: /HeThongChamSocCaKoi/frontend/account/login.php');
-  exit;
+    header('Location: /HeThongChamSocCaKoi/frontend/account/login.php');
+    exit;
 }
 
 // ✅ Lấy thông tin user hiện tại
@@ -14,12 +14,12 @@ $uStmt->bind_param("s", $username);
 $uStmt->execute();
 $user = $uStmt->get_result()->fetch_assoc();
 if (!$user) {
-  die("Không tìm thấy tài khoản người dùng.");
+    die("Không tìm thấy tài khoản người dùng.");
 }
 $userId   = (int)$user['UserID'];
 $fullName = $user['FullName'] ?? '';
 
-// ✅ Lấy danh sách đơn hàng của user
+// ✅ Lấy danh sách đơn hàng
 $sql = "
   SELECT 
     o.OrderID,
@@ -45,31 +45,54 @@ $st->bind_param("i", $userId);
 $st->execute();
 $orders = $st->get_result()->fetch_all(MYSQLI_ASSOC);
 
+// --- HELPER FUNCTIONS ---
+
+// 1. Trạng thái thanh toán
 function humanPaymentStatus($s) {
     $s = strtoupper((string)$s);
     return match($s) {
         'PAID'      => 'Đã thanh toán',
         'FAILED'    => 'Thanh toán thất bại',
-        'CANCELLED' => 'Đã hủy thanh toán',
+        'CANCELLED' => 'Hủy thanh toán',
         default     => 'Chờ thanh toán',
     };
 }
+
 function paymentStatusClass($s) {
     $s = strtoupper((string)$s);
     return match($s) {
         'PAID'      => 'status-paid',
         'FAILED'    => 'status-failed',
         'CANCELLED' => 'status-cancelled',
-        default     => 'status-pending',
+        default     => 'status-pending-pay', // Class riêng cho chờ TT
     };
 }
+
+// 2. Trạng thái đơn hàng (Theo Sơ đồ trạng thái)
 function humanOrderStatus($s) {
     $s = strtolower((string)$s);
     return match($s) {
-        'processing' => 'Đang xử lý',
-        'completed'  => 'Hoàn thành',
-        'cancelled'  => 'Đã hủy',
-        default      => 'Chờ xác nhận',
+        'pending'      => 'Chờ xác nhận',
+        'processing'   => 'Đang chuẩn bị hàng',
+        'shipped'      => 'Đang giao hàng',    // Hiển thị Shipped là Đang giao
+        'completed'    => 'Đã hoàn thành',
+        'dispute'      => 'Đang khiếu nại',
+        'adminreview'  => 'Chờ Admin xử lý',
+        'refunded'     => 'Đã hoàn tiền',
+        'cancelled'    => 'Đã hủy',
+        default        => 'Trạng thái: ' . ucfirst($s),
+    };
+}
+
+function orderStatusClass($s) {
+    $s = strtolower((string)$s);
+    return match($s) {
+        'completed'              => 'status-success',   // Xanh lá
+        'shipped', 'processing'  => 'status-info',      // Xanh dương
+        'dispute', 'adminreview' => 'status-warning',   // Cam/Vàng
+        'cancelled', 'refunded'  => 'status-danger',    // Đỏ
+        'pending'                => 'status-neutral',   // Xám
+        default                  => 'status-neutral',
     };
 }
 ?>
@@ -80,6 +103,8 @@ function humanOrderStatus($s) {
   <title>Đơn hàng của tôi - KoiLover</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/orders.css">
+  <!-- Font Awesome cho icon -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
 <body>
 
@@ -87,56 +112,82 @@ function humanOrderStatus($s) {
 
 <div class="orders-page">
   <div class="orders-header">
-    <h1>Đơn hàng của tôi</h1>
-    <p>Xin chào, <?= htmlspecialchars($fullName) ?>. Đây là lịch sử mua sắm của bạn trên KoiCareS.</p>
+    <h1><i class="fas fa-box-open"></i> Đơn hàng của tôi</h1>
+    <p>Xin chào, <strong><?= htmlspecialchars($fullName) ?></strong>. Quản lý trạng thái đơn hàng và lịch sử mua sắm của bạn.</p>
   </div>
 
   <?php if (empty($orders)): ?>
     <div class="orders-empty">
       <img src="https://img.icons8.com/clouds/300/shopping-cart.png" alt="No orders">
       <p>Bạn chưa có đơn hàng nào.</p>
-      <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php" class="btn primary">Bắt đầu mua sắm</a>
+      <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php" class="btn primary">
+        <i class="fas fa-shopping-bag"></i> Bắt đầu mua sắm
+      </a>
     </div>
   <?php else: ?>
     <div class="orders-list">
       <?php foreach ($orders as $o): ?>
         <?php
-          $createdAt   = $o['OrderDate'] ? date('d/m/Y H:i', strtotime($o['OrderDate'])) : '-';
+          $createdAt   = $o['OrderDate'] ? date('H:i d/m/Y', strtotime($o['OrderDate'])) : '-';
           $total       = (float)($o['TotalAmount'] ?? 0);
           $qty         = (int)($o['TotalQuantity'] ?? 0);
           $itemLines   = (int)($o['ItemLines'] ?? 0);
-          $pmStatus    = humanPaymentStatus($o['PaymentStatus']);
+          
+          // Xử lý hiển thị
+          $pmLabel     = humanPaymentStatus($o['PaymentStatus']);
           $pmClass     = paymentStatusClass($o['PaymentStatus']);
-          $oStatus     = humanOrderStatus($o['Status']);
+          
+          $osLabel     = humanOrderStatus($o['Status']);
+          $osClass     = orderStatusClass($o['Status']);
+          
           $methodLabel = match($o['PaymentMethod'] ?? '') {
-              'vietqr' => 'VietQR (PayOS)',
+              'vietqr' => 'VietQR',
               'vnpay'  => 'VNPay',
-              default  => 'Khác',
+              'cod'    => 'Tiền mặt (COD)',
+              default  => ucfirst($o['PaymentMethod'] ?? 'Khác'),
           };
         ?>
         <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/order_detail.php?id=<?= (int)$o['OrderID'] ?>" class="order-card">
           <div class="order-card-top">
-            <div class="order-id">Đơn hàng #<?= (int)$o['OrderID'] ?></div>
-            <div class="order-top-right">
-              <span class="status-badge <?= $pmClass ?>"><?= htmlspecialchars($pmStatus) ?></span>
-              <span class="status-chip"><?= htmlspecialchars($oStatus) ?></span>
+            <div class="order-id">
+              <i class="fas fa-receipt"></i> Đơn hàng #<?= (int)$o['OrderID'] ?>
+            </div>
+            <div class="order-badges">
+              <!-- Badge Trạng thái Đơn hàng -->
+              <span class="status-badge <?= $osClass ?>">
+                <?php if($o['Status'] == 'completed') echo '<i class="fas fa-check-circle"></i> '; ?>
+                <?php if($o['Status'] == 'shipped') echo '<i class="fas fa-truck"></i> '; ?>
+                <?php if($o['Status'] == 'dispute') echo '<i class="fas fa-exclamation-triangle"></i> '; ?>
+                <?= htmlspecialchars($osLabel) ?>
+              </span>
             </div>
           </div>
 
           <div class="order-card-middle">
-            <div class="order-meta">
-              <span>Ngày đặt: <strong><?= $createdAt ?></strong></span>
-              <span>Số lượng: <strong><?= $qty ?></strong> (<?= $itemLines ?> loại sản phẩm)</span>
-              <span>Thanh toán: <strong><?= htmlspecialchars($methodLabel) ?></strong></span>
+            <div class="order-info-grid">
+              <div class="info-item">
+                <span class="label">Ngày đặt:</span>
+                <span class="value"><?= $createdAt ?></span>
+              </div>
+              <div class="info-item">
+                <span class="label">Số lượng:</span>
+                <span class="value"><?= $qty ?> sp (<?= $itemLines ?> loại)</span>
+              </div>
+              <div class="info-item">
+                <span class="label">Thanh toán:</span>
+                <span class="value"><?= htmlspecialchars($methodLabel) ?></span>
+                <span class="payment-dot <?= $pmClass ?>" title="<?= $pmLabel ?>"></span>
+              </div>
             </div>
           </div>
 
           <div class="order-card-bottom">
             <div class="order-total">
-              Tổng tiền:
-              <span><?= number_format($total, 0, ',', '.') ?> đ</span>
+              Tổng tiền: <span><?= number_format($total, 0, ',', '.') ?> đ</span>
             </div>
-            <div class="order-more">Xem chi tiết &raquo;</div>
+            <div class="order-action">
+              Xem chi tiết <i class="fas fa-arrow-right"></i>
+            </div>
           </div>
         </a>
       <?php endforeach; ?>

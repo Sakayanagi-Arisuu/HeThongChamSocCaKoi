@@ -188,7 +188,8 @@ $outOfStock     = $stock <= 0;
 </head>
 <body>
 
-<?php include '../../../includes/header.php'; ?>
+<?php include '../../../includes/header.php';
+      include "../../../includes/navbar.php"; ?>
 
 <div class="product-detail-page">
   <div class="product-detail-main">

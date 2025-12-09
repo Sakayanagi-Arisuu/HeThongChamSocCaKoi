@@ -1082,6 +1082,96 @@ function toggleWishlist(pid, btn) {
     });
 }
 
+/* =========================================
+   NEW: ORDER MANAGEMENT LOGIC (Hủy đơn, Ship)
+   ========================================= */
+
+// Modal Hủy Đơn
+let cancelOrderId = 0;
+function confirmCancel(id, isPaid) {
+    cancelOrderId = id;
+    const modal = document.getElementById('cancelModal');
+    const warning = document.getElementById('cancelWarning');
+    if (!modal) return;
+
+    if (isPaid) {
+        warning.innerText = "⚠️ Đơn này ĐÃ THANH TOÁN. Hệ thống sẽ tự động hoàn tiền ví cho khách.";
+        warning.style.color = "#b91c1c";
+    } else {
+        warning.innerText = "Đơn chưa thanh toán. Hủy sẽ đóng giao dịch.";
+        warning.style.color = "#64748b";
+    }
+    modal.style.display = 'block';
+}
+
+function submitShopCancel() {
+    const reason = document.getElementById('cancelReason').value.trim();
+    if (!reason) { alert("Vui lòng nhập lý do."); return; }
+    if (!confirm("Chắc chắn hủy?")) return;
+
+    fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/shop_cancel.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: cancelOrderId, reason: reason })
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.success) {
+            alert("✅ Đã hủy đơn.");
+            location.reload();
+        } else {
+            alert("❌ " + res.error);
+        }
+    })
+    .catch(() => alert("Lỗi kết nối"));
+}
+
+// Modal Giao Hàng (Ship)
+function openShipModal(orderId) {
+    const el = document.getElementById('shipOrderId');
+    const modal = document.getElementById('shipModal');
+    if (el && modal) {
+        el.value = orderId;
+        modal.style.display = 'block';
+    }
+}
+
+// Modal Khiếu Nại (Dispute)
+let currentDisputeOrder = null;
+function openResolveModal(orderData) {
+    currentDisputeOrder = orderData; // orderData là object JSON từ PHP
+    const modal = document.getElementById('resolveModal');
+    if (!modal) return;
+    
+    document.getElementById('disputeReasonText').innerText = orderData.DisputeReason;
+    // ... Logic hiển thị ảnh bằng chứng (giữ nguyên logic trong file PHP cũ của bạn, chuyển vào đây nếu muốn tách JS)
+    modal.style.display = 'block';
+}
+
+function submitResolve(action) {
+    const reply = document.getElementById('disputeReply').value;
+    if (!currentDisputeOrder) return;
+    
+    fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/resolve_dispute.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order_id: currentDisputeOrder.OrderID, action: action, reply: reply })
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.success) {
+            alert("✅ " + res.message);
+            location.reload();
+        } else {
+            alert("❌ " + res.error);
+        }
+    });
+}
+
+function closeModal(id) {
+    document.getElementById(id).style.display = 'none';
+}
+
 // Helpers
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 function formatPrice(p) { return Number(p).toLocaleString('vi-VN'); }

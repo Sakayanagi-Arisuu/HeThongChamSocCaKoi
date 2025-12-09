@@ -16,19 +16,62 @@ if ($orderID <= 0) {
 $errors = [];
 
 // ===========================
+// 0. LẤY THÔNG TIN USER & CHECK TRẠNG THÁI VERIFY
+// ===========================
+// Cần lấy IsPhoneVerified để quyết định logic OTP
+$stmtUserBasic = $conn->prepare("SELECT Phone, IsPhoneVerified, Address, FullName FROM Users WHERE UserID = ? LIMIT 1");
+$stmtUserBasic->bind_param("i", $userID);
+$stmtUserBasic->execute();
+$currentUserData = $stmtUserBasic->get_result()->fetch_assoc();
+$stmtUserBasic->close();
+
+$isUserVerified = isset($currentUserData['IsPhoneVerified']) && (int)$currentUserData['IsPhoneVerified'] === 1;
+$userStoredPhone = $currentUserData['Phone'] ?? '';
+
+// ===========================
 // XỬ LÝ SUBMIT FORM (POST)
 // ===========================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $receiverName    = trim($_POST['receiver_name']    ?? '');
     $receiverPhone   = trim($_POST['receiver_phone']   ?? '');
-    $receiverAddress = trim($_POST['receiver_address'] ?? '');
+    
+    // --- LOGIC GHÉP ĐỊA CHỈ TỪ 4 TRƯỜNG ---
+    $addrStreet = trim($_POST['addr_street'] ?? '');
+    $addrWard   = trim($_POST['addr_ward']   ?? '');
+    $addrDist   = trim($_POST['addr_dist']   ?? '');
+    $addrProv   = trim($_POST['addr_prov']   ?? '');
+    
+    // Nếu user chọn từ dropdown thì ghép lại, nếu không thì dùng input cũ (fallback)
+    if ($addrStreet && $addrWard && $addrDist && $addrProv) {
+        $receiverAddress = "$addrStreet, $addrWard, $addrDist, $addrProv";
+    } else {
+        $receiverAddress = trim($_POST['receiver_address'] ?? '');
+    }
+    // ---------------------------------------------
+
     $paymentMethod   = strtolower($_POST['payment_method'] ?? 'vietqr');
-    // Mã giảm giá đã áp dụng (nếu có)
     $appliedVoucher  = strtoupper(trim($_POST['voucher_code'] ?? ''));
+
+    // --- [UPDATED] KIỂM TRA OTP ---
+    // Logic: Nếu User chưa Verify trong DB HOẶC SĐT nhập khác SĐT trong DB
+    // Thì bắt buộc phải check Session OTP
+    $needOtpCheck = true;
+
+    if ($isUserVerified && $receiverPhone === $userStoredPhone) {
+        $needOtpCheck = false; // Bỏ qua OTP vì đã xác thực và đúng số
+    }
+
+    if ($needOtpCheck) {
+        // Kiểm tra session OTP đã verify chưa và có đúng số điện thoại đang nhập không
+        if (!isset($_SESSION['otp_verified']) || !$_SESSION['otp_verified'] || ($_SESSION['otp_phone'] ?? '') !== $receiverPhone) {
+            $errors[] = "SĐT này chưa được xác thực. Vui lòng gửi và nhập mã OTP.";
+        }
+    }
+    // -------------------------
 
     if ($receiverName === '')    $errors[] = "Vui lòng nhập họ tên người nhận.";
     if ($receiverPhone === '')   $errors[] = "Vui lòng nhập số điện thoại.";
-    if ($receiverAddress === '') $errors[] = "Vui lòng nhập địa chỉ nhận hàng.";
+    if ($receiverAddress === '') $errors[] = "Vui lòng nhập đầy đủ địa chỉ nhận hàng.";
 
     // Thêm koipay vào danh sách payment method hợp lệ
     if (!in_array($paymentMethod, ['vietqr', 'vnpay', 'koipay'], true)) {
@@ -84,11 +127,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmtUp->close();
 
             // Cập nhật Phone & Address cho hồ sơ user để lần sau auto fill
-            $stmtUser = $conn->prepare("
-                UPDATE Users
-                SET Phone = ?, Address = ?
-                WHERE UserID = ?
-            ");
+            // [UPDATED] Nếu verify qua OTP session thì cập nhật luôn IsPhoneVerified = 1
+            $updateVerified = "";
+            if (isset($_SESSION['otp_verified']) && $_SESSION['otp_verified'] && ($_SESSION['otp_phone'] ?? '') === $receiverPhone) {
+                $updateVerified = ", IsPhoneVerified = 1";
+            }
+
+            $sqlUserUpdate = "UPDATE Users SET Phone = ?, Address = ? $updateVerified WHERE UserID = ?";
+            $stmtUser = $conn->prepare($sqlUserUpdate);
             $stmtUser->bind_param("ssi", $receiverPhone, $receiverAddress, $userID);
             $stmtUser->execute();
             $stmtUser->close();
@@ -210,7 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $amountToPay = isset($rowTotal['TotalAmount']) ? (float)$rowTotal['TotalAmount'] : 0;
 
-                    if ($amountToPay <= 0) {
+                    if ($amountToPay < 0) {
                         $errors[] = "Số tiền thanh toán không hợp lệ.";
                     } else {
                         // Lấy số dư ví hiện tại của user
@@ -311,7 +357,8 @@ $stmtOrder = $conn->prepare("
     u.FullName, 
     u.Phone, 
     u.Address,
-    u.AccountBalance
+    u.AccountBalance,
+    u.IsPhoneVerified -- [UPDATED] lấy thêm cột này
   FROM Orders o
   JOIN Users u ON u.UserID = o.UserID
   WHERE o.OrderID = ?
@@ -331,6 +378,47 @@ if ((int)$order['UserID'] !== $userID && $role !== 'Admin') {
 
 // Số dư ví hiện tại của user (để hiển thị)
 $walletBalance = isset($order['AccountBalance']) ? (float)$order['AccountBalance'] : 0.0;
+
+// ===========================
+// [UPDATED] LOGIC AUTO FILL
+// ===========================
+// 1. Tìm thông tin từ đơn hàng thành công gần nhất của User này
+$stmtLastOrder = $conn->prepare("
+    SELECT ReceiverName, ReceiverPhone, ReceiverAddress 
+    FROM Orders 
+    WHERE UserID = ? 
+      AND OrderID != ? 
+      AND ReceiverAddress IS NOT NULL 
+      AND ReceiverAddress != ''
+    ORDER BY OrderID DESC 
+    LIMIT 1
+");
+$stmtLastOrder->bind_param("ii", $userID, $orderID);
+$stmtLastOrder->execute();
+$lastOrder = $stmtLastOrder->get_result()->fetch_assoc();
+$stmtLastOrder->close();
+
+// 2. Logic ưu tiên: 
+// - Nếu đơn hiện tại đã điền (do lưu dở) -> dùng nó.
+// - Nếu không, dùng đơn hàng cũ gần nhất.
+// - Nếu không, dùng thông tin profile.
+
+$prefillName = $order['ReceiverName'];
+if (!$prefillName && $lastOrder) $prefillName = $lastOrder['ReceiverName'];
+if (!$prefillName) $prefillName = $order['FullName'];
+
+$prefillPhone = $order['ReceiverPhone'];
+if (!$prefillPhone && $lastOrder) $prefillPhone = $lastOrder['ReceiverPhone'];
+if (!$prefillPhone) $prefillPhone = $order['Phone'];
+
+$prefillAddress = $order['ReceiverAddress'];
+if (!$prefillAddress && $lastOrder) $prefillAddress = $lastOrder['ReceiverAddress'];
+if (!$prefillAddress) $prefillAddress = $order['Address'];
+
+// Check trạng thái Verify cho frontend
+$dbIsVerified = isset($order['IsPhoneVerified']) && (int)$order['IsPhoneVerified'] === 1;
+// Nếu số điện thoại hiển thị KHỚP với số trong DB và user đã verify => Cho phép
+$isPhoneTrusted = ($dbIsVerified && $prefillPhone === $order['Phone']);
 
 // ===========================
 // LẤY DANH SÁCH SẢN PHẨM CỦA ĐƠN
@@ -359,10 +447,6 @@ $subTotalDisplay = isset($order['SubTotal']) && $order['SubTotal'] > 0
 
 $displayTotal = (float)$order['TotalAmount'];
 
-$receiverName    = $order['ReceiverName']    ?: $order['FullName'];
-$receiverPhone   = $order['ReceiverPhone']   ?: $order['Phone'];
-$receiverAddress = $order['ReceiverAddress'] ?: $order['Address'];
-
 $currentMethod = $order['PaymentMethod'] ?: 'vietqr';
 
 $page_title = "Xác nhận thanh toán - Đơn #" . $orderID;
@@ -371,6 +455,8 @@ include '../../../includes/header.php';
 include '../../../includes/navbar.php';
 ?>
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/customer/shopping.css">
+<!-- [MỚI] Axios để gọi API hành chính -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/0.21.1/axios.min.js"></script>
 
 <style>
   .checkout-page {
@@ -429,7 +515,8 @@ include '../../../includes/navbar.php';
     margin-bottom: 4px;
   }
   .checkout-form-group input,
-  .checkout-form-group textarea {
+  .checkout-form-group textarea,
+  .checkout-form-group select {
     width: 100%;
     border-radius: 10px;
     border: 1px solid #cbd5e1;
@@ -443,7 +530,8 @@ include '../../../includes/navbar.php';
     resize: vertical;
   }
   .checkout-form-group input:focus,
-  .checkout-form-group textarea:focus {
+  .checkout-form-group textarea:focus,
+  .checkout-form-group select:focus {
     border-color: #0ea5e9;
     box-shadow: 0 0 0 1px rgba(14,165,233,0.35);
   }
@@ -552,6 +640,15 @@ include '../../../includes/navbar.php';
     transform: translateY(-1px);
     box-shadow: 0 16px 40px rgba(14,165,233,0.7);
   }
+  /* [MỚI] Style cho nút disabled */
+  .btn-primary-full:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    box-shadow: none;
+    background: #cbd5e1;
+    color: #64748b;
+  }
+
   .btn-outline-link {
     display: inline-flex;
     justify-content: center;
@@ -649,6 +746,11 @@ include '../../../includes/navbar.php';
     color: #b91c1c;
   }
 
+  /* [MỚI] Style cho Modal OTP */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 9999; }
+  .modal-box { background: white; padding: 25px; border-radius: 16px; text-align: center; width: 90%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); }
+  .otp-input { font-size: 24px; text-align: center; letter-spacing: 8px; width: 200px; margin: 20px auto; display: block; padding: 10px; border: 2px solid #0ea5e9; border-radius: 8px; }
+
   @media (max-width: 900px) {
     .checkout-layout {
       grid-template-columns: minmax(0, 1fr);
@@ -685,18 +787,74 @@ include '../../../includes/navbar.php';
             <div class="checkout-form-group">
               <label for="receiver_name">Họ và tên</label>
               <input type="text" id="receiver_name" name="receiver_name"
-                     value="<?= htmlspecialchars($receiverName) ?>" required>
+                     value="<?= htmlspecialchars($prefillName) ?>" required>
             </div>
 
+            <!-- [MỚI] SĐT với OTP - Check trạng thái verify -->
             <div class="checkout-form-group">
-              <label for="receiver_phone">Số điện thoại</label>
-              <input type="text" id="receiver_phone" name="receiver_phone"
-                     value="<?= htmlspecialchars($receiverPhone) ?>" required>
+                <label>Số điện thoại (Xác thực)</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="text" id="phone_input" name="receiver_phone" 
+                           value="<?= htmlspecialchars($prefillPhone) ?>" 
+                           required placeholder="Nhập SĐT..." style="flex:1;"
+                           oninput="checkPhoneMatch(this.value)">
+                    
+                    <?php if($isPhoneTrusted): ?>
+                        <!-- Nếu đã verify thì hiển thị nút màu xanh, không cho click -->
+                        <button type="button" id="btn-otp" disabled
+                            style="background: #22c55e; color: #fff; border: none; padding: 0 15px; border-radius: 10px; font-weight: 600; cursor: default;">
+                            ✅ Đã xác thực
+                        </button>
+                    <?php else: ?>
+                        <!-- Nếu chưa verify thì hiện nút Gửi OTP -->
+                        <button type="button" onclick="sendOtp()" id="btn-otp" 
+                            style="background: #fbbf24; color: #000; border: none; padding: 0 15px; border-radius: 10px; cursor: pointer; font-weight: 600;">
+                            Gửi OTP
+                        </button>
+                    <?php endif; ?>
+                </div>
+                
+                <!-- Lưu sđt gốc đã verify để JS so sánh -->
+                <input type="hidden" id="trusted_phone" value="<?= $isPhoneTrusted ? htmlspecialchars($prefillPhone) : '' ?>">
+                
+                <small id="otp-hint" style="color:#64748b; margin-top:4px; display:block;">
+                    <?php if($isPhoneTrusted): ?>
+                        * Số điện thoại đã được xác thực từ hồ sơ.
+                    <?php else: ?>
+                        * Bạn cần xác thực SĐT để đặt hàng.
+                    <?php endif; ?>
+                </small>
             </div>
 
+            <!-- [MỚI] Địa chỉ với 3 cấp (Tỉnh/Thành) -->
             <div class="checkout-form-group">
-              <label for="receiver_address">Địa chỉ nhận hàng</label>
-              <textarea id="receiver_address" name="receiver_address" required><?= htmlspecialchars($receiverAddress) ?></textarea>
+                <label>Địa chỉ nhận hàng</label>
+                
+                <!-- Input ẩn chứa địa chỉ đầy đủ (Fallback cho PHP) -->
+                <input type="text" name="receiver_address" id="full_address_input" 
+                       value="<?= htmlspecialchars($prefillAddress) ?>" 
+                       placeholder="Nhập địa chỉ đầy đủ nếu không chọn bên dưới..."
+                       style="margin-bottom: 10px; background: #f8fafc; font-style: italic;">
+
+                <div style="color:#64748b; font-size:12px; margin-bottom:5px;">Hoặc chọn chi tiết:</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                    <select id="province" onchange="loadDist(this)">
+                        <option value="">-- Tỉnh/Thành phố --</option>
+                    </select>
+                    <select id="district" onchange="loadWard(this)">
+                        <option value="">-- Quận/Huyện --</option>
+                    </select>
+                </div>
+                <select id="ward" onchange="setAddressNames()" style="margin-bottom:10px;">
+                    <option value="">-- Phường/Xã --</option>
+                </select>
+                
+                <input type="text" name="addr_street" placeholder="Số nhà, tên đường...">
+
+                <!-- Hidden inputs để lưu tên địa chỉ gửi về PHP -->
+                <input type="hidden" name="addr_prov" id="h_prov">
+                <input type="hidden" name="addr_dist" id="h_dist">
+                <input type="hidden" name="addr_ward" id="h_ward">
             </div>
           </div>
 
@@ -815,8 +973,10 @@ include '../../../includes/navbar.php';
             <input type="hidden" name="voucher_code" id="voucher_code_hidden"
                    value="<?= htmlspecialchars($order['VoucherCodeSnapshot'] ?? '') ?>">
 
-            <button type="submit" class="btn-primary-full">
-              ✅ Xác nhận & chuyển đến cổng thanh toán
+            <button type="submit" id="btn-submit" class="btn-primary-full" 
+                <?= $isPhoneTrusted ? '' : 'disabled' ?> 
+                title="<?= $isPhoneTrusted ? '' : 'Vui lòng xác thực SĐT trước' ?>">
+              <?= $isPhoneTrusted ? '🔒 Hoàn tất đặt hàng' : '🔒 Vui lòng xác thực SĐT' ?>
             </button>
 
             <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/cart.php" class="btn-outline-link">
@@ -829,11 +989,152 @@ include '../../../includes/navbar.php';
   </div>
 </div>
 
+<!-- Modal Nhập OTP -->
+<div id="otpModal" class="modal-overlay">
+    <div class="modal-box">
+        <h3 style="font-size:18px; font-weight:700; color:#0f172a; margin-bottom:10px;">Xác thực OTP</h3>
+        <p style="font-size:13px; color:#64748b; margin-bottom:20px;">Mã xác thực 6 số đã được gửi tới SĐT <b id="otp-phone-display"></b></p>
+        
+        <input type="text" id="otp_code" class="otp-input" placeholder="......" maxlength="6">
+        
+        <div style="display:flex; gap:10px; justify-content:center;">
+            <button onclick="verifyOtp()" style="background:#0ea5e9; color:white; border:none; padding:10px 20px; border-radius:8px; cursor:pointer; font-weight:600;">Xác nhận</button>
+            <button onclick="document.getElementById('otpModal').style.display='none'" style="background:#f1f5f9; color:#64748b; border:none; padding:10px 20px; border-radius:8px; cursor:pointer;">Hủy bỏ</button>
+        </div>
+    </div>
+</div>
+
 <script>
-// ====== JS APPLY VOUCHER (FRONTEND PREVIEW) ======
+// --- 1. JS LOGIC API ĐỊA CHỈ (Hành chính VN) ---
+const host = "https://provinces.open-api.vn/api/";
+axios.get(host + "?depth=1").then(r => {
+    let html = '<option value="">-- Chọn Tỉnh/Thành --</option>';
+    r.data.forEach(e => html += `<option value="${e.code}">${e.name}</option>`);
+    document.getElementById('province').innerHTML = html;
+});
+
+function loadDist(el) {
+    document.getElementById('h_prov').value = el.options[el.selectedIndex].text;
+    if(!el.value) return;
+    axios.get(host + "p/" + el.value + "?depth=2").then(r => {
+        let html = '<option value="">-- Chọn Quận/Huyện --</option>';
+        r.data.districts.forEach(e => html += `<option value="${e.code}">${e.name}</option>`);
+        document.getElementById('district').innerHTML = html;
+        document.getElementById('ward').innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+    });
+}
+
+function loadWard(el) {
+    document.getElementById('h_dist').value = el.options[el.selectedIndex].text;
+    if(!el.value) return;
+    axios.get(host + "d/" + el.value + "?depth=2").then(r => {
+        let html = '<option value="">-- Chọn Phường/Xã --</option>';
+        r.data.wards.forEach(e => html += `<option value="${e.code}">${e.name}</option>`);
+        document.getElementById('ward').innerHTML = html;
+    });
+}
+
+function setAddressNames() {
+    const el = document.getElementById('ward');
+    document.getElementById('h_ward').value = el.options[el.selectedIndex].text;
+}
+
+// --- 2. JS LOGIC OTP & PHONE CHECK ---
+
+// Hàm kiểm tra xem SĐT nhập vào có khớp với SĐT đã trust không
+function checkPhoneMatch(val) {
+    const trusted = document.getElementById('trusted_phone').value;
+    const btnOtp = document.getElementById('btn-otp');
+    const btnSub = document.getElementById('btn-submit');
+    const hint = document.getElementById('otp-hint');
+
+    // Nếu không có trusted phone (user chưa verify bao giờ) -> luôn bắt gửi OTP
+    if (!trusted) return;
+
+    if (val === trusted) {
+        // Khớp số đã verify -> Hiển thị "Đã xác thực"
+        btnOtp.innerText = "✅ Đã xác thực";
+        btnOtp.disabled = true;
+        btnOtp.style.background = "#22c55e"; 
+        btnOtp.style.color = "white";
+        
+        btnSub.disabled = false;
+        btnSub.innerHTML = "🔒 Hoàn tất đặt hàng";
+        btnSub.title = "";
+        
+        hint.innerText = "* Số điện thoại đã được xác thực từ hồ sơ.";
+    } else {
+        // Đổi số khác -> Bắt gửi lại OTP
+        btnOtp.innerText = "Gửi OTP";
+        btnOtp.disabled = false;
+        btnOtp.style.background = "#fbbf24"; 
+        btnOtp.style.color = "#000";
+        btnOtp.setAttribute("onclick", "sendOtp()");
+
+        btnSub.disabled = true;
+        btnSub.innerHTML = "🔒 Vui lòng xác thực SĐT";
+        btnSub.title = "Số điện thoại thay đổi cần xác thực lại";
+
+        hint.innerText = "* Số điện thoại thay đổi cần xác thực lại.";
+    }
+}
+
+function sendOtp() {
+    const ph = document.getElementById('phone_input').value;
+    if(!ph) { alert("Vui lòng nhập số điện thoại"); return; }
+    
+    // Nút Loading
+    const btn = document.getElementById('btn-otp');
+    btn.innerText = "Đang gửi..."; btn.disabled = true;
+
+    const fd = new FormData(); fd.append('action','send'); fd.append('phone', ph);
+    fetch('/HeThongChamSocCaKoi/backend/api/auth/otp.php', {method:'POST', body:fd})
+    .then(r=>r.json()).then(res => {
+        if(res.success) {
+            document.getElementById('otp-phone-display').innerText = ph;
+            document.getElementById('otpModal').style.display = 'flex';
+        } else {
+            alert(res.error);
+        }
+        btn.innerText = "Gửi lại OTP"; btn.disabled = false;
+    }).catch(e => { alert("Lỗi kết nối"); btn.disabled = false; });
+}
+
+function verifyOtp() {
+    const otp = document.getElementById('otp_code').value;
+    const ph = document.getElementById('phone_input').value;
+    const fd = new FormData(); fd.append('action','verify'); fd.append('phone', ph); fd.append('otp', otp);
+    
+    fetch('/HeThongChamSocCaKoi/backend/api/auth/otp.php', {method:'POST', body:fd})
+    .then(r=>r.json()).then(res => {
+        if(res.success) {
+            document.getElementById('otpModal').style.display = 'none';
+            
+            // UI Update khi thành công
+            const btnOtp = document.getElementById('btn-otp');
+            btnOtp.innerText = "✅ Đã xác thực";
+            btnOtp.disabled = true;
+            btnOtp.style.background = "#22c55e"; 
+            btnOtp.style.color = "white";
+            
+            document.getElementById('phone_input').readOnly = true;
+            document.getElementById('phone_input').style.background = "#f1f5f9";
+
+            // Mở nút submit
+            const subBtn = document.getElementById('btn-submit');
+            subBtn.disabled = false;
+            subBtn.innerHTML = "✅ Hoàn tất đặt hàng";
+            subBtn.title = "";
+        } else {
+            alert(res.error || "Mã OTP không đúng");
+        }
+    });
+}
+
+// ====== JS APPLY VOUCHER (GIỮ NGUYÊN) ======
 const ORDER_ID = <?= (int)$orderID ?>;
-let originalTotal   = <?= (float)$subTotalDisplay ?>;
-let currentTotal    = <?= (float)$displayTotal ?>;
+let originalTotal = <?= (float)$subTotalDisplay ?>;
+let currentTotal  = <?= (float)$displayTotal ?>;
 let currentDiscount = <?= (float)$order['VoucherDiscount'] ?>;
 
 function formatCurrency(n) {

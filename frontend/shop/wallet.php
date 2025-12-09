@@ -12,8 +12,9 @@ if ($_SESSION['role'] !== 'Shop' && $_SESSION['role'] !== 'Admin') {
 
 $userId = $_SESSION['userid'];
 
-// 1. Lấy thông tin số dư hiện tại
-$stmtUser = $conn->prepare("SELECT FullName, AccountBalance FROM Users WHERE UserID = ?");
+// 1. Lấy thông tin số dư hiện tại VÀ số dư ký quỹ
+// Đã thêm DepositBalance vào câu lệnh SELECT
+$stmtUser = $conn->prepare("SELECT FullName, AccountBalance, DepositBalance FROM Users WHERE UserID = ?");
 $stmtUser->bind_param("i", $userId);
 $stmtUser->execute();
 $user = $stmtUser->get_result()->fetch_assoc();
@@ -27,8 +28,7 @@ $stmtTrans = $conn->prepare("
 ");
 $stmtTrans->bind_param("i", $userId);
 $stmtTrans->execute();
-$transactions = $stmtTrans->get_result(); // Dùng để loop bên dưới
-// Không close stmtTrans ngay để fetch dữ liệu trong HTML
+$transactions = $stmtTrans->get_result(); 
 ?>
 
 <?php 
@@ -40,34 +40,74 @@ include '../../includes/navbar.php';
 <style>
     .wallet-container { max-width: 1000px; margin: 40px auto; padding: 0 15px; font-family: system-ui, -apple-system, sans-serif; }
     
-    /* Card Số dư */
-    .balance-card {
-        background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
-        color: white;
-        padding: 30px;
-        border-radius: 16px;
-        box-shadow: 0 10px 25px -5px rgba(37, 99, 235, 0.4);
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
+    /* Layout Grid cho 2 loại ví */
+    .balance-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
         margin-bottom: 30px;
     }
-    .balance-info h2 { margin: 0; font-size: 1rem; opacity: 0.9; font-weight: 500; }
-    .balance-amount { font-size: 2.5rem; font-weight: 700; margin-top: 10px; }
     
-    .btn-withdraw {
+    @media (max-width: 768px) {
+        .balance-grid { grid-template-columns: 1fr; }
+    }
+
+    /* Style chung cho Card */
+    .balance-card {
+        color: white;
+        padding: 25px;
+        border-radius: 16px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-height: 180px;
+        position: relative;
+        overflow: hidden;
+        transition: transform 0.2s;
+    }
+    .balance-card:hover { transform: translateY(-5px); }
+
+    /* Card Số dư khả dụng (Xanh) */
+    .card-available {
+        background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+        box-shadow: 0 10px 20px -5px rgba(37, 99, 235, 0.4);
+    }
+
+    /* Card Ký quỹ (Tím/Hồng) */
+    .card-deposit {
+        background: linear-gradient(135deg, #8b5cf6 0%, #d946ef 100%);
+        box-shadow: 0 10px 20px -5px rgba(139, 92, 246, 0.4);
+    }
+
+    .balance-label { font-size: 0.95rem; opacity: 0.9; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .balance-amount { font-size: 2.2rem; font-weight: 700; margin: 15px 0; letter-spacing: -1px; }
+    
+    .card-actions { margin-top: auto; }
+    
+    .btn-wallet {
         background: rgba(255,255,255,0.2);
         border: 1px solid rgba(255,255,255,0.4);
         color: white;
-        padding: 12px 24px;
+        padding: 10px 20px;
         border-radius: 8px;
         font-weight: 600;
         cursor: pointer;
         transition: 0.2s;
         text-decoration: none;
         display: inline-block;
+        font-size: 0.9rem;
     }
-    .btn-withdraw:hover { background: rgba(255,255,255,0.3); }
+    .btn-wallet:hover { background: rgba(255,255,255,0.35); }
+
+    /* Icon trang trí nền */
+    .bg-icon {
+        position: absolute;
+        right: -20px;
+        bottom: -20px;
+        font-size: 8rem;
+        opacity: 0.1;
+        pointer-events: none;
+    }
 
     /* Lịch sử giao dịch */
     .history-section h3 { color: #334155; margin-bottom: 15px; font-size: 1.2rem; }
@@ -105,12 +145,43 @@ include '../../includes/navbar.php';
 </style>
 
 <div class="wallet-container">
-    <div class="balance-card">
-        <div class="balance-info">
-            <h2>Số dư khả dụng</h2>
-            <div class="balance-amount"><?= number_format($user['AccountBalance'], 0, ',', '.') ?> đ</div>
+    <div class="balance-grid">
+        <!-- Card 1: Số dư khả dụng -->
+        <div class="balance-card card-available">
+            <div class="bg-icon">💸</div>
+            <div>
+                <div class="balance-label">
+                    <i class="fas fa-wallet"></i> Số dư khả dụng
+                </div>
+                <div class="balance-amount">
+                    <?= number_format($user['AccountBalance'], 0, ',', '.') ?> đ
+                </div>
+            </div>
+            <div class="card-actions">
+                <button onclick="requestWithdraw()" class="btn-wallet">
+                    <i class="fas fa-arrow-down"></i> Rút tiền về NH
+                </button>
+            </div>
         </div>
-        <button onclick="requestWithdraw()" class="btn-withdraw">💸 Rút tiền về NH</button>
+
+        <!-- Card 2: Tiền ký quỹ (MỚI) -->
+        <div class="balance-card card-deposit">
+            <div class="bg-icon">🛡️</div>
+            <div>
+                <div class="balance-label">
+                    <i class="fas fa-shield-alt"></i> Quỹ bảo đảm (Ký quỹ)
+                </div>
+                <div class="balance-amount">
+                    <?= number_format($user['DepositBalance'] ?? 0, 0, ',', '.') ?> đ
+                </div>
+            </div>
+            <div class="card-actions">
+                <button onclick="depositInfo()" class="btn-wallet">
+                    <i class="fas fa-info-circle"></i> Chính sách
+                </button>
+                <!-- Bạn có thể thêm nút Nạp quỹ ở đây nếu muốn -->
+            </div>
+        </div>
     </div>
 
     <div class="history-section">
@@ -181,7 +252,6 @@ include '../../includes/navbar.php';
 
 <script>
     function requestWithdraw() {
-        // Đây là tính năng giả lập cho đồ án
         const balance = <?= $user['AccountBalance'] ?>;
         if (balance < 50000) {
             alert("❌ Số dư tối thiểu để rút là 50.000 đ");
@@ -190,9 +260,13 @@ include '../../includes/navbar.php';
         
         const amount = prompt("Nhập số tiền muốn rút (VNĐ):");
         if (amount) {
-            // Ở đây bạn có thể gọi API withdraw thật nếu muốn phát triển thêm
+            // Giả lập logic rút tiền
             alert("✅ Đã gửi yêu cầu rút " + Number(amount).toLocaleString() + "đ đến Admin. Tiền sẽ về tài khoản trong 24h.");
         }
+    }
+
+    function depositInfo() {
+        alert("ℹ️ Đây là số tiền bạn ký quỹ để đảm bảo uy tín Shop.\nSố tiền này sẽ được hoàn lại khi bạn đóng Shop và hoàn tất mọi nghĩa vụ với khách hàng.");
     }
 </script>
 

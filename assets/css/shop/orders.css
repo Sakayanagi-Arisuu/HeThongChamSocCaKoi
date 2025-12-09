@@ -1,375 +1,281 @@
-/* ===== LỊCH SỬ ĐƠN HÀNG (orders.php) ===== */
+/* * ORDERS CSS - Styled like Tailwind CSS
+ * Font Family: System UI
+ */
 
+/* === RESET & LAYOUT === */
 .orders-page {
-  max-width: 1200px;
-  margin: 20px auto 40px;
+  max-width: 1024px;
+  margin: 30px auto 60px;
   padding: 0 16px;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: #334155; /* Slate-700 */
+}
+
+/* === HEADER === */
+.orders-header {
+  margin-bottom: 24px;
 }
 
 .orders-header h1 {
-  font-size: 24px;
-  margin: 0 0 4px;
-  color: #0f172a;
+  font-size: 28px;
+  font-weight: 700;
+  color: #0f172a; /* Slate-900 */
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.orders-header h1 i {
+  color: #0ea5e9; /* Sky-500 */
 }
 
 .orders-header p {
-  margin: 0 0 16px;
-  color: #64748b;
-  font-size: 14px;
+  margin: 0;
+  color: #64748b; /* Slate-500 */
+  font-size: 15px;
 }
 
+/* === EMPTY STATE === */
 .orders-empty {
   background: #ffffff;
-  border-radius: 14px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-  padding: 28px 18px;
+  border-radius: 16px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  padding: 40px 20px;
   text-align: center;
+  border: 1px solid #f1f5f9;
 }
 
 .orders-empty img {
-  max-width: 220px;
+  max-width: 200px;
   width: 100%;
-  opacity: 0.95;
+  margin-bottom: 20px;
+  opacity: 0.9;
 }
 
 .orders-empty p {
-  margin: 10px 0 12px;
-  font-size: 14px;
-  color: #4b5563;
+  font-size: 16px;
+  color: #475569;
+  margin-bottom: 24px;
 }
 
-.orders-empty .btn.primary {
-  background: #0ea5e9;
-  color: #fff;
-  border-radius: 999px;
-  padding: 8px 18px;
-  border: none;
-  font-size: 14px;
+/* === BUTTONS === */
+.btn.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #0ea5e9; /* Sky-500 */
+  color: #ffffff;
+  border-radius: 9999px; /* Pill shape */
+  padding: 10px 24px;
+  font-size: 15px;
   font-weight: 600;
-  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 4px rgba(14, 165, 233, 0.3);
 }
 
-.orders-empty .btn.primary:hover {
-  background: #0284c7;
+.btn.primary:hover {
+  background-color: #0284c7; /* Sky-600 */
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px rgba(14, 165, 233, 0.4);
 }
 
-/* Danh sách đơn */
+/* === ORDER CARD (LIST) === */
 .orders-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .order-card {
   display: block;
   text-decoration: none;
-  color: inherit;
   background: #ffffff;
-  border-radius: 14px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-  padding: 10px 14px 12px;
-  transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.1s ease;
-  border: 1px solid transparent;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0; /* Slate-200 */
+  padding: 0; /* Reset padding for internal sections */
+  transition: all 0.2s ease-in-out;
+  overflow: hidden;
 }
 
 .order-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.12);
-  border-color: #e0f2fe;
+  border-color: #bae6fd; /* Sky-200 */
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  transform: translateY(-2px);
 }
 
+/* Card Top */
 .order-card-top {
+  padding: 16px 20px;
+  background-color: #f8fafc; /* Slate-50 */
+  border-bottom: 1px solid #f1f5f9;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
 }
 
 .order-id {
-  font-weight: 600;
-  font-size: 15px;
-  color: #0f172a;
-}
-
-.order-top-right {
+  font-weight: 700;
+  font-size: 16px;
+  color: #334155;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-/* Status badges */
+.order-badges {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* STATUS COLORS (BADGES) */
 .status-badge {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.status-paid {
-  background: #dcfce7;
-  color: #166534;
-}
-
-.status-pending {
-  background: #fef9c3;
-  color: #854d0e;
-}
-
-.status-failed,
-.status-cancelled {
-  background: #fee2e2;
-  color: #b91c1c;
-}
-
-/* Order status chip */
-.status-chip {
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
-  background: #e0f2fe;
-  color: #0369a1;
-}
-
-.order-card-middle {
-  margin-top: 4px;
-}
-
-.order-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 6px;
   font-size: 13px;
-  color: #475569;
-}
-
-.order-meta span strong {
   font-weight: 600;
-  color: #0f172a;
+  letter-spacing: 0.02em;
 }
 
-.order-card-bottom {
-  margin-top: 8px;
-  padding-top: 6px;
-  border-top: 1px dashed #e5e7eb;
+/* 1. Success (Completed) - Green */
+.status-success {
+  background-color: #dcfce7; /* Emerald-100 */
+  color: #166534; /* Emerald-800 */
+  border: 1px solid #bbf7d0;
+}
+
+/* 2. Info (Processing, Shipped) - Blue */
+.status-info {
+  background-color: #e0f2fe; /* Sky-100 */
+  color: #0369a1; /* Sky-700 */
+  border: 1px solid #bae6fd;
+}
+
+/* 3. Warning (Dispute, AdminReview) - Amber/Orange */
+.status-warning {
+  background-color: #fef3c7; /* Amber-100 */
+  color: #b45309; /* Amber-700 */
+  border: 1px solid #fde68a;
+}
+
+/* 4. Danger (Cancelled, Refunded) - Red */
+.status-danger {
+  background-color: #ffe4e6; /* Rose-100 */
+  color: #be123c; /* Rose-700 */
+  border: 1px solid #fecdd3;
+}
+
+/* 5. Neutral (Pending) - Slate */
+.status-neutral {
+  background-color: #f1f5f9; /* Slate-100 */
+  color: #475569; /* Slate-600 */
+  border: 1px solid #e2e8f0;
+}
+
+/* Card Middle */
+.order-card-middle {
+  padding: 16px 20px;
+}
+
+.order-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.info-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 14px;
-}
-
-.order-total span {
-  margin-left: 4px;
-  color: #ef4444;
-  font-weight: 700;
-}
-
-.order-more {
-  font-size: 13px;
-  color: #0ea5e9;
-}
-
-/* Generic button */
-.btn.primary {
-  background: #0ea5e9;
-  color: #fff;
-  border-radius: 999px;
-  padding: 8px 18px;
-  border: none;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-/* ===== CHI TIẾT ĐƠN HÀNG (order_detail.php) ===== */
-
-.order-detail-page {
-  max-width: 1200px;
-  margin: 20px auto 40px;
-  padding: 0 16px;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-}
-
-.order-detail-header .back-link {
-  font-size: 13px;
-  text-decoration: none;
-  color: #0ea5e9;
-}
-
-.order-detail-header .back-link:hover {
-  text-decoration: underline;
-}
-
-.order-detail-header h1 {
-  margin: 6px 0 4px;
-  font-size: 24px;
-  color: #0f172a;
-}
-
-.order-detail-header p {
-  margin: 0 0 14px;
-  font-size: 14px;
-  color: #64748b;
-}
-
-.order-detail-layout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-}
-
-.od-left {
-  flex: 0 0 320px;
-  max-width: 320px;
-}
-
-.od-right {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.od-card {
-  background: #ffffff;
-  border-radius: 14px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-  padding: 14px 16px 14px;
-  margin-bottom: 12px;
-  font-size: 14px;
-}
-
-.od-card h3 {
-  font-size: 16px;
-  margin: 0 0 8px;
-  color: #0f172a;
-}
-
-.od-status-line {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-  color: #475569;
-}
-
-.shipping-info {
-  font-size: 13px;
-  color: #475569;
-  line-height: 1.6;
-}
-
-/* Items section */
-.order-items-card {
-  background: #ffffff;
-  border-radius: 14px;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-  padding: 14px 16px 14px;
-  font-size: 14px;
-}
-
-.order-items-card h3 {
-  font-size: 16px;
-  margin: 0 0 8px;
-  color: #0f172a;
-}
-
-.order-item-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid #f1f5f9;
-}
-
-.order-item-row:last-child {
-  border-bottom: none;
-}
-
-.order-item-thumb {
-  width: 72px;
-  height: 72px;
-  flex-shrink: 0;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-}
-
-.order-item-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.order-item-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.order-item-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: #0f172a;
-  text-decoration: none;
-}
-
-.order-item-name:hover {
-  color: #0ea5e9;
-}
-
-.order-item-meta {
-  font-size: 12px;
-  color: #64748b;
-  margin-top: 2px;
-}
-
-.order-item-price,
-.order-item-total {
-  font-size: 13px;
-  margin-top: 2px;
-}
-
-.order-item-price {
-  color: #334155;
-}
-
-.order-item-total {
-  color: #ef4444;
-  font-weight: 600;
-}
-
-.order-summary-footer {
-  margin-top: 10px;
-  border-top: 1px dashed #e5e7eb;
-  padding-top: 8px;
-  display: flex;
-  justify-content: flex-end;
   gap: 8px;
   font-size: 14px;
 }
 
-.order-summary-footer span:last-child {
+.info-item .label {
+  color: #64748b; /* Slate-500 */
+}
+
+.info-item .value {
+  color: #0f172a; /* Slate-900 */
+  font-weight: 500;
+}
+
+/* Payment Status Dot */
+.payment-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.status-paid { background-color: #22c55e; box-shadow: 0 0 0 2px #dcfce7; }
+.status-failed { background-color: #ef4444; }
+.status-cancelled { background-color: #94a3b8; }
+.status-pending-pay { background-color: #f59e0b; }
+
+/* Card Bottom */
+.order-card-bottom {
+  padding: 14px 20px;
+  border-top: 1px dashed #e2e8f0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #ffffff;
+}
+
+.order-total {
+  font-size: 15px;
+  color: #334155;
+}
+
+.order-total span {
+  color: #ef4444; /* Red-500 */
   font-weight: 700;
-  color: #ef4444;
+  font-size: 18px;
+  margin-left: 6px;
 }
 
-/* Responsive */
-@media (max-width: 900px) {
-  .order-detail-layout {
-    flex-direction: column;
-  }
-  .od-left,
-  .od-right {
-    max-width: 100%;
-    flex: 1 1 auto;
-  }
+.order-action {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0ea5e9;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: gap 0.2s;
 }
 
+.order-card:hover .order-action {
+  gap: 10px; /* Hiệu ứng mũi tên dịch chuyển */
+}
+
+/* === RESPONSIVE === */
 @media (max-width: 640px) {
-  .order-meta {
+  .order-card-top {
     flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  
+  .order-badges {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .order-info-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .order-card-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .order-action {
+    align-self: flex-end;
   }
 }

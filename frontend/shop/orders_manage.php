@@ -14,15 +14,14 @@ $shopId = $_SESSION['userid'];
 $currentTab = isset($_GET['tab']) ? $_GET['tab'] : 'Pending';
 
 // ===============================================
-// QUERY LẤY DANH SÁCH ĐƠN HÀNG + LỜI PHÁN QUYẾT ADMIN (QUAN TRỌNG)
+// QUERY LẤY DANH SÁCH ĐƠN HÀNG
 // ===============================================
 $sql = "
     SELECT 
         o.OrderID, o.OrderDate, o.TotalAmount, o.Status, o.PaymentStatus, o.PaymentMethod,
-        o.ReceiverName, o.ReceiverPhone, o.ReceiverAddress,
+        o.ReceiverName, o.ReceiverPhone, o.ReceiverAddress, o.UserID, -- Thêm UserID
         o.ShippingCarrier, o.ShippingCode,
         o.DisputeReason, o.DisputeEvidence,
-        -- Subquery lấy lời phán quyết mới nhất của Admin (QUAN TRỌNG)
         (
             SELECT Note 
             FROM OrderStatusHistory 
@@ -49,7 +48,6 @@ while ($row = $result->fetch_assoc()) {
 }
 $stmt->close();
 
-// Danh sách các Tab trạng thái (Đã thêm Refunded)
 $tabs = [
     'Pending'     => 'Chờ xác nhận',
     'Processing'  => 'Chuẩn bị hàng',
@@ -57,7 +55,7 @@ $tabs = [
     'Completed'   => 'Hoàn thành',
     'Dispute'     => 'Đang khiếu nại', 
     'AdminReview' => 'Chờ Admin xử lý',
-    'Refunded'    => 'Đã hoàn tiền (Thua kiện)', // Tab mới
+    'Refunded'    => 'Đã hoàn tiền', 
     'Cancelled'   => 'Đã hủy'
 ];
 
@@ -95,12 +93,13 @@ include '../../includes/navbar.php';
     .btn-ship:hover { background: #0284c7; }
     .btn-dispute { background: #dc2626; color: white; }
     .btn-dispute:hover { background: #b91c1c; }
+    .btn-chat-small { background: #dbeafe; color: #2563eb; padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; border: 1px solid #bfdbfe; margin-left: 8px; cursor: pointer; }
+    .btn-chat-small:hover { background: #2563eb; color: white; }
 
     /* Badges */
     .badge { padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
     .badge-PAID { background: #dcfce7; color: #166534; }
     .badge-PENDING { background: #fef9c3; color: #854d0e; }
-    .badge-CANCELLED { background: #f1f5f9; color: #64748b; }
     .badge-Dispute { background: #fee2e2; color: #991b1b; }
     .badge-AdminReview { background: #ffedd5; color: #9a3412; }
     .badge-Refunded { background: #f3f4f6; color: #374151; text-decoration: line-through; }
@@ -108,18 +107,36 @@ include '../../includes/navbar.php';
     /* Modal Styles */
     .modal { display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); overflow-y: auto; }
     .modal-content { background-color: #fff; margin: 50px auto; padding: 25px; border-radius: 16px; width: 90%; max-width: 600px; position: relative; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25); }
-    
     .close-modal { position: absolute; top: 15px; right: 20px; font-size: 28px; cursor: pointer; color: #94a3b8; }
     .form-group { margin-bottom: 15px; }
     .form-group label { display: block; margin-bottom: 6px; font-weight: 600; color: #334155; }
     .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; }
     
-    /* Dispute Grid in Modal */
+    /* Dispute Grid */
     .dispute-info-box { background: #fff1f2; border: 1px solid #fecaca; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
-    .evidence-grid { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 10px; }
     .resolve-btns { display: flex; gap: 15px; margin-top: 20px; }
     .btn-refund { flex: 1; background: #64748b; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
     .btn-reject { flex: 1; background: #0ea5e9; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+
+    /* Chat Widget CSS Embed */
+    #chat-widget { position: fixed; bottom: 20px; right: 20px; z-index: 9999; font-family: sans-serif; }
+    .chat-toggle-btn { width: 60px; height: 60px; border-radius: 50%; background: #0ea5e9; color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); transition: transform 0.2s; }
+    .chat-toggle-btn:hover { transform: scale(1.1); }
+    .chat-window { display: none; width: 350px; height: 450px; background: white; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.2); flex-direction: column; overflow: hidden; position: absolute; bottom: 70px; right: 0; border: 1px solid #e2e8f0; }
+    .chat-header { background: #0ea5e9; color: white; padding: 12px; font-weight: bold; display: flex; justify-content: space-between; }
+    .chat-inbox { flex: 1; overflow-y: auto; display: none; }
+    .chat-inbox.active { display: block; }
+    .conv-item { padding: 10px; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+    .conv-item:hover { background: #f8fafc; }
+    .conv-avatar { width: 40px; height: 40px; border-radius: 50%; background-color: #ddd; object-fit: cover; }
+    .unread-badge { background: red; color: white; font-size: 10px; padding: 2px 6px; border-radius: 10px; margin-left: auto; }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 10px; background: #f8fafc; display: flex; flex-direction: column; gap: 8px; }
+    .msg { max-width: 80%; padding: 8px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; }
+    .msg.me { align-self: flex-end; background: #0ea5e9; color: white; border-bottom-right-radius: 2px; }
+    .msg.them { align-self: flex-start; background: #e2e8f0; color: #334155; border-bottom-left-radius: 2px; }
+    .chat-input-area { padding: 10px; border-top: 1px solid #e2e8f0; display: flex; gap: 5px; }
+    .chat-input-area input { flex: 1; padding: 8px; border: 1px solid #cbd5e1; border-radius: 20px; outline: none; }
+    .chat-input-area button { background: #0ea5e9; color: white; border: none; padding: 0 15px; border-radius: 20px; cursor: pointer; }
 </style>
 
 <div class="shop-order-container">
@@ -164,7 +181,13 @@ include '../../includes/navbar.php';
                     <div class="order-body">
                         <div class="info-group">
                             <label>Khách hàng:</label>
-                            <div><?= htmlspecialchars($order['ReceiverName']) ?></div>
+                            <div style="display:flex; align-items:center;">
+                                <?= htmlspecialchars($order['ReceiverName']) ?>
+                                <!-- NÚT CHAT VỚI KHÁCH -->
+                                <button class="btn-chat-small" onclick="openChatWith(<?= $order['UserID'] ?>, '<?= htmlspecialchars($order['ReceiverName']) ?>')">
+                                    💬 Chat
+                                </button>
+                            </div>
                             <div style="font-size:0.9rem; color:#64748b"><?= htmlspecialchars($order['ReceiverPhone']) ?></div>
                         </div>
                         <div class="info-group">
@@ -194,16 +217,30 @@ include '../../includes/navbar.php';
                     <?php endif; ?>
 
                     <div class="order-actions">
-                        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/order_detail.php?id=<?= $order['OrderID'] ?>" class="btn-action btn-view" target="_blank">
+                        <a href="/HeThongChamSocCaKoi/frontend/shop/order_detail.php?id=<?= $order['OrderID'] ?>" class="btn-action btn-view" target="_blank">
                             👁️ Xem chi tiết
                         </a>
 
+                        <?php if ($order['Status'] === 'Pending'): ?>
+                            <button class="btn-action btn-dispute" onclick="confirmCancel(<?= $order['OrderID'] ?>, false)">
+                                ❌ Từ chối đơn
+                            </button>
+                        <?php endif; ?>
+
                         <?php if ($currentTab === 'Processing'): ?>
-                            <button class="btn-action btn-ship" onclick="openShipModal(<?= $order['OrderID'] ?>)">🚚 Giao hàng</button>
+                            <button class="btn-action btn-ship" onclick="openShipModal(<?= $order['OrderID'] ?>)">
+                                🚚 Giao hàng
+                            </button>
+                            <!-- Hủy khi đã thanh toán (Hoàn tiền) -->
+                            <button class="btn-action btn-dispute" style="background:#64748b" onclick="confirmCancel(<?= $order['OrderID'] ?>, true)">
+                                🚫 Hủy & Hoàn tiền
+                            </button>
                         <?php endif; ?>
                         
                         <?php if ($currentTab === 'Dispute'): ?>
-                            <button class="btn-action btn-dispute" onclick='openResolveModal(<?= json_encode($order) ?>)'>🚨 Xử lý khiếu nại</button>
+                            <button class="btn-action btn-dispute" onclick='openResolveModal(<?= json_encode($order) ?>)'>
+                                🚨 Xử lý khiếu nại
+                            </button>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -212,6 +249,20 @@ include '../../includes/navbar.php';
     </div>
 </div>
 
+<!-- ================= MODALS ================= -->
+
+<!-- 1. Modal Hủy Đơn -->
+<div id="cancelModal" class="modal" style="display:none;">
+    <div class="modal-content">
+        <span class="close-modal" onclick="closeModal('cancelModal')">&times;</span>
+        <h3 style="color:#b91c1c">Xác nhận hủy đơn</h3>
+        <p id="cancelWarning" style="font-size:14px; margin-bottom:15px;"></p>
+        <textarea id="cancelReason" placeholder="Lý do hủy..." style="width:100%; height:80px; margin-bottom:10px; padding:8px;"></textarea>
+        <button onclick="submitShopCancel()" style="width:100%; padding:10px; background:#ef4444; color:white; border:none; border-radius:5px; cursor:pointer;">Xác nhận hủy</button>
+    </div>
+</div>
+
+<!-- 2. Modal Ship -->
 <div id="shipModal" class="modal">
     <div class="modal-content">
         <span class="close-modal" onclick="closeModal('shipModal')">&times;</span>
@@ -230,23 +281,19 @@ include '../../includes/navbar.php';
     </div>
 </div>
 
+<!-- 3. Modal Resolve Dispute -->
 <div id="resolveModal" class="modal">
     <div class="modal-content">
         <span class="close-modal" onclick="closeModal('resolveModal')">&times;</span>
         <h2 style="color:#b91c1c;">🚨 Giải quyết khiếu nại</h2>
-        
         <div class="dispute-info-box">
             <strong style="color:#b91c1c;">Lý do khách báo:</strong>
             <p id="disputeReasonText" style="margin:5px 0 15px 0; color:#333;"></p>
-            <strong>Bằng chứng:</strong>
-            <p id="noEvidenceText" style="display:none; color:#64748b; font-style:italic;">(Không có ảnh)</p>
         </div>
-
         <div class="form-group">
             <label>Phản hồi của Shop:</label>
             <textarea id="disputeReply" rows="3" placeholder="Giải thích lý do từ chối hoặc lời nhắn..."></textarea>
         </div>
-
         <div class="resolve-btns">
             <button class="btn-refund" onclick="submitResolve('refund')">💸 Chấp nhận hoàn tiền</button>
             <button class="btn-reject" onclick="submitResolve('reject')">🛡️ Từ chối & Gửi Admin</button>
@@ -254,95 +301,73 @@ include '../../includes/navbar.php';
     </div>
 </div>
 
+<!-- ================= CHATBOX WIDGET ================= -->
+<div id="chat-widget">
+    <!-- Nút mở -->
+    <div class="chat-toggle-btn" onclick="toggleChatWindow()">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+    </div>
+
+    <!-- Khung chat -->
+    <div class="chat-window" id="chat-window">
+        <div class="chat-header">
+            <span id="chat-title">Tin nhắn</span>
+            <span onclick="toggleChatWindow()" style="cursor:pointer;">&times;</span>
+        </div>
+
+        <!-- 1. Danh sách Inbox -->
+        <div class="chat-inbox active" id="chat-inbox">
+            <div style="padding:20px; text-align:center; color:#999;">Đang tải...</div>
+        </div>
+
+        <!-- 2. Khung chat chi tiết -->
+        <div class="chat-detail" id="chat-detail" style="display:none; flex-direction:column; height:100%;">
+            <div style="padding:5px; background:#f1f5f9; cursor:pointer; font-size:12px; border-bottom:1px solid #ddd;" onclick="backToInbox()">
+                &larr; Quay lại danh sách
+            </div>
+            <div class="chat-messages" id="chat-messages"></div>
+            <div class="chat-input-area">
+                <input type="text" id="chat-input" placeholder="Nhập tin nhắn..." onkeypress="if(event.key==='Enter') sendMsg()">
+                <button onclick="sendMsg()">Gửi</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- SCRIPTS: Order Logic + Chat Logic -->
+<script src="/HeThongChamSocCaKoi/assets/js/shop/products.js"></script>
+<!-- Đã thêm ?v=... để xóa cache -->
+<script src="/HeThongChamSocCaKoi/assets/js/chat/chat_widget.js?v=<?= time() ?>"></script>
+
 <script>
+    // Helper đóng modal cho các nút close
     function closeModal(id) { document.getElementById(id).style.display = 'none'; }
     window.onclick = function(event) { if (event.target.classList.contains('modal')) event.target.style.display = 'none'; }
-
-    // Logic Giao hàng
+    
+    // -- LƯU Ý: Các hàm logic chat (openChatWith, toggleChatWindow...) ĐÃ ĐƯỢC XÓA Ở ĐÂY 
+    // vì chúng đã có trong file chat_widget.js rồi. Tránh định nghĩa trùng lặp. --
+    
     function openShipModal(orderId) {
         document.getElementById('shipOrderId').value = orderId;
         document.getElementById('shipModal').style.display = 'block';
     }
+
     async function submitShipping(e) {
-    e.preventDefault();
-
-    const formEl  = document.getElementById('shippingForm'); // element <form>
-    const form    = new FormData(formEl);                    // dữ liệu FormData
-    const btn     = formEl.querySelector('button[type="submit"]');
-
-    btn.disabled = true;
-    btn.innerText = 'Đang xử lý...';
-
-    try {
-        const res = await fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/update_shipping.php', {
-            method: 'POST',
-            body: form
-        });
-        const data = await res.json();
-        if (data.success) {
-            alert("✅ " + data.message);
-            location.reload();
-        } else {
-            alert("❌ " + (data.error || 'Lỗi'));
-        }
-    } catch (err) {
-        alert("Lỗi kết nối");
-    } finally {
-        btn.disabled = false;
-        btn.innerText = '✅ Xác nhận đã gửi';
-    }
-}
-
-
-    // Logic Dispute
-    let currentDisputeId = 0;
-    function openResolveModal(order) {
-        currentDisputeId = order.OrderID;
-        document.getElementById('disputeReasonText').innerText = order.DisputeReason;
-        document.getElementById('disputeReply').value = ''; 
-
-        // XỬ LÝ HIỂN THỊ ẢNH (JSON)
-        const container = document.querySelector('.dispute-info-box');
-        const oldGrid = container.querySelector('.evidence-grid');
-        if(oldGrid) oldGrid.remove();
-
-        const grid = document.createElement('div');
-        grid.className = 'evidence-grid';
-        
-        let files = [];
-        try { files = JSON.parse(order.DisputeEvidence); } catch(e) { if(order.DisputeEvidence) files = [order.DisputeEvidence]; }
-
-        if (files && files.length > 0) {
-            files.forEach(file => {
-                let el = (file.endsWith('.mp4') || file.endsWith('.mov')) ? document.createElement('video') : document.createElement('img');
-                el.src = file;
-                if(el.tagName === 'VIDEO') el.controls = true;
-                el.style.cssText = 'width:80px; height:80px; object-fit:cover; border-radius:4px; cursor:pointer; border:1px solid #ccc;';
-                el.onclick = () => window.open(file, '_blank');
-                grid.appendChild(el);
-            });
-            container.appendChild(grid);
-            document.getElementById('noEvidenceText').style.display = 'none';
-        } else {
-            document.getElementById('noEvidenceText').style.display = 'block';
-        }
-        document.getElementById('resolveModal').style.display = 'block';
-    }
-
-    async function submitResolve(action) {
-        const reply = document.getElementById('disputeReply').value.trim();
-        if (!reply) { alert("Vui lòng nhập phản hồi."); return; }
-        if (!confirm(action === 'refund' ? "Chấp nhận hoàn tiền?" : "Từ chối và gửi Admin?")) return;
+        e.preventDefault();
+        const formEl = document.getElementById('shippingForm');
+        const form = new FormData(formEl);
+        const btn = formEl.querySelector('button[type="submit"]');
+        btn.disabled = true; btn.innerText = 'Đang xử lý...';
 
         try {
-            const res = await fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/resolve_dispute.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ order_id: currentDisputeId, action: action, reply: reply })
+            const res = await fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/update_shipping.php', {
+                method: 'POST', body: form
             });
             const data = await res.json();
-            if (data.success) { alert("✅ " + data.message); location.reload(); } else { alert("❌ " + data.error); }
-        } catch (err) { alert("Lỗi kết nối."); }
+            if (data.success) { alert("✅ " + data.message); location.reload(); }
+            else { alert("❌ " + (data.error || 'Lỗi')); }
+        } catch (err) { alert("Lỗi kết nối"); }
+        finally { btn.disabled = false; btn.innerText = '✅ Xác nhận đã gửi'; }
     }
 </script>
 

@@ -15,8 +15,8 @@ if (!isset($_SESSION['username'])) {
 }
 
 // ===== cấu hình giới hạn dung lượng (MB) =====
-$MAX_MAIN_IMAGE_MB = 10;   // ảnh đại diện 10MB
-$MAX_MEDIA_FILE_MB = 50;   // mỗi file media 50MB
+$MAX_MAIN_IMAGE_MB = 10;   
+$MAX_MEDIA_FILE_MB = 50;   
 
 $MAX_MAIN_IMAGE = $MAX_MAIN_IMAGE_MB * 1024 * 1024;
 $MAX_MEDIA_FILE = $MAX_MEDIA_FILE_MB * 1024 * 1024;
@@ -44,7 +44,6 @@ if ($Name === '' || $CategoryID <= 0 || $Price < 0) {
     fail('Thiếu dữ liệu bắt buộc');
 }
 
-// ShopID: nếu là Shop thì gắn theo UserID, nếu Admin thì có thể để NULL (sản phẩm hệ thống)
 $ShopID = ($role === 'Shop' && $userId > 0) ? $userId : null;
 
 // Xử lý thư mục upload
@@ -113,7 +112,6 @@ try {
             $size    = (int)$_FILES['MediaFiles']['size'][$i];
 
             if ($size <= 0 || $size > $MAX_MEDIA_FILE) {
-                // Bỏ qua file quá nặng
                 continue;
             }
 
@@ -125,21 +123,52 @@ try {
             } elseif (in_array($ext, $allowedVideo)) {
                 $mediaType = 'video';
             } else {
-                // Không phải ảnh/video phổ biến -> bỏ qua
                 continue;
             }
 
-            $newName = 'media_' . $productId . '_' . time() . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
+            $baseName = 'media_' . $productId . '_' . time() . '_' . bin2hex(random_bytes(3));
+            $newName  = $baseName . '.' . $ext;
+            // Dùng realpath để lấy đường dẫn tuyệt đối cho an toàn khi gọi CLI
+            $destPath = realpath($uploadDir) . DIRECTORY_SEPARATOR . $newName; 
+            
+            // Nếu chưa có thư mục, move_uploaded_file cần path tương đối hoặc tuyệt đối đúng
+            // Ở trên mình dùng $uploadDir (tương đối) để move, sau đó mới lấy realpath
             if (!move_uploaded_file($tmpName, $uploadDir . $newName)) {
                 continue;
             }
+            
+            // Cập nhật lại destPath tuyệt đối chính xác để gửi cho Worker
+            $absoluteDestPath = realpath($uploadDir . $newName);
 
+            // Lưu đường dẫn web tạm thời
             $mediaUrl  = '/HeThongChamSocCaKoi/uploads/products/' . $newName;
             $isPrimary = 0;
             $sortOrder = (int)$i;
 
             $stmtMedia->bind_param("issii", $productId, $mediaType, $mediaUrl, $isPrimary, $sortOrder);
             $stmtMedia->execute();
+            
+            // Lấy ID vừa insert để gửi cho Worker update lại sau khi convert
+            $productImageId = $stmtMedia->insert_id;
+
+            // === LOGIC GỌI WORKER CHẠY NGẦM (BACKGROUND) ===
+            if ($mediaType === 'video' && $ext !== 'mp4') {
+                $workerPath = __DIR__ . '/convert_worker.php';
+                
+                // Cấu trúc lệnh Windows: start /B php "đường dẫn worker" "file gốc" "ID"
+                // Lưu ý: Đảm bảo 'php' có trong biến môi trường PATH, nếu không phải dùng đường dẫn full tới php.exe
+                // Ví dụ: C:\xampp\php\php.exe
+                
+                $cmd = sprintf(
+                    'start /B php "%s" "%s" %d',
+                    $workerPath,
+                    $absoluteDestPath,
+                    $productImageId
+                );
+                
+                // Thực thi lệnh và đóng ngay lập tức (không đợi kết quả)
+                pclose(popen($cmd, "r"));
+            }
         }
     }
 

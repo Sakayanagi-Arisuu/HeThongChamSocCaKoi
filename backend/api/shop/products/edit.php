@@ -4,6 +4,8 @@ require_once '../../../../includes/db.php';
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
+set_time_limit(300);
+
 function fail($msg, $code = 400) {
     http_response_code($code);
     echo json_encode(['success' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
@@ -14,21 +16,23 @@ if (!isset($_SESSION['username'])) {
     fail('Chưa đăng nhập', 401);
 }
 
-// ===== cấu hình giới hạn dung lượng (MB) =====
-$MAX_MAIN_IMAGE_MB = 10;   // ảnh đại diện 10MB
-$MAX_MEDIA_FILE_MB = 50;   // mỗi file media 50MB
+// ===== CẤU HÌNH =====
+$MAX_MAIN_IMAGE_MB = 10;   
+$MAX_MEDIA_FILE_MB = 50;   
+$LEVERAGE_RATIO    = 50; // Tỷ lệ đòn bẩy
 
 $MAX_MAIN_IMAGE = $MAX_MAIN_IMAGE_MB * 1024 * 1024;
 $MAX_MEDIA_FILE = $MAX_MEDIA_FILE_MB * 1024 * 1024;
 
-// Lấy thông tin user
-$stmtUser = $conn->prepare("SELECT UserID, Role FROM Users WHERE Username = ?");
+// Lấy thông tin user + DepositBalance
+$stmtUser = $conn->prepare("SELECT UserID, Role, DepositBalance FROM Users WHERE Username = ?");
 $stmtUser->bind_param("s", $_SESSION['username']);
 $stmtUser->execute();
 $userRow = $stmtUser->get_result()->fetch_assoc();
 
 $role   = $userRow['Role']   ?? 'Customer';
 $userId = (int)($userRow['UserID'] ?? 0);
+$depositBalance = (float)($userRow['DepositBalance'] ?? 0);
 
 if (!in_array($role, ['Admin', 'Shop'])) {
     fail('Không có quyền chỉnh sửa sản phẩm', 403);
@@ -47,7 +51,7 @@ if ($ProductID <= 0 || $Name === '' || $CategoryID <= 0) {
     fail('Thiếu dữ liệu bắt buộc');
 }
 
-// Kiểm tra quyền sở hữu sản phẩm (shop chỉ sửa được sản phẩm của chính mình)
+// Kiểm tra quyền sở hữu
 $stmtCheck = $conn->prepare("SELECT ShopID FROM Product WHERE ProductID = ?");
 $stmtCheck->bind_param("i", $ProductID);
 $stmtCheck->execute();
@@ -61,6 +65,20 @@ $ownerShopId = (int)($prodRow['ShopID'] ?? 0);
 if ($role === 'Shop' && $ownerShopId !== $userId) {
     fail('Bạn không có quyền sửa sản phẩm của shop khác', 403);
 }
+
+// ===== 🔥 LOGIC MỚI: KIỂM TRA HẠN MỨC KÝ QUỸ =====
+if ($role === 'Shop') {
+    $maxAllowedPrice = $depositBalance * $LEVERAGE_RATIO;
+    if ($Price > $maxAllowedPrice) {
+        $needed = ceil(($Price - $maxAllowedPrice) / $LEVERAGE_RATIO);
+        $msg = "Giá sản phẩm mới (" . number_format($Price) . "đ) vượt quá hạn mức bảo đảm.";
+        $msg .= "\n• Số dư ký quỹ hiện tại: " . number_format($depositBalance) . "đ";
+        $msg .= "\n• Giá trần cho phép (x$LEVERAGE_RATIO): " . number_format($maxAllowedPrice) . "đ";
+        $msg .= "\n👉 Vui lòng nạp thêm tối thiểu " . number_format($needed) . "đ vào quỹ bảo đảm.";
+        fail($msg, 400);
+    }
+}
+// ==================================================
 
 $uploadDir = '../../../../uploads/products/';
 if (!is_dir($uploadDir)) {
@@ -100,7 +118,7 @@ try {
     $stmt->bind_param("issdisi", $CategoryID, $Name, $Description, $Price, $Stock, $ImageURL, $ProductID);
     $stmt->execute();
 
-    // ===== Thêm media mới (không xóa media cũ trong đoạn này) =====
+    // ===== Thêm media mới =====
     if (!empty($_FILES['MediaFiles']['name']) && is_array($_FILES['MediaFiles']['name'])) {
         $allowedImg   = ['jpg','jpeg','png','gif','webp','bmp','svg','avif','heic'];
         $allowedVideo = ['mp4','mov','avi','mkv','webm','flv','wmv','m4v','3gp'];
@@ -111,16 +129,12 @@ try {
         ");
 
         foreach ($_FILES['MediaFiles']['name'] as $i => $origName) {
-            if ($_FILES['MediaFiles']['error'][$i] !== UPLOAD_ERR_OK) {
-                continue;
-            }
+            if ($_FILES['MediaFiles']['error'][$i] !== UPLOAD_ERR_OK) continue;
 
             $tmpName = $_FILES['MediaFiles']['tmp_name'][$i];
             $size    = (int)$_FILES['MediaFiles']['size'][$i];
 
-            if ($size <= 0 || $size > $MAX_MEDIA_FILE) {
-                continue;
-            }
+            if ($size <= 0 || $size > $MAX_MEDIA_FILE) continue;
 
             $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
             $mediaType = null;
@@ -133,26 +147,34 @@ try {
                 continue;
             }
 
-            $newName = 'media_' . $ProductID . '_' . time() . '_' . bin2hex(random_bytes(3)) . '.' . $ext;
-            if (!move_uploaded_file($tmpName, $uploadDir . $newName)) {
-                continue;
-            }
+            $baseName = 'media_' . $ProductID . '_' . time() . '_' . bin2hex(random_bytes(3));
+            $newName  = $baseName . '.' . $ext;
+            
+            if (!move_uploaded_file($tmpName, $uploadDir . $newName)) continue;
 
+            $absoluteDestPath = realpath($uploadDir . $newName);
             $mediaUrl  = '/HeThongChamSocCaKoi/uploads/products/' . $newName;
             $isPrimary = 0;
             $sortOrder = (int)$i;
 
             $stmtMedia->bind_param("issii", $ProductID, $mediaType, $mediaUrl, $isPrimary, $sortOrder);
             $stmtMedia->execute();
+            
+            $productImageId = $stmtMedia->insert_id;
+
+            if ($mediaType === 'video' && $ext !== 'mp4') {
+                $workerPath = __DIR__ . '/convert_worker.php';
+                $cmd = sprintf('start /B php "%s" "%s" %d', $workerPath, $absoluteDestPath, $productImageId);
+                pclose(popen($cmd, "r"));
+            }
         }
     }
 
-    // ===== Xóa media cũ nếu có request từ client =====
+    // ===== Xóa media cũ =====
     if ($DeletedMediaIds !== '') {
         $ids = array_filter(array_map('intval', explode(',', $DeletedMediaIds)));
         if (!empty($ids)) {
             $idList = implode(',', $ids);
-            // Chỉ xóa media thuộc đúng product để an toàn
             $sqlDel = "DELETE FROM ProductImage WHERE ProductID = {$ProductID} AND ProductImageID IN ($idList)";
             $conn->query($sqlDel);
         }

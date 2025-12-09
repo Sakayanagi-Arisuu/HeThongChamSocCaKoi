@@ -1,21 +1,17 @@
 <?php
 // D:\Xampp\htdocs\HeThongChamSocCaKoi\backend\api\shop\order_process\confirm_receipt.php
-
 require_once '../../../../includes/db.php';
-require_once '../../utils/fee_calculator.php'; // Import hàm tính phí
+require_once '../../utils/fee_calculator.php'; 
 session_start();
 header('Content-Type: application/json');
 
-// 1. Kiểm tra đăng nhập
 if (!isset($_SESSION['userid'])) {
     echo json_encode(['success' => false, 'error' => 'Chưa đăng nhập.']);
     exit;
 }
 $userId = $_SESSION['userid'];
-
-// 2. Lấy OrderID
 $data = json_decode(file_get_contents('php://input'), true);
-$orderId = isset($data['order_id']) ? (int)$data['order_id'] : 0;
+$orderId = (int)($data['order_id'] ?? 0);
 
 if ($orderId <= 0) {
     echo json_encode(['success' => false, 'error' => 'Thiếu OrderID.']);
@@ -25,92 +21,58 @@ if ($orderId <= 0) {
 try {
     $conn->begin_transaction();
 
-    // 3. Lấy thông tin đơn hàng và xác thực người dùng
-    // Chỉ lấy đơn đang ở trạng thái 'Shipped' (Đang vận chuyển)
-    $stmt = $conn->prepare("SELECT UserID, TotalAmount, Status FROM Orders WHERE OrderID = ?");
+    // Lấy Order & Voucher Sàn
+    // 🔥 FIX: Lấy thêm PlatformVoucherAmount
+    $stmt = $conn->prepare("SELECT UserID, TotalAmount, Status, PlatformVoucherAmount FROM Orders WHERE OrderID = ? FOR UPDATE");
     $stmt->bind_param("i", $orderId);
     $stmt->execute();
     $order = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
-    if (!$order) {
-        throw new Exception("Đơn hàng không tồn tại.");
-    }
-    if ($order['UserID'] != $userId) {
-        throw new Exception("Bạn không có quyền thao tác trên đơn hàng này.");
-    }
-    if ($order['Status'] !== 'Shipped') {
-        throw new Exception("Chỉ có thể xác nhận khi đơn hàng đang vận chuyển (Shipped).");
-    }
+    if (!$order || $order['UserID'] != $userId) throw new Exception("Không có quyền.");
+    if ($order['Status'] !== 'Shipped') throw new Exception("Đơn hàng không ở trạng thái vận chuyển.");
 
-    // 4. Tìm ShopID (Chủ sở hữu sản phẩm trong đơn)
-    // Giả sử 1 đơn hàng chỉ mua của 1 Shop (theo logic tách đơn)
-    $shopQuery = $conn->prepare("
-        SELECT p.ShopID 
-        FROM OrderDetail od 
-        JOIN Product p ON od.ProductID = p.ProductID 
-        WHERE od.OrderID = ? 
-        LIMIT 1
-    ");
+    // Tìm Shop
+    $shopQuery = $conn->prepare("SELECT p.ShopID FROM OrderDetail od JOIN Product p ON od.ProductID = p.ProductID WHERE od.OrderID = ? LIMIT 1");
     $shopQuery->bind_param("i", $orderId);
     $shopQuery->execute();
     $shopRes = $shopQuery->get_result()->fetch_assoc();
-    $shopQuery->close();
+    $shopId = $shopRes['ShopID'] ?? 0;
 
-    if (!$shopRes || empty($shopRes['ShopID'])) {
-        throw new Exception("Không tìm thấy thông tin Shop bán hàng.");
-    }
-    $shopId = $shopRes['ShopID'];
-
-    // 5. TÍNH TOÁN TIỀN
+    // Tính tiền
     $totalAmount = (float)$order['TotalAmount'];
-    $platformFee = calculatePlatformFee($totalAmount); // Hàm từ file helper
-    $netEarnings = $totalAmount - $platformFee;
+    $platformVoucher = (float)($order['PlatformVoucherAmount'] ?? 0);
+    
+    // 🔥 FIX: Doanh thu thực = Khách trả + Sàn tài trợ
+    $realRevenue = $totalAmount + $platformVoucher;
+    
+    // Phí sàn tính trên doanh thu thực (hoặc tùy chính sách)
+    $platformFee = calculatePlatformFee($realRevenue);
+    $netEarnings = $realRevenue - $platformFee;
 
-    // 6. CẬP NHẬT ĐƠN HÀNG (Completed)
-    $updateOrder = $conn->prepare("
+    // Update Order (Race Condition Check)
+    $upd = $conn->prepare("
         UPDATE Orders 
-        SET Status = 'Completed', 
-            CompletedAt = NOW(),
-            PlatformFee = ?,
-            NetEarnings = ?
-        WHERE OrderID = ?
+        SET Status = 'Completed', CompletedAt = NOW(), PlatformFee = ?, NetEarnings = ?
+        WHERE OrderID = ? AND Status = 'Shipped'
     ");
-    $updateOrder->bind_param("ddi", $platformFee, $netEarnings, $orderId);
-    $updateOrder->execute();
+    $upd->bind_param("ddi", $platformFee, $netEarnings, $orderId);
+    $upd->execute();
 
-    // 7. CỘNG TIỀN VÀO VÍ SHOP
-    $updateWallet = $conn->prepare("UPDATE Users SET AccountBalance = AccountBalance + ? WHERE UserID = ?");
-    $updateWallet->bind_param("di", $netEarnings, $shopId);
-    $updateWallet->execute();
+    if ($upd->affected_rows === 0) throw new Exception("Trạng thái đơn hàng đã thay đổi.");
 
-    // 8. GHI LỊCH SỬ GIAO DỊCH (TRANSACTIONS)
-    // 8.1 Ghi nhận doanh thu (Income)
-    $transIncome = $conn->prepare("
-        INSERT INTO ShopTransactions (UserID, OrderID, Type, Amount, Description) 
-        VALUES (?, ?, 'income', ?, ?)
-    ");
-    $descInc = "Doanh thu từ đơn hàng #$orderId";
-    $transIncome->bind_param("iids", $shopId, $orderId, $totalAmount, $descInc);
-    $transIncome->execute();
+    // Cộng tiền Shop
+    $conn->query("UPDATE Users SET AccountBalance = AccountBalance + $netEarnings WHERE UserID = $shopId");
 
-    // 8.2 Ghi nhận trừ phí sàn (Fee)
-    $transFee = $conn->prepare("
-        INSERT INTO ShopTransactions (UserID, OrderID, Type, Amount, Description) 
-        VALUES (?, ?, 'fee', ?, ?)
-    ");
-    $descFee = "Phí sàn (commission) đơn hàng #$orderId";
-    // Lưu ý: Lưu số âm hoặc dương tùy quy ước, ở đây mình lưu số dương vào cột Amount nhưng Type là 'fee'
-    $transFee->bind_param("iids", $shopId, $orderId, $platformFee, $descFee);
-    $transFee->execute();
+    // Log Trans
+    $conn->query("INSERT INTO ShopTransactions (UserID, OrderID, Type, Amount, Description) VALUES ($shopId, $orderId, 'income', $realRevenue, 'Doanh thu đơn #$orderId')");
+    $conn->query("INSERT INTO ShopTransactions (UserID, OrderID, Type, Amount, Description) VALUES ($shopId, $orderId, 'fee', $platformFee, 'Phí sàn đơn #$orderId')");
 
-    // 9. Ghi lịch sử trạng thái đơn
-    $hist = $conn->prepare("INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID) VALUES (?, 'Shipped', 'Completed', 'Khách hàng xác nhận đã nhận cá khỏe mạnh.', ?)");
-    $hist->bind_param("ii", $orderId, $userId);
-    $hist->execute();
+    // Log History
+    $conn->query("INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID) VALUES ($orderId, 'Shipped', 'Completed', 'Khách xác nhận nhận hàng.', $userId)");
 
     $conn->commit();
-    echo json_encode(['success' => true, 'message' => 'Đã xác nhận nhận hàng! Shop đã nhận được tiền.']);
+    echo json_encode(['success' => true, 'message' => 'Đã nhận hàng thành công!']);
 
 } catch (Exception $e) {
     $conn->rollback();

@@ -13,19 +13,44 @@ if ($_SESSION['role'] !== 'Admin') {
 $page_title = "Admin Dashboard - KoiCare System";
 
 // ====================================================
+// XỬ LÝ BỘ LỌC (FILTER)
+// ====================================================
+$range = $_GET['range'] ?? '7days'; // Mặc định 7 ngày
+$shopId = $_GET['shop_id'] ?? 'all';
+
+// Xác định số ngày cần lặp cho biểu đồ
+$daysToShow = 7;
+if ($range == '30days') $daysToShow = 30;
+if ($range == 'this_month') $daysToShow = date('d'); // Số ngày từ đầu tháng đến nay
+
+// Query phụ cho filter Shop (Áp dụng cho bảng ShopTransactions)
+$shopFilterSql = "";
+if ($shopId !== 'all') {
+    $shopFilterSql = " AND UserID = " . intval($shopId);
+}
+
+// ====================================================
 // 1. THỐNG KÊ KPI (Key Performance Indicators)
 // ====================================================
 
 // A. Tổng doanh thu hệ thống (Phí sàn + Phí phạt)
-// Lấy từ bảng ShopTransactions với Type = 'fee' để bao gồm cả tiền phạt khi shop thua kiện
-$stmtRevenue = $conn->query("SELECT SUM(Amount) as total FROM ShopTransactions WHERE Type = 'fee'");
+// Áp dụng filter Shop nếu có
+$sqlRevTotal = "SELECT SUM(Amount) as total FROM ShopTransactions WHERE Type = 'fee' $shopFilterSql";
+$stmtRevenue = $conn->query($sqlRevTotal);
 $totalRevenue = $stmtRevenue->fetch_assoc()['total'] ?? 0;
 
 // B. Tổng giá trị giao dịch (GMV - Gross Merchandise Value)
-$stmtGMV = $conn->query("SELECT SUM(TotalAmount) as total FROM Orders WHERE Status = 'Completed'");
-$totalGMV = $stmtGMV->fetch_assoc()['total'] ?? 0;
+// Lưu ý: GMV tính trên đơn hàng Orders. Nếu lọc theo Shop thì logic sẽ phức tạp hơn (cần join).
+// Ở đây để đơn giản và hiệu năng, ta giữ GMV là toàn sàn nếu không chọn Shop.
+if ($shopId !== 'all') {
+    $totalGMV = 0; // Hoặc logic tính tổng đơn của Shop đó nếu cần
+} else {
+    $stmtGMV = $conn->query("SELECT SUM(TotalAmount) as total FROM Orders WHERE Status = 'Completed'");
+    $totalGMV = $stmtGMV->fetch_assoc()['total'] ?? 0;
+}
 
 // C. Tổng số người dùng (Shop + Customer)
+// Filter Shop không ảnh hưởng số lượng user toàn sàn
 $stmtUsers = $conn->query("SELECT COUNT(*) as total FROM Users WHERE Role != 'Admin'");
 $totalUsers = $stmtUsers->fetch_assoc()['total'] ?? 0;
 
@@ -34,25 +59,34 @@ $stmtDispute = $conn->query("SELECT COUNT(*) as total FROM Orders WHERE Status =
 $pendingDisputes = $stmtDispute->fetch_assoc()['total'] ?? 0;
 
 // ====================================================
-// 2. DỮ LIỆU BIỂU ĐỒ (7 Ngày gần nhất)
+// 2. DỮ LIỆU BIỂU ĐỒ (Theo bộ lọc thời gian)
 // ====================================================
 $chartLabels = [];
 $dataRevenue = []; // Phí sàn thu được (gồm cả phạt)
 $dataGMV     = []; // Tổng giá trị đơn hàng thành công
 
-for ($i = 6; $i >= 0; $i--) {
+// Lấy danh sách Shop để nạp vào Select Box
+$shops = $conn->query("SELECT UserID, FullName FROM Users WHERE Role = 'Shop'");
+
+for ($i = $daysToShow - 1; $i >= 0; $i--) {
     $date = date('Y-m-d', strtotime("-$i days"));
     $displayDate = date('d/m', strtotime("-$i days"));
     
     // 1. Lấy Doanh thu sàn (Phí + Phạt) theo ngày từ ShopTransactions
-    $sqlRev = "SELECT SUM(Amount) as revenue FROM ShopTransactions WHERE Type = 'fee' AND DATE(CreatedAt) = '$date'";
+    // Có áp dụng Shop Filter
+    $sqlRev = "SELECT SUM(Amount) as revenue FROM ShopTransactions WHERE Type = 'fee' AND DATE(CreatedAt) = '$date' $shopFilterSql";
     $resRev = $conn->query($sqlRev)->fetch_assoc();
     $dailyRev = $resRev['revenue'] ?? 0;
 
     // 2. Lấy GMV (Tổng giá trị đơn hoàn thành) theo ngày từ Orders
-    $sqlGMV = "SELECT SUM(TotalAmount) as gmv FROM Orders WHERE Status = 'Completed' AND DATE(CompletedAt) = '$date'";
-    $resGMV = $conn->query($sqlGMV)->fetch_assoc();
-    $dailyGMV = $resGMV['gmv'] ?? 0;
+    // Chỉ hiển thị khi xem toàn sàn (ShopID = all)
+    if ($shopId == 'all') {
+        $sqlGMV = "SELECT SUM(TotalAmount) as gmv FROM Orders WHERE Status = 'Completed' AND DATE(CompletedAt) = '$date'";
+        $resGMV = $conn->query($sqlGMV)->fetch_assoc();
+        $dailyGMV = $resGMV['gmv'] ?? 0;
+    } else {
+        $dailyGMV = 0;
+    }
     
     $chartLabels[] = $displayDate;
     $dataRevenue[] = (float)$dailyRev;
@@ -93,17 +127,25 @@ include '../../includes/navbar.php';
         justify-content: space-between;
         align-items: center;
         margin-bottom: 30px;
+        flex-wrap: wrap;
+        gap: 15px;
     }
     .admin-header h1 { margin: 0; font-size: 1.8rem; color: var(--text-primary); }
     .admin-header p { margin: 5px 0 0; color: var(--text-secondary); }
-    .date-filter {
-        background: var(--admin-card);
-        padding: 8px 15px;
-        border-radius: 8px;
+    
+    .filter-form {
+        display: flex;
+        gap: 10px;
+    }
+    .filter-select {
+        padding: 8px 12px;
         border: 1px solid #e5e7eb;
-        font-weight: 500;
+        border-radius: 8px;
+        background: white;
         color: var(--text-secondary);
-        display: flex; align-items: center; gap: 8px;
+        font-weight: 500;
+        cursor: pointer;
+        font-size: 0.9rem;
     }
 
     /* KPI Grid */
@@ -209,15 +251,32 @@ include '../../includes/navbar.php';
 </style>
 
 <div class="admin-wrapper">
-    <!-- Header -->
+    <!-- Header with Filters -->
     <div class="admin-header">
         <div>
             <h1>Tổng Quan Hệ Thống</h1>
             <p>Chào mừng quản trị viên quay trở lại.</p>
         </div>
-        <div class="date-filter">
-            <i class="fa-regular fa-calendar"></i> 7 Ngày Gần Nhất
-        </div>
+        
+        <!-- Form Bộ Lọc -->
+        <form method="GET" class="filter-form">
+            <!-- Filter Shop -->
+            <select name="shop_id" class="filter-select" onchange="this.form.submit()">
+                <option value="all">-- Tất cả Shop --</option>
+                <?php while($s = $shops->fetch_assoc()): ?>
+                    <option value="<?= $s['UserID'] ?>" <?= $shopId == $s['UserID'] ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($s['FullName']) ?>
+                    </option>
+                <?php endwhile; ?>
+            </select>
+
+            <!-- Filter Thời gian -->
+            <select name="range" class="filter-select" onchange="this.form.submit()">
+                <option value="7days" <?= $range == '7days' ? 'selected' : '' ?>>7 ngày qua</option>
+                <option value="30days" <?= $range == '30days' ? 'selected' : '' ?>>30 ngày qua</option>
+                <option value="this_month" <?= $range == 'this_month' ? 'selected' : '' ?>>Tháng này</option>
+            </select>
+        </form>
     </div>
 
     <!-- KPI Cards -->
@@ -263,10 +322,14 @@ include '../../includes/navbar.php';
         <!-- Left: Chart -->
         <div class="chart-box">
             <div class="chart-header">
-                <div class="chart-title">Biểu đồ tăng trưởng</div>
+                <div class="chart-title">
+                    Biểu đồ tăng trưởng (<?= $range == 'this_month' ? 'Tháng này' : ($range == '30days' ? '30 ngày' : '7 ngày') ?>)
+                </div>
                 <div style="font-size:0.85rem; color:var(--text-secondary);">
                     <span style="color:#4f46e5; margin-right:10px;">● Doanh thu sàn</span>
+                    <?php if($shopId == 'all'): ?>
                     <span style="color:#e5e7eb; border:1px solid #ccc; width:10px; height:10px; display:inline-block; background:#10b981;"></span> GMV
+                    <?php endif; ?>
                 </div>
             </div>
             <div style="height: 350px; width: 100%;">
@@ -294,6 +357,15 @@ include '../../includes/navbar.php';
                     <?php if($pendingDisputes > 0): ?>
                         <span class="badge-count"><?= $pendingDisputes ?></span>
                     <?php endif; ?>
+                </a>
+
+                <!-- MENU MỚI THÊM VÀO -->
+                <a href="deposit_management.php" class="menu-item">
+                    <i class="fa-solid fa-money-bill-transfer" style="color:#10b981;"></i> Quản lý Ký quỹ
+                </a>
+
+                <a href="system_settings.php" class="menu-item">
+                    <i class="fa-solid fa-sliders" style="color:#64748b;"></i> Cấu hình hệ thống
                 </a>
             </div>
 
@@ -340,6 +412,7 @@ include '../../includes/navbar.php';
                     fill: true,
                     yAxisID: 'y'
                 },
+                <?php if($shopId == 'all'): ?>
                 {
                     label: 'Tổng GMV (Giá trị đơn)',
                     data: dataGMV,
@@ -349,6 +422,7 @@ include '../../includes/navbar.php';
                     barPercentage: 0.5,
                     yAxisID: 'y1'
                 }
+                <?php endif; ?>
             ]
         },
         options: {
@@ -378,6 +452,7 @@ include '../../includes/navbar.php';
                     title: { display: true, text: 'Doanh thu (VNĐ)' },
                     grid: { borderDash: [5, 5] }
                 },
+                <?php if($shopId == 'all'): ?>
                 y1: {
                     type: 'linear',
                     display: true,
@@ -385,6 +460,7 @@ include '../../includes/navbar.php';
                     title: { display: true, text: 'GMV (VNĐ)' },
                     grid: { drawOnChartArea: false } // Ẩn lưới bên phải cho đỡ rối
                 },
+                <?php endif; ?>
                 x: {
                     grid: { display: false }
                 }

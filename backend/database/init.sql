@@ -1104,3 +1104,116 @@ END$$
 DELIMITER ;
 
 INSERT INTO Category (CategoryName) VALUES ('Khác');
+
+
+-- =================================================================
+-- 1. BỔ SUNG TÍNH NĂNG CHAT (SHOP <-> KHÁCH)
+-- Thay vì dùng chung bảng ChatHistory (của AI), ta tách riêng
+-- =================================================================
+
+-- Bảng quản lý cuộc hội thoại (giống Inbox)
+CREATE TABLE IF NOT EXISTS Conversations (
+    ConversationID INT AUTO_INCREMENT PRIMARY KEY,
+    ShopID INT NOT NULL,      -- Người bán
+    CustomerID INT NOT NULL,  -- Người mua
+    LastMessage TEXT NULL,    -- Hiển thị ở danh sách chat cho nhanh
+    LastMessageAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UnreadCountShop INT DEFAULT 0, -- Số tin Shop chưa đọc
+    UnreadCountCus INT DEFAULT 0,  -- Số tin Khách chưa đọc
+    
+    -- Ràng buộc: Mỗi cặp Shop-Khách chỉ có 1 hội thoại duy nhất
+    UNIQUE KEY uniq_conversation (ShopID, CustomerID),
+    FOREIGN KEY (ShopID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (CustomerID) REFERENCES Users(UserID) ON DELETE CASCADE
+);
+
+-- Bảng chi tiết tin nhắn
+CREATE TABLE IF NOT EXISTS Messages (
+    MessageID INT AUTO_INCREMENT PRIMARY KEY,
+    ConversationID INT NOT NULL,
+    SenderID INT NOT NULL,    -- Ai gửi (Shop hoặc Khách)
+    Content TEXT NOT NULL,
+    MsgType ENUM('text', 'image', 'product_link') DEFAULT 'text',
+    AttachmentURL VARCHAR(255) NULL, -- Nếu là ảnh
+    IsRead TINYINT(1) DEFAULT 0,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    
+    FOREIGN KEY (ConversationID) REFERENCES Conversations(ConversationID) ON DELETE CASCADE,
+    FOREIGN KEY (SenderID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    INDEX (ConversationID, CreatedAt) -- Index để load lịch sử chat nhanh
+);
+
+-- =================================================================
+-- 2. CẬP NHẬT BẢNG USERS (FIX LỖI & OTP)
+-- =================================================================
+
+-- Thêm ví Ký quỹ (Giải quyết vấn đề Số dư âm/Phạt)
+-- Nếu cột chưa tồn tại thì lệnh này sẽ thêm vào
+SET @exist := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_NAME = 'Users' AND COLUMN_NAME = 'DepositBalance' AND TABLE_SCHEMA = DATABASE());
+SET @sql := IF(@exist = 0, 
+    'ALTER TABLE Users ADD COLUMN DepositBalance DECIMAL(15,2) DEFAULT 0.00 AFTER AccountBalance', 
+    'SELECT "Column DepositBalance already exists"');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- Thêm cờ xác thực SĐT (Giải quyết vấn đề Spam đơn/Địa chỉ ảo)
+SET @exist := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_NAME = 'Users' AND COLUMN_NAME = 'IsPhoneVerified' AND TABLE_SCHEMA = DATABASE());
+SET @sql := IF(@exist = 0, 
+    'ALTER TABLE Users ADD COLUMN IsPhoneVerified TINYINT(1) DEFAULT 0 AFTER Phone', 
+    'SELECT "Column IsPhoneVerified already exists"');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- =================================================================
+-- 3. CẬP NHẬT BẢNG ORDERS (TÀI CHÍNH & VOUCHER SÀN)
+-- =================================================================
+
+-- Thêm cột để lưu số tiền Sàn tài trợ (Platform Discount)
+-- Giúp tính NetEarnings chính xác: Net = (Total + PlatformVoucher) - Fee
+SET @exist := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
+    WHERE TABLE_NAME = 'Orders' AND COLUMN_NAME = 'PlatformVoucherAmount' AND TABLE_SCHEMA = DATABASE());
+SET @sql := IF(@exist = 0, 
+    'ALTER TABLE Orders ADD COLUMN PlatformVoucherAmount DECIMAL(10,2) DEFAULT 0.00 AFTER VoucherDiscount', 
+    'SELECT "Column PlatformVoucherAmount already exists"');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- =================================================================
+-- 4. BỔ SUNG CẤU HÌNH HỆ THỐNG (TÙY CHỌN NHƯNG KHUYẾN NGHỊ)
+-- Thay vì Hardcode tỷ lệ phạt 2% hay đòn bẩy 1:50, nên lưu vào đây
+-- =================================================================
+
+CREATE TABLE IF NOT EXISTS SystemSettings (
+    SettingKey VARCHAR(50) PRIMARY KEY,
+    SettingValue TEXT NOT NULL,
+    Description VARCHAR(255) NULL
+);
+
+-- Insert các cấu hình mặc định (Dùng INSERT IGNORE để không lỗi nếu đã có)
+INSERT IGNORE INTO SystemSettings (SettingKey, SettingValue, Description) VALUES 
+('deposit_leverage_ratio', '50', 'Tỷ lệ đòn bẩy ký quỹ (1 đồng cọc bán được 50 đồng hàng)'),
+('dispute_penalty_rate', '0.02', 'Tỷ lệ phạt khi Shop thua kiện (2%)'),
+('auto_cancel_days', '3', 'Số ngày tự động hủy đơn treo (Processing)'),
+('platform_fee_percent', '0.05', 'Phí sàn mặc định (5%)');
+
+-- =================================================================
+-- 5. TRIGGER CẬP NHẬT TIN NHẮN MỚI
+-- Khi có tin nhắn mới -> Cập nhật bảng Conversations
+-- =================================================================
+
+DROP TRIGGER IF EXISTS trg_AfterMessageInsert;
+DELIMITER $$
+CREATE TRIGGER trg_AfterMessageInsert
+AFTER INSERT ON Messages
+FOR EACH ROW
+BEGIN
+    -- Cập nhật tin nhắn cuối cùng và thời gian
+    UPDATE Conversations 
+    SET LastMessage = NEW.Content,
+        LastMessageAt = NEW.CreatedAt,
+        -- Nếu người gửi là Shop -> Tăng biến đếm chưa đọc của Khách
+        UnreadCountCus = CASE WHEN NEW.SenderID = ShopID THEN UnreadCountCus + 1 ELSE UnreadCountCus END,
+        -- Nếu người gửi là Khách -> Tăng biến đếm chưa đọc của Shop
+        UnreadCountShop = CASE WHEN NEW.SenderID = CustomerID THEN UnreadCountShop + 1 ELSE UnreadCountShop END
+    WHERE ConversationID = NEW.ConversationID;
+END$$
+DELIMITER ;

@@ -5,23 +5,24 @@ require_once '../../../../includes/db.php';
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-// ===== 1. Kiểm tra đăng nhập =====
-if (!isset($_SESSION['userid'])) {
+// 1. Kiểm tra đăng nhập
+$userId = (int)($_SESSION['userid'] ?? 0);
+$orderId = (int)($_POST['order_id'] ?? 0);
+$reason = trim($_POST['reason'] ?? '');
+
+if ($userId <= 0) {
     echo json_encode(['success' => false, 'error' => 'Chưa đăng nhập.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
-$userId = (int)$_SESSION['userid'];
 
-// ===== 2. Lấy dữ liệu POST =====
-$orderId = (int)($_POST['order_id'] ?? 0);
-$reason  = trim($_POST['reason'] ?? '');
-
-if ($orderId <= 0 || $reason === '') {
-    echo json_encode(['success' => false, 'error' => 'Vui lòng nhập lý do khiếu nại.'], JSON_UNESCAPED_UNICODE);
+if ($orderId <= 0 || empty($reason)) {
+    echo json_encode(['success' => false, 'error' => 'Dữ liệu không hợp lệ. Vui lòng nhập lý do.'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-// ===== 3. Xử lý upload nhiều file evidence[] =====
+// =======================================================================
+// 2. LOGIC UPLOAD FILE (Được khôi phục từ file cũ - Bắt buộc phải có)
+// =======================================================================
 $uploadedFiles = [];
 $uploadDir = '../../../../assets/uploads/disputes/';
 
@@ -35,6 +36,7 @@ if (isset($_FILES['evidence']) && is_array($_FILES['evidence']['name'])) {
     for ($i = 0; $i < $count; $i++) {
         if ($_FILES['evidence']['error'][$i] === UPLOAD_ERR_OK) {
             $ext = strtolower(pathinfo($_FILES['evidence']['name'][$i], PATHINFO_EXTENSION));
+            // Các định dạng cho phép (Ảnh & Video)
             $allowed = ['jpg', 'jpeg', 'png', 'gif', 'mp4', 'mov', 'avi'];
 
             if (in_array($ext, $allowed, true)) {
@@ -42,7 +44,7 @@ if (isset($_FILES['evidence']) && is_array($_FILES['evidence']['name'])) {
                 $targetPath = $uploadDir . $fileName;
 
                 if (move_uploaded_file($_FILES['evidence']['tmp_name'][$i], $targetPath)) {
-                    // Đường dẫn dùng trên web
+                    // Đường dẫn tương đối để lưu vào DB
                     $uploadedFiles[] = '/HeThongChamSocCaKoi/assets/uploads/disputes/' . $fileName;
                 }
             }
@@ -50,69 +52,68 @@ if (isset($_FILES['evidence']) && is_array($_FILES['evidence']['name'])) {
     }
 }
 
+// Logic cũ: Bắt buộc phải có ít nhất 1 bằng chứng
 if (empty($uploadedFiles)) {
     echo json_encode([
-        'success' => false,
+        'success' => false, 
         'error'   => 'Bắt buộc phải có ít nhất 1 ảnh/video bằng chứng.'
     ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-// Chuỗi JSON lưu trong DB (mảng các URL)
+// Encode JSON đúng format cũ để Frontend đọc được
 $evidenceJson = json_encode($uploadedFiles, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
+// =======================================================================
+// 3. LOGIC XỬ LÝ DATABASE (Sử dụng code Mới - An toàn hơn)
+// =======================================================================
 try {
-    // ===== 4. Kiểm tra trạng thái đơn hàng thuộc về user & đang Shipped =====
+    $conn->begin_transaction();
+
+    // Sử dụng Atomic Update: Chỉ update nếu Status đang là 'Shipped' và đúng User sở hữu
+    // Cách này tránh được Race Condition (xung đột dữ liệu) tốt hơn cách Select rồi mới Update
     $stmt = $conn->prepare("
-        SELECT Status 
-        FROM Orders 
-        WHERE OrderID = ? AND UserID = ?
-        LIMIT 1
+        UPDATE Orders 
+        SET Status = 'Dispute', 
+            DisputeReason = ?, 
+            DisputeEvidence = ? 
+        WHERE OrderID = ? 
+          AND UserID = ? 
+          AND Status = 'Shipped'
     ");
-    $stmt->bind_param("ii", $orderId, $userId);
+    
+    $stmt->bind_param("ssii", $reason, $evidenceJson, $orderId, $userId);
     $stmt->execute();
-    $order = $stmt->get_result()->fetch_assoc();
+
+    // Kiểm tra xem có dòng nào được update không
+    if ($stmt->affected_rows === 0) {
+        // Nếu = 0 nghĩa là: Đơn hàng không tồn tại, sai User, hoặc KHÔNG ở trạng thái Shipped
+        throw new Exception("Không thể gửi khiếu nại (Đơn hàng không hợp lệ hoặc không còn ở trạng thái đang vận chuyển).");
+    }
     $stmt->close();
 
-    if (!$order || $order['Status'] !== 'Shipped') {
-        throw new Exception("Đơn hàng không hợp lệ hoặc không còn ở trạng thái 'Đang vận chuyển'.");
-    }
-
-    // ===== 5. Cập nhật đơn hàng sang trạng thái Dispute =====
-    $newStatus = 'Dispute';
-    $upd = $conn->prepare("
-        UPDATE Orders 
-        SET Status = ?, DisputeReason = ?, DisputeEvidence = ?
-        WHERE OrderID = ? AND UserID = ?
-    ");
-    $upd->bind_param("sssii", $newStatus, $reason, $evidenceJson, $orderId, $userId);
-
-    if (!$upd->execute()) {
-        throw new Exception("Lỗi database khi cập nhật đơn hàng.");
-    }
-    $upd->close();
-
-    // ===== 6. Thêm lịch sử trạng thái =====
-    $oldStatus = 'Shipped';
-    $note      = "Customer dispute: " . $reason;
-
+    // Ghi log lịch sử
+    $note = "Khách hàng khiếu nại: " . $reason;
     $hist = $conn->prepare("
-        INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID) 
+        VALUES (?, 'Shipped', 'Dispute', ?, ?)
     ");
-    $hist->bind_param("isssi", $orderId, $oldStatus, $newStatus, $note, $userId);
+    $hist->bind_param("isi", $orderId, $note, $userId);
     $hist->execute();
     $hist->close();
 
-    // ===== 7. Trả kết quả =====
+    $conn->commit();
+    
     echo json_encode([
-        'success' => true,
-        'message' => 'Đã gửi yêu cầu khiếu nại / hoàn tiền thành công.'
+        'success' => true, 
+        'message' => 'Đã gửi yêu cầu khiếu nại thành công.'
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (Exception $e) {
+    $conn->rollback();
     echo json_encode([
-        'success' => false,
-        'error'   => $e->getMessage()
+        'success' => false, 
+        'error' => $e->getMessage()
     ], JSON_UNESCAPED_UNICODE);
 }
+?>
