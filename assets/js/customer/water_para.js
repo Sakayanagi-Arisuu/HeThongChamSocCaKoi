@@ -1,319 +1,649 @@
-let selectedPond = null;
+/* ══════════════════════════════════════════════════════════════════════════════
+   PROJECT: KOI CARE SYSTEM - INTELLIGENCE HUB
+   MODULE: WATER PARAMETERS (EXPERT EDITION)
+   VERSION: 6.7 (UI FIX: ALIGN CHART TITLE WITH HISTORY TITLE)
+   ══════════════════════════════════════════════════════════════════════════════ */
 
-/* ========= Chuẩn & ngưỡng phân loại =========
-   good: chuẩn lý tưởng
-   warn: cần theo dõi
-   bad : nguy hiểm
-*/
+// --- GLOBAL VARIABLES ---
+let selectedPond = localStorage.getItem("selectedPond") || null;
+let waterChartInstance = null;
+let currentChartParam = 'pH';
+let currentContextData = null;
+
+// EXPERT THRESHOLDS FOR KOI PONDS
+// Updated based on Kodama Koi Farm & IFAS standards
 const bands = {
-  pH:        { good:[7.0,7.5], warn:[6.8,7.8], bad:[6.5,8.0] },            // <6.8/>7.5→warn, <6.5/>8.0→bad
-  Temperature:{ good:[20,28],   warn:[18,30],  bad:[16,32] },               // °C
-  Ammonia:   { good:[0,0.02],   warn:[0.02,0.1], bad:[0.1,Infinity] },      // mg/L
-  Nitrite:   { good:[0,0.02],   warn:[0.02,0.05],bad:[0.05,Infinity] },     // mg/L
-  Nitrate:   { good:[0,50],     warn:[50,100],  bad:[100,Infinity] },       // mg/L
-  Oxygen:    { good:[6,Infinity], warn:[5,6],  bad:[-Infinity,5] },         // mg/L (>=6 good)
-  CO2:       { good:[-Infinity,15], warn:[15,25], bad:[25,Infinity] },      // mg/L (<=15 good)
-  Salt:      { good:[0,0.5],    warn:[0.5,0.7], bad:[0.7,Infinity] },       // %
-  GH:        { good:[8,12],     warn:[6,14],   bad:[-Infinity,6,14,Infinity] }, // 2 biên ngoài good→warn, ngoài warn→bad
-  KH:        { good:[5,8],      warn:[4,10],   bad:[-Infinity,4,10,Infinity] }
+    pH:          { ideal:[7.0, 8.0],  safe:[6.5, 8.5],  label: "pH",       unit:"",     color: "#0ea5e9", icon: "science",      min: 0, max: 14 },
+    Temperature: { ideal:[20, 28],    safe:[10, 32],    label: "Nhiệt độ", unit:"°C",   color: "#f97316", icon: "thermostat",   min: 0, max: 45 },
+    Ammonia:     { ideal:[0, 0],      safe:[0, 0.02],   label: "NH3",      unit:"mg/L", color: "#ef4444", icon: "warning",      min: 0, max: 5  },
+    Nitrite:     { ideal:[0, 0],      safe:[0, 0.05],   label: "NO2",      unit:"mg/L", color: "#d946ef", icon: "coronavirus",  min: 0, max: 5  },
+    Nitrate:     { ideal:[0, 20],     safe:[0, 50],     label: "NO3",      unit:"mg/L", color: "#8b5cf6", icon: "grain",        min: 0, max: 200 },
+    Oxygen:      { ideal:[7, 10],     safe:[5, 20],     label: "Oxy",      unit:"mg/L", color: "#06b6d4", icon: "air",          min: 0, max: 20 },
+    Salt:        { ideal:[0, 0.1],    safe:[0, 0.5],    label: "Muối",     unit:"%",    color: "#64748b", icon: "layers",       min: 0, max: 1  },
+    KH:          { ideal:[5, 10],     safe:[4, 15],     label: "KH",       unit:"dKH",  color: "#10b981", icon: "water_drop",   min: 0, max: 50 },
+    GH:          { ideal:[8, 12],     safe:[4, 20],     label: "GH",       unit:"dGH",  color: "#14b8a6", icon: "opacity",      min: 0, max: 50 },
+    CO2:         { ideal:[0, 10],     safe:[0, 20],     label: "CO2",      unit:"mg/L", color: "#6366f1", icon: "bubble_chart", min: 0, max: 50 }
 };
 
-// --------- helpers cho phân loại ----------
-function classOf(name, raw) {
-  if (raw === null || raw === undefined || raw === '') return '';
-  const v = parseFloat(raw); if (isNaN(v)) return '';
-  const b = bands[name];
-  if (!b) return '';
-  // 2 biên (min-max)
-  if (b.bad.length === 2) {
-    // good trong [gmin,gmax]
-    if (v >= b.good[0] && v <= b.good[1]) return 'good';
-    // warn: trong [wmin,wmax] nhưng ngoài good
-    if (v >= b.warn[0] && v <= b.warn[1]) return 'warn';
-    // còn lại: bad
-    return 'bad';
-  }
-  // 4 biên (dạng “kẹp ngoài” cho GH/KH)
-  // good trong [gmin,gmax]
-  if (v >= b.good[0] && v <= b.good[1]) return 'good';
-  // warn nếu trong [wmin,wmax] nhưng ngoài good
-  if (v >= b.warn[0] && v <= b.warn[1]) return 'warn';
-  // ngoài warn => bad
-  return 'bad';
-}
-
-function overallStatus(r){
-  const states = [
-    classOf('pH', r.pH),
-    classOf('Temperature', r.Temperature),
-    classOf('Ammonia', r.Ammonia),
-    classOf('Nitrite', r.Nitrite),
-    classOf('Nitrate', r.Nitrate),
-    classOf('Oxygen', r.Oxygen),
-    classOf('CO2', r.CO2),
-    classOf('Salt', r.Salt),
-    classOf('GH', r.Hardness || r.GH),
-    classOf('KH', r.CH || r.KH)
-  ];
-  if (states.includes('bad'))  return {level:'bad',  msg:'⚠️ Thông số vượt giới hạn! Cần xử lý khẩn.'};
-  if (states.includes('warn')) return {level:'warn', msg:'⚠️ Một số thông số cần theo dõi.'};
-  return {level:'good', msg:''};
-}
-
-/* ========= Khởi động ========= */
+// --- INITIALIZATION ---
 document.addEventListener("DOMContentLoaded", () => {
-  openPondSelectModal();
-  document.getElementById("water-form").onsubmit = submitWaterForm;
-  document.getElementById("pond-modal-close").onclick = () => {
-    closePondSelectModal();
-    if (!selectedPond) renderEmptyState();
-  };
+    injectAIAssets(); 
+    injectToastAssets(); // Inject Toast CSS
+    setupModals();
 
-  // Overlay loader kiểu trang cart
-  const loaderHTML = `
-    <div id="ai-global-loading">
-      <div class="ai-spinner-container">
-        <div class="ai-spinner"></div>
-        <div class="ai-logo-text">Koi<span>Care</span></div>
-        <div class="ai-analyzing">Đang phân tích dữ liệu...</div>
-      </div>
-    </div>`;
-  document.body.insertAdjacentHTML("beforeend", loaderHTML);
+    const storedName = localStorage.getItem("selectedPondName");
+    if(storedName) {
+        const el = document.getElementById("current-pond-name");
+        if(el) el.innerText = storedName;
+    }
+
+    if (selectedPond) {
+        loadDashboard();
+    } else {
+        openPondSelectModal();
+    }
+
+    const form = document.getElementById("water-form");
+    if (form) form.onsubmit = submitWaterForm;
 });
 
-/* ========= Modal chọn hồ ========= */
-async function openPondSelectModal() {
-  const modal = document.getElementById("pond-select-modal");
-  const list = document.getElementById("pond-card-list");
-  modal.style.display = "flex";
-  list.innerHTML = "<p>Đang tải hồ...</p>";
-  try {
-    const res = await fetch("/HeThongChamSocCaKoi/backend/api/customer/ponds/list.php");
-    const ponds = await res.json();
-    if (ponds.error) throw new Error(ponds.error);
-    if (!ponds.length) { list.innerHTML = "<p>Chưa có hồ nào.</p>"; return; }
-    list.innerHTML = ponds.map(p => `
-      <div class="pond-card-select" onclick="selectPond(${p.PondID}, '${escapeHtml(p.PondName)}')">
-        <img src="${p.ImageURL || "/HeThongChamSocCaKoi/assets/img/no-pond.jpg"}" alt="">
-        <h4>${escapeHtml(p.PondName)}</h4>
-      </div>`).join("");
-  } catch (e) { list.innerHTML = `<p>Lỗi tải dữ liệu: ${e.message}</p>`; }
-}
-function selectPond(id) {
-  selectedPond = id;
-  localStorage.setItem("selectedPond", id);
-  closePondSelectModal();
-  loadWaterTable();
-}
-function closePondSelectModal() {
-  document.getElementById("pond-select-modal").style.display = "none";
-}
+// --- CORE: LOAD DATA ---
+async function loadDashboard() {
+    if (!selectedPond) return;
+    const root = document.getElementById("water-dashboard-root");
+    if (!root) return;
 
-/* ========= Form thêm/sửa ========= */
-function openWaterForm(mode, rec = {}) {
-  const modal = document.getElementById("water-form-modal");
-  const form = document.getElementById("water-form");
-  modal.style.display = "flex";
-  form.reset();
-  form.mode = mode;
-  document.getElementById("water-form-title").innerText =
-    mode === "add" ? "Thêm thông số" : "Cập nhật thông số";
+    root.innerHTML = `<div class="hero-panel" style="height:300px; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#94a3b8;">
+                        <div class="spinner"></div>
+                        <p style="margin-top:15px; font-weight:500;">Đang đồng bộ dữ liệu...</p>
+                      </div>`;
 
-  if (mode === "edit") {
-    Object.keys(rec).forEach(k => form.elements[k] && (form.elements[k].value = rec[k]));
-    if (rec.RecordedAt && rec.RecordedAt.indexOf(" ") > 0) {
-      form.elements["RecordedAt"].value = rec.RecordedAt.replace(" ", "T").slice(0, 16);
+    try {
+        const [ctxRes, histRes] = await Promise.all([
+            fetch(`/HeThongChamSocCaKoi/backend/api/customer/water_params/get_context.php?pond_id=${selectedPond}`),
+            fetch(`/HeThongChamSocCaKoi/backend/api/customer/water_params/list.php?pond_id=${selectedPond}`)
+        ]);
+
+        const ctxData = await ctxRes.json();
+        const histData = await histRes.json();
+        currentContextData = ctxData.context;
+
+        renderDashboardV5(ctxData, histData, root);
+
+        if (histData.length > 0) {
+            setTimeout(() => {
+                window.cachedHistory = [...histData].reverse();
+                initExpertChart(window.cachedHistory);
+            }, 100);
+        }
+    } catch (e) {
+        console.error(e);
+        root.innerHTML = `<div class="glass-panel" style="padding:40px; text-align:center; color:#ef4444;">
+                            <span class="material-icons-round" style="font-size:48px;">wifi_off</span>
+                            <p>Lỗi kết nối: ${e.message}</p>
+                            <button class="btn btn-outline" onclick="location.reload()">Thử lại</button>
+                          </div>`;
     }
-    form.elements["ParameterID"].value = rec.ParameterID || "";
-  } else {
-    // mặc định thời điểm ghi = thời gian hiện tại (local)
-    const recordedInput = form.elements["RecordedAt"];
-    if (recordedInput) {
-      const now = new Date();
-      const tzOffset = now.getTimezoneOffset() * 60000;
-      const localISO = new Date(now - tzOffset).toISOString().slice(0, 16);
-      recordedInput.value = localISO;
+}
+
+// --- RENDER LAYOUT ---
+function renderDashboardV5(ctxData, history, container) {
+    const context = ctxData.context || {};
+    const { score, statusText, advice, statusColor } = calculateScore(context);
+
+    if(ctxData.pondName) {
+        const el = document.getElementById("current-pond-name");
+        if(el) el.innerText = ctxData.pondName;
     }
-  }
-}
-function closeWaterForm() {
-  document.getElementById("water-form-modal").style.display = "none";
-}
 
-/* ========= Gửi form ========= */
-async function submitWaterForm(e) {
-  e.preventDefault();
-  if (!selectedPond) return alert("Vui lòng chọn hồ trước!");
-  const form = e.target;
-  const fd = new FormData(form);
-  fd.append("PondID", selectedPond);
+    container.innerHTML = `
+    <div class="hero-panel animate-enter">
+        <div class="score-section">
+            <div class="score-col-ring">
+                <div class="score-ring" id="score-ring-graphic" style="background: conic-gradient(#e2e8f0 0%, #e2e8f0 0);">
+                    <div class="score-inner">
+                        <span class="score-num" id="animated-score" style="color:${statusColor}">0</span>
+                        <span class="score-text">Điểm</span>
+                    </div>
+                </div>
+                <button class="btn-ai-glow" onclick="askAI('general')">
+                    <span class="material-icons-round" style="font-size:16px">smart_toy</span> Hỏi AI
+                </button>
+            </div>
 
-  // Giới hạn tự nhiên (rộng, khả thi về vật lý)
-  const limits = {
-    pH: [0, 14],
-    Temperature: [-50, 150],
-    Ammonia: [0, 1000],
-    Nitrite: [0, 1000],
-    Nitrate: [0, 10000],
-    Oxygen: [0, 100],
-    CO2: [0, 10000],
-    Salt: [0, 40],
-    GH: [0, 100],
-    CH: [0, 100] // KH (°dKH)
-  };
+            <div class="score-col-center">
+                <div class="score-status-badge" style="background:${hexToRgba(statusColor,0.1)}; color:${statusColor}">
+                    <span class="material-icons-round" style="font-size:16px">verified</span> ${statusText}
+                </div>
+                <div class="score-advice">${advice}</div>
+            </div>
 
-  for (const [key, value] of fd.entries()) {
-    if (!Object.prototype.hasOwnProperty.call(limits, key)) continue;
-    if (value === '' || value === null || value === undefined) continue;
-    const num = parseFloat(value);
-    if (isNaN(num)) continue;
-    const [min, max] = limits[key];
-    if (num < min || num > max) {
-      alert(`Giá trị "${key}" phải nằm trong khoảng ${min} đến ${max}. (Bạn nhập: ${value})`);
-      return;
-    }
-  }
-
-  const url = form.mode === "edit"
-    ? "/HeThongChamSocCaKoi/backend/api/customer/water_params/edit.php"
-    : "/HeThongChamSocCaKoi/backend/api/customer/water_params/add.php";
-
-  try {
-    const res = await fetch(url, { method: "POST", body: fd });
-    const data = await res.json();
-    if (data.success) { closeWaterForm(); loadWaterTable(); }
-    else alert(data.error || "Có lỗi xảy ra!");
-  } catch (err) { alert("Lỗi: " + err.message); }
-}
-
-/* ========= Tải dữ liệu ========= */
-async function loadWaterTable() {
-  const container = document.getElementById("water-table");
-  if (!selectedPond) return renderEmptyState();
-
-  try {
-    const res = await fetch(`/HeThongChamSocCaKoi/backend/api/customer/water_params/list.php?pond=${selectedPond}`);
-    let data = await res.json();
-    if (data.error) throw new Error(data.error);
-    if (Array.isArray(data)) data = data.filter(r => String(r.PondID) === String(selectedPond));
-
-    let html = `
-      <div class="table-header">
-        <h2>Thông số nước</h2>
-        <div class="table-actions">
-          <button class="add-link" onclick="openWaterForm('add')">+ Ghi thông số</button>
-          <button class="switch-btn" onclick="openPondSelectModal()">🔁 Đổi hồ</button>
+            <div class="score-col-table">
+                <div class="std-title"><span class="material-icons-round" style="color:#f59e0b">lightbulb</span> Chuẩn Thông Số</div>
+                <table class="std-table">
+                    ${renderStandardsTable()}
+                </table>
+            </div>
         </div>
-      </div>`;
 
-    if (!data.length) { container.innerHTML = html + emptyBlock("Bạn chưa nhập thông số nước cho hồ này."); return; }
-
-    html += `<div class="water-grid">`;
-    data.forEach((r, idx) => {
-      const overall = overallStatus(r);
-      const lines = renderParamGrid(r);
-      html += `
-      <div class="water-card ${overall.level}" style="animation-delay:${idx * 80}ms">
-        <div class="pond-actions">
-          <button class="action-btn action-edit" onclick='openWaterForm("edit", ${JSON.stringify(r)})'><span class="material-icons">edit</span></button>
-          <button class="action-btn action-delete" onclick="if(confirm('Xoá bản ghi này?')) window.location.href='/HeThongChamSocCaKoi/backend/api/customer/water_params/delete.php?id=${r.ParameterID}'"><span class="material-icons">delete</span></button>
+        <div class="params-section">
+            <div class="params-header">
+                <span class="params-title">Thông số hiện tại</span>
+                <span class="last-update-tag">Cập nhật: ${formatTimeShort(context.LastUpdate)}</span>
+            </div>
+            <div class="mini-grid">
+                ${renderMiniCards(context)}
+            </div>
         </div>
-        <h3>${escapeHtml(r.PondName || "Hồ cá")} <small>${r.RecordedAt ? r.RecordedAt.slice(0, 16) : ""}</small></h3>
-        ${lines}
-        ${overall.msg ? `<div class="alert-box">${overall.msg}</div>` : ""}
-      </div>`;
+    </div>
+
+    <div class="bottom-layout animate-enter" style="animation-delay:0.1s">
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><span class="material-icons-round" style="color:#64748b">history</span> Nhật ký</div>
+            </div>
+            <div class="history-container">
+                ${history.length ? history.map(r => renderHistoryRow(r)).join('') : '<div style="padding:30px; text-align:center; color:#94a3b8">Chưa có dữ liệu</div>'}
+            </div>
+        </div>
+
+        <!-- Chart Panel: Updated Structure for Header Alignment -->
+        <div class="panel">
+            <div class="panel-header">
+                <div class="panel-title"><span class="material-icons-round" style="color:#64748b">show_chart</span> Xu hướng</div>
+            </div>
+            <div style="padding: 20px; flex: 1; display: flex; flex-direction: column; min-height: 450px;">
+                 <div class="chart-controls" style="margin-bottom: 10px;">
+                    ${Object.keys(bands).map(k => `<button class="chart-tab ${k===currentChartParam?'active':''}" onclick="switchChartParam('${k}')">${bands[k].label}</button>`).join('')}
+                </div>
+                <div style="flex:1; position:relative; min-height:0;">
+                    <canvas id="waterTrendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    `;
+
+    animateScore(0, score, 1500, statusColor);
+}
+
+// --- ANIMATION ---
+function animateScore(start, end, duration, color) {
+    const numObj = document.getElementById("animated-score");
+    const ringObj = document.getElementById("score-ring-graphic");
+    if (!numObj || !ringObj) return;
+
+    let startTimestamp = null;
+    const step = (timestamp) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        const easeOutQuad = (t) => t * (2 - t);
+        const easedProgress = easeOutQuad(progress);
+        const currentVal = Math.floor(easedProgress * (end - start) + start);
+        
+        numObj.innerHTML = currentVal;
+        ringObj.style.background = `conic-gradient(${color} ${currentVal}%, #e2e8f0 0)`;
+
+        if (progress < 1) {
+            window.requestAnimationFrame(step);
+        } else {
+            numObj.innerHTML = end;
+            ringObj.style.background = `conic-gradient(${color} ${end}%, #e2e8f0 0)`;
+        }
+    };
+    window.requestAnimationFrame(step);
+}
+
+// --- RENDER MINI CARDS ---
+function renderMiniCards(ctx) {
+    return Object.keys(bands).map(key => {
+        const b = bands[key];
+        let val = ctx[key];
+        if (val === undefined) val = ctx[key.toLowerCase()]; 
+        
+        let statusClass = ''; 
+        let displayVal = val !== null && val !== undefined ? val : '--';
+        let aiBtn = '';
+        
+        // Màu vàng cho icon bóng đèn
+        const bulbColor = "#f59e0b"; 
+
+        if (val !== null && val !== undefined && val !== '') {
+            const num = parseFloat(val);
+            displayVal = num;
+            if (num < b.safe[0] || num > b.safe[1]) {
+                statusClass = 'danger';
+                aiBtn = `<button class="ai-card-btn" onclick="askAI('${key}', ${num}); event.stopPropagation();" title="Hỏi AI">
+                            <span class="material-icons-round" style="font-size:16px; color:${bulbColor};">lightbulb</span>
+                         </button>`;
+            } else if (num < b.ideal[0] || num > b.ideal[1]) {
+                statusClass = 'warning';
+                aiBtn = `<button class="ai-card-btn" onclick="askAI('${key}', ${num}); event.stopPropagation();" title="Hỏi AI">
+                            <span class="material-icons-round" style="font-size:16px; color:${bulbColor};">lightbulb</span>
+                         </button>`;
+            }
+        }
+
+        return `
+        <div class="mini-card ${statusClass}">
+            <div class="mini-head">
+                ${b.label} 
+                ${statusClass === 'danger' ? '<span class="material-icons-round" style="font-size:14px; color:#ef4444">warning</span>' : ''}
+            </div>
+            <div class="mini-val">${displayVal}</div>
+            <div class="mini-unit">${b.unit}</div>
+            ${aiBtn}
+        </div>`;
+    }).join('');
+}
+
+// --- HELPERS: SCORE & STANDARDS ---
+function renderStandardsTable() {
+    return Object.values(bands).map(b => `
+        <tr class="${b.label.includes('NH3') || b.label.includes('NO2') ? 'std-row-danger' : ''}">
+            <td>${b.label}</td>
+            <td>${b.ideal[0]} - ${b.ideal[1]}</td>
+        </tr>
+    `).join('');
+}
+
+function renderHistoryRow(r) {
+    // Xử lý thời gian
+    const d = new Date(r.RecordedAt);
+    
+    // Cấu hình định dạng ngày và giờ
+    // Bỏ tham số timeZone để trình duyệt tự động lấy theo giờ máy người dùng
+    const vnTime = new Intl.DateTimeFormat('vi-VN', {
+        hour: '2-digit', 
+        minute: '2-digit', 
+        hour12: false
+    }).format(d);
+
+    const vnDate = new Intl.DateTimeFormat('vi-VN', {
+        day: 'numeric', 
+        month: 'numeric'
+    }).format(d);
+
+    // Gán vào biến hiển thị
+    const dateStr = vnDate; // Kết quả ví dụ: 6/12
+    const timeStr = vnTime; // Kết quả ví dụ: 14:30
+    
+    const now = new Date();
+    const diffMs = now - d;
+    const diffHours = diffMs / (1000 * 60 * 60);
+    const isLocked = diffHours > 48;
+
+    let tags = [];
+    Object.keys(bands).forEach(k => {
+        let val = r[k] !== undefined ? r[k] : r[k.toLowerCase()];
+        if(val != null && val !== '') {
+            if (val < bands[k].safe[0] || val > bands[k].safe[1]) {
+                tags.push(`<span class="tag danger">${k}: ${val}</span>`);
+            }
+        }
     });
-    html += `</div>`;
-    container.innerHTML = html;
-  } catch (e) {
-    container.innerHTML = `<p style="color:#d32f2f">Lỗi: ${e.message}</p>`;
-  }
-}
+    if(tags.length === 0) tags.push(`<span class="tag">Ổn định</span>`);
 
-/* ========= Render thông số + AI ========= */
-function renderParamGrid(r) {
-  const build = (label, key, value) => {
-    const cls = classOf(key, value);
-    const v = fmt(value);
-    const showAI = cls === "warn" || cls === "bad";
+    let actionBtn = '';
+    if (isLocked) {
+        actionBtn = `<span class="material-icons-round" style="color:#cbd5e1; font-size:18px; cursor:not-allowed;" title="Đã khóa (Quá 48h)">lock</span>`;
+    } else {
+        actionBtn = `<button onclick='openWaterForm("edit", ${JSON.stringify(r)})' style="border:none; background:none; color:#cbd5e1; cursor:pointer;" title="Sửa">
+                        <span class="material-icons-round">edit</span>
+                     </button>`;
+    }
+
     return `
-      <p class="param ${cls}">
-        <b>${label}:</b> <span>${v}</span>
-        ${showAI ? `<span class="ai-hint" onclick="askAI('${label}', '${v}')">💡</span>` : ""}
-      </p>`;
-  };
-  return `
-  <div class="param-grid">
-    ${build("pH","pH", r.pH)}
-    ${build("Oxygen (mg/L)","Oxygen", r.Oxygen)}
-    ${build("Temperature (°C)","Temperature", r.Temperature)}
-    ${build("Ammonia (mg/L)","Ammonia", r.Ammonia)}
-    ${build("Nitrite (mg/L)","Nitrite", r.Nitrite)}
-    ${build("Nitrate (mg/L)","Nitrate", r.Nitrate)}
-    ${build("CO₂ (mg/L)","CO2", r.CO2)}
-    ${build("Salt (%)","Salt", r.Salt)}
-    ${build("GH (°dGH)","GH", r.Hardness || r.GH)}
-    ${build("KH (°dKH)","KH", r.CH || r.KH)}
-    <p class="param"><b>Ghi chú:</b> <span>${fmt(r.Note)}</span></p>
-  </div>`;
+    <div class="history-item">
+        <div class="h-time-box">
+            <div class="h-date">${dateStr}</div>
+            <div class="h-time">${timeStr}</div>
+        </div>
+        <div class="h-content">
+            <div class="h-tags">${tags.join('')}</div>
+            ${r.Note ? `<div style="font-size:11px; color:#94a3b8; font-style:italic;">${escapeHtml(r.Note)}</div>` : ''}
+        </div>
+        ${actionBtn}
+    </div>`;
 }
 
-/* ========= AI GỢI Ý ========= */
-async function askAI(paramName, value) {
-  const aiOverlay = document.getElementById("ai-global-loading");
-  aiOverlay.classList.add("show");
+function calculateScore(ctx) {
+    let score = 100;
+    let issues = [];
+    
+    Object.keys(bands).forEach(k => {
+        let val = ctx[k];
+        if (val === undefined) val = ctx[k.toLowerCase()];
 
-  const prompt = `Thông số ${paramName} = ${value} vượt chuẩn hồ cá Koi.
-  Trả lời ngắn gọn 1–3 cách xử lý chính (ví dụ: thay nước 30%, tăng oxy, bổ sung vi sinh).`;
-
-  try {
-    const res = await fetch("/HeThongChamSocCaKoi/backend/api/ai/gemini.php", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt }),
+        if (val !== null && val !== undefined) {
+            if (val < bands[k].safe[0] || val > bands[k].safe[1]) {
+                score -= 15;
+                issues.push(bands[k].label);
+            } else if (val < bands[k].ideal[0] || val > bands[k].ideal[1]) {
+                score -= 5;
+            }
+        }
     });
-    const data = await res.json();
-    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "AI chưa phản hồi. Vui lòng thử lại.";
-    showAISuggestion(reply);
-  } catch {
-    showAISuggestion("⚠️ Lỗi kết nối đến AI.");
-  } finally {
-    aiOverlay.classList.remove("show");
-  }
+
+    score = Math.max(0, score);
+    
+    let statusText = "Môi trường Tốt";
+    let statusColor = "#10b981";
+    let advice = "Chất lượng nước ổn định. Tiếp tục duy trì.";
+
+    if (score < 60) {
+        statusText = "Nguy Hiểm";
+        statusColor = "#ef4444";
+        advice = `Cảnh báo: ${issues.join(', ')} đang ở mức nguy hiểm. Cần xử lý ngay!`;
+    } else if (score < 85) {
+        statusText = "Cần Chú Ý";
+        statusColor = "#f59e0b";
+        advice = `Một số chỉ số chưa tối ưu (${issues.join(', ')}). Cần theo dõi thêm.`;
+    }
+
+    return { score, statusText, advice, statusColor };
 }
 
-// popup giữa màn hình + đóng khi click ở bất kỳ đâu / ESC
-function showAISuggestion(text) {
-  // clear cũ
-  document.querySelectorAll(".ai-popup, .ai-overlay").forEach(el => el.remove());
+// --- CHARTING ---
+function initExpertChart(data) {
+    const ctx = document.getElementById('waterTrendChart');
+    if (!ctx) return;
+    if (waterChartInstance) waterChartInstance.destroy();
 
-  const overlay = document.createElement("div");
-  overlay.className = "ai-overlay";
-  document.body.appendChild(overlay);
+    const param = currentChartParam;
+    const config = bands[param];
+    const validData = data.filter(d => {
+        let v = d[param] !== undefined ? d[param] : d[param.toLowerCase()];
+        return v !== null && v !== undefined && v !== '';
+    });
+    
+    const chartCtx = ctx.getContext('2d');
+    const gradient = chartCtx.createLinearGradient(0, 0, 0, 300);
+    gradient.addColorStop(0, hexToRgba(config.color, 0.4));
+    gradient.addColorStop(1, hexToRgba(config.color, 0.0));
 
-  const popup = document.createElement("div");
-  popup.className = "ai-popup centered";
-  popup.innerHTML = `<div class="ai-popup-content"><b>💡 Cách xử lý:</b><br>${text}</div>`;
-  // set vị trí TRƯỚC khi append để tránh “nhảy”
-  popup.style.top = "50%";
-  popup.style.left = "50%";
-  popup.style.transform = "translate(-50%, -50%)";
-  document.body.appendChild(popup);
-
-  const close = () => { popup.remove(); overlay.remove(); document.removeEventListener('keydown', onEsc); };
-  const onEsc = (e) => { if (e.key === 'Escape') close(); };
-
-  // click ở bất kỳ đâu để đóng
-  overlay.addEventListener('click', close, { once: true });
-  document.addEventListener('keydown', onEsc);
+    waterChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: validData.map(d => formatTimeShort(d.RecordedAt)),
+            datasets: [{
+                label: config.label,
+                data: validData.map(d => parseFloat(d[param] !== undefined ? d[param] : d[param.toLowerCase()])),
+                borderColor: config.color,
+                backgroundColor: gradient,
+                borderWidth: 2,
+                pointBackgroundColor: 'white',
+                pointBorderColor: config.color,
+                pointRadius: 4,
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { display: true, grid: { display: false }, ticks: { maxRotation: 45, minRotation: 0, autoSkip: true, maxTicksLimit: 8, color: '#64748b', font: { size: 11 } } },
+                y: { grid: { borderDash: [5,5] } }
+            }
+        }
+    });
 }
 
-/* ========= Misc ========= */
-function fmt(v){ return v===null||v===undefined||v===''?'-':v; }
-function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
-function emptyBlock(msg){
-  return `<div class="empty-wrap">
-    <svg width="90" height="64" viewBox="0 0 24 24"><path fill="#cfd8dc" d="M5 20h14a2 2 0 0 0 2-2v-7h-4l-2-3H9L7 11H3v7a2 2 0 0 0 2 2"/></svg>
-    <h3>${msg}</h3><p>Nhấn “+ Ghi thông số” để bắt đầu theo dõi.</p>
-  </div>`;
+function switchChartParam(key) {
+    currentChartParam = key;
+    document.querySelectorAll('.chart-tab').forEach(b => b.classList.remove('active'));
+    const btn = Array.from(document.querySelectorAll('.chart-tab')).find(b => b.innerText.includes(bands[key].label));
+    if(btn) btn.classList.add('active');
+    if (window.cachedHistory) initExpertChart(window.cachedHistory);
 }
+
+// --- TOAST NOTIFICATION SYSTEM ---
+function injectToastAssets() {
+    if (document.getElementById('toast-style')) return;
+    const style = document.createElement('style');
+    style.id = 'toast-style';
+    style.innerHTML = `
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        .toast { pointer-events: auto; min-width: 300px; max-width: 400px; padding: 16px; border-radius: 12px; background: white; box-shadow: 0 10px 30px rgba(0,0,0,0.15); display: flex; align-items: flex-start; gap: 12px; animation: slideInRight 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55); transition: all 0.3s ease; border-left: 4px solid; opacity: 0; transform: translateX(100%); }
+        .toast.show { opacity: 1; transform: translateX(0); }
+        .toast.success { border-color: #10b981; }
+        .toast.error { border-color: #ef4444; }
+        .toast.warning { border-color: #f59e0b; }
+        .toast-icon { font-size: 24px; flex-shrink: 0; margin-top: 2px; }
+        .toast.success .toast-icon { color: #10b981; }
+        .toast.error .toast-icon { color: #ef4444; }
+        .toast.warning .toast-icon { color: #f59e0b; }
+        .toast-content { flex: 1; }
+        .toast-title { font-weight: 700; font-size: 14px; margin-bottom: 2px; color: #0f172a; }
+        .toast-msg { font-size: 13px; color: #64748b; line-height: 1.4; }
+        @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    `;
+    document.head.appendChild(style);
+    
+    const div = document.createElement('div');
+    div.id = 'toast-container';
+    div.className = 'toast-container';
+    document.body.appendChild(div);
+}
+
+function showToast(type, title, msg) {
+    const container = document.getElementById('toast-container');
+    if(!container) { injectToastAssets(); return; }
+    
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    
+    let icon = 'check_circle';
+    if(type === 'error') icon = 'error';
+    if(type === 'warning') icon = 'warning_amber';
+    
+    toast.innerHTML = `
+        <span class="material-icons-round toast-icon">${icon}</span>
+        <div class="toast-content">
+            <div class="toast-title">${title}</div>
+            <div class="toast-msg">${msg}</div>
+        </div>
+    `;
+    
+    container.appendChild(toast);
+    
+    // Trigger animate in
+    requestAnimationFrame(() => { toast.classList.add('show'); });
+
+    // Auto dismiss
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        setTimeout(() => toast.remove(), 300);
+    }, 4000);
+}
+
+// --- FORM HANDLING (WITH VALIDATION) ---
+function openWaterForm(mode, rec = {}) {
+    const m = document.getElementById("water-form-modal");
+    m.style.display = "flex";
+    const f = document.getElementById("water-form");
+    f.reset(); 
+    f.dataset.mode = mode;
+    document.getElementById("water-form-title").innerText = mode === 'add' ? "Ghi Nhật Ký Mới" : "Sửa Dữ Liệu";
+
+    if (mode === 'add') {
+        // AUTO-FILL Logic
+        if (currentContextData) {
+            Object.keys(bands).forEach(k => {
+                let formKey = k === 'KH' ? 'CH' : k;
+                let val = currentContextData[k] !== undefined ? currentContextData[k] : currentContextData[k.toLowerCase()];
+                if (val !== null && val !== undefined) {
+                    if(f.elements[formKey]) f.elements[formKey].value = val;
+                }
+            });
+        }
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        f.elements['RecordedAt'].value = now.toISOString().slice(0,16);
+    } else {
+        // Edit
+        Object.keys(rec).forEach(k => { if(f.elements[k]) f.elements[k].value = rec[k]; });
+        if(rec.KH && f.elements['CH']) f.elements['CH'].value = rec.KH;
+        if(rec.RecordedAt) f.elements['RecordedAt'].value = rec.RecordedAt.replace(" ", "T");
+        f.elements['ParameterID'].value = rec.ParameterID;
+    }
+}
+
+function closeWaterForm() { document.getElementById("water-form-modal").style.display = "none"; }
+
+async function submitWaterForm(e) {
+    e.preventDefault();
+    if (!selectedPond) { showToast('error', 'Lỗi', 'Vui lòng chọn hồ trước!'); return; }
+
+    const form = e.target;
+    const mode = form.dataset.mode;
+    const fd = new FormData(form);
+    
+    // INPUT VALIDATION & GARBAGE DATA CHECK
+    let hasError = false;
+    for(let [key, config] of Object.entries(bands)) {
+        let formKey = key === 'KH' ? 'CH' : key; 
+        let val = fd.get(formKey);
+        if(val !== '' && val !== null) {
+            let num = parseFloat(val);
+            
+            // Check Valid Number
+            if(isNaN(num)) {
+                showToast('error', 'Dữ liệu sai', `${config.label} không phải là số hợp lệ.`);
+                hasError = true;
+                break; // Stop at first error to avoid spamming toasts
+            }
+            
+            // Check Range (Garbage Data)
+            if(num < config.min || num > config.max) {
+                showToast('error', 'Dữ liệu bất thường', `${config.label} (${num}) nằm ngoài khoảng cho phép (${config.min}-${config.max}).`);
+                hasError = true;
+                break;
+            }
+        }
+    }
+    if(hasError) return; // Stop submission
+
+    const btn = form.querySelector('button[type="submit"]');
+    const oldText = btn.innerText;
+    btn.innerText = "Đang lưu..."; btn.disabled = true;
+
+    fd.append("PondID", selectedPond);
+    const url = mode === 'edit' 
+        ? "/HeThongChamSocCaKoi/backend/api/customer/water_params/edit.php" 
+        : "/HeThongChamSocCaKoi/backend/api/customer/water_params/add.php";
+
+    try {
+        const res = await fetch(url, { method: "POST", body: fd });
+        const data = await res.json();
+        if (data.success) {
+            showToast('success', 'Thành công', 'Dữ liệu đã được lưu.');
+            closeWaterForm();
+            loadDashboard();
+        } else {
+            showToast('error', 'Thất bại', data.error || "Có lỗi xảy ra");
+        }
+    } catch(err) {
+        showToast('error', 'Lỗi mạng', err.message);
+    } finally {
+        btn.innerText = oldText; btn.disabled = false;
+    }
+}
+
+// --- MODAL UTILS ---
+function openPondSelectModal() {
+    const modal = document.getElementById("pond-select-modal");
+    const list = document.getElementById("pond-card-list");
+    if (!modal || !list) return;
+    
+    modal.style.display = "flex";
+    list.innerHTML = "<div class='spinner'></div>";
+
+    fetch("/HeThongChamSocCaKoi/backend/api/customer/ponds/list.php")
+        .then(res => res.json())
+        .then(ponds => {
+            let html = "";
+            if (ponds.length > 0) {
+                html += ponds.map(p => {
+                    const isSelected = (p.PondID == selectedPond) ? 'selected' : '';
+                    const img = p.ImageURL || '/HeThongChamSocCaKoi/assets/img/no-pond.jpg';
+                    return `
+                    <div class="pond-selection-card ${isSelected}" onclick="selectPond(${p.PondID}, '${escapeHtml(p.PondName)}')">
+                        <div class="pond-img-wrapper">
+                            <img src="${img}" class="pond-img" onerror="this.src='https://placehold.co/400x250?text=No+Image'">
+                        </div>
+                        <div class="pond-info">
+                            <h4 class="pond-name">${escapeHtml(p.PondName)}</h4>
+                            <div class="pond-vol">Thể tích: ${p.Volume || 0} m³</div>
+                        </div>
+                    </div>`;
+                }).join("");
+            } else { html += "<p style='grid-column:1/-1; text-align:center'>Chưa có hồ nào.</p>"; }
+            
+            html += `
+            <div class="pond-add-card" onclick="window.location.href='/HeThongChamSocCaKoi/frontend/customer/pond/add.php'">
+                <span class="material-icons-round pond-add-icon">add_circle_outline</span>
+                <span class="pond-add-text">Thêm Hồ Mới</span>
+            </div>`;
+            list.innerHTML = html;
+        })
+        .catch(e => list.innerHTML = `<p style='color:red'>Lỗi: ${e.message}</p>`);
+}
+
+function selectPond(id, name) {
+    selectedPond = id;
+    localStorage.setItem("selectedPond", id);
+    if(name) {
+        localStorage.setItem("selectedPondName", name);
+        const el = document.getElementById("current-pond-name");
+        if(el) el.innerText = name;
+    }
+    document.getElementById("pond-select-modal").style.display = "none";
+    loadDashboard();
+}
+
+function setupModals() { document.getElementById("pond-modal-close").onclick = () => document.getElementById("pond-select-modal").style.display = "none"; }
+
+// --- AI LOGIC ---
+function injectAIAssets() {
+    if(document.getElementById('ai-overlay-style')) return;
+    const style = document.createElement('style');
+    style.id = 'ai-overlay-style';
+    style.innerHTML = `.ai-backdrop{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(15,23,42,0.7);backdrop-filter:blur(5px);z-index:9999;display:none;align-items:center;justify-content:center;animation:fadeIn 0.3s}.ai-card{background:white;width:90%;max-width:600px;border-radius:20px;overflow:hidden;animation:slideUp 0.3s;box-shadow:0 25px 50px -12px rgba(0,0,0,0.25)}.ai-header{background:linear-gradient(135deg,#0f172a,#334155);color:white;padding:20px;display:flex;justify-content:space-between;align-items:center}.ai-body{padding:25px;line-height:1.6;color:#334155;max-height:60vh;overflow-y:auto;font-size:15px}.typing span{display:inline-block;width:6px;height:6px;background:#3b82f6;border-radius:50%;margin:0 2px;animation:bounce 1.4s infinite}.typing span:nth-child(2){animation-delay:0.2s}.typing span:nth-child(3){animation-delay:0.4s}@keyframes bounce{0%,100%{transform:scale(0)}50%{transform:scale(1)}}`;
+    document.head.appendChild(style);
+    const div = document.createElement('div');
+    div.id = 'ai-response-modal';
+    div.className = 'ai-backdrop';
+    div.innerHTML = `<div class="ai-card"><div class="ai-header"><div style="display:flex;align-items:center;gap:12px"><div style="background:#3b82f6;padding:8px;border-radius:8px"><span class="material-icons-round" style="color:white;font-size:24px">smart_toy</span></div><div><strong>AI Expert</strong><br><small style="opacity:0.8">KoiCare Assistant</small></div></div><button onclick="closeAIModal()" style="background:rgba(255,255,255,0.1);border:none;color:white;width:30px;height:30px;border-radius:50%;cursor:pointer">&times;</button></div><div id="ai-response-content" class="ai-body"></div></div>`;
+    document.body.appendChild(div);
+}
+function closeAIModal() { document.getElementById('ai-response-modal').style.display = 'none'; }
+window.askAI = async function(k,v) { 
+    injectAIAssets(); document.getElementById('ai-response-modal').style.display = 'flex';
+    document.getElementById('ai-response-content').innerHTML = `<div style="text-align:center;padding:30px"><div class="typing"><span></span><span></span><span></span></div><p>Đang phân tích...</p></div>`;
+    let p = k==='general' ? `Tổng quan hồ: ${JSON.stringify(currentContextData)}` : `Chỉ số ${k} = ${v}`;
+    try {
+        const r = await fetch('/HeThongChamSocCaKoi/backend/api/ai/gemini.php',{method:'POST',body:JSON.stringify({prompt:p}),headers:{'Content-Type':'application/json'}});
+        const d = await r.json();
+        document.getElementById('ai-response-content').innerHTML = d.candidates?.[0]?.content?.parts?.[0]?.text.replace(/\*\*(.*?)\*\*/g,'<b>$1</b>').replace(/\* /g,'<br>• ') || "Lỗi AI";
+    } catch(e) { document.getElementById('ai-response-content').innerHTML = "Lỗi kết nối"; }
+};
+
+// Helpers
+function formatTimeShort(s) { if(!s) return ""; const d=new Date(s); return `${d.getDate()}/${d.getMonth()+1} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`; }
+function hexToRgba(hex, a) { const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16); return `rgba(${r},${g},${b},${a})`; }
+function escapeHtml(t) { if(!t)return""; return t.replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+function renderEmptyState() { document.getElementById("water-dashboard-root").innerHTML = `<div style="text-align:center; padding:60px; color:#94a3b8"><span class="material-icons-round" style="font-size:48px">water_drop</span><p>Chọn hồ để xem</p></div>`; }
+
+// Export
+window.selectPond = selectPond;
+window.openWaterForm = openWaterForm;
+window.closeWaterForm = closeWaterForm;
+window.submitWaterForm = submitWaterForm;
+window.closeAIModal = closeAIModal;
+window.switchChartParam = switchChartParam;
+window.openPondSelectModal = openPondSelectModal;
+window.askAI = window.askAI;

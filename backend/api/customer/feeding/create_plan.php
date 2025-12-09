@@ -1,6 +1,6 @@
 <?php
 // FILE: backend/api/customer/feeding/create_plan.php
-// VERSION: V3.0 - WEATHER STORE & SAFETY CHECKS
+// VERSION: V3.1 - SUPPORT CUSTOM PLANNING DATE (FOR TOMORROW)
 header('Content-Type: application/json; charset=utf-8');
 if (session_status() === PHP_SESSION_NONE) session_start();
 require_once '../../../../includes/db.php';
@@ -36,6 +36,8 @@ if (!$chk->get_result()->fetch_assoc()) bail('Forbidden', 403);
 // =======================================================================
 // [FIX 1] Check Active Plan
 // =======================================================================
+// Lưu ý: Chỉ chặn nếu có plan active, nhưng nếu lưu cho ngày mai thì logic này có thể cần nới lỏng
+// Tuy nhiên để an toàn, nếu đang có 1 plan chưa xong thì không nên tạo thêm plan mới kể cả cho ngày mai (tránh chồng chéo).
 $chkActive = $conn->prepare("SELECT PlanID FROM FeedingPlan WHERE PondID = ? AND Status = 'active'");
 $chkActive->bind_param("i", $pond_id);
 $chkActive->execute();
@@ -83,8 +85,19 @@ $avgWeight   = floatval($f['avg_weight']     ?? 0);
 $proteinPct  = isset($f['protein_pct']) ? floatval($f['protein_pct']) : null;
 $waterTemp   = isset($f['water_temp'])  ? floatval($f['water_temp'])  : null;
 
-// [MỚI] Nhận ngày áp dụng từ Client (Fix 2: Chọn ngày)
-$planningDate =  date("Y-m-d");
+// [MỚI V3.1] Nhận ngày áp dụng từ Client (planning_date)
+// Định dạng yêu cầu: YYYY-MM-DD
+$reqDate = $f['planning_date'] ?? '';
+if ($reqDate && preg_match("/^\d{4}-\d{2}-\d{2}$/", $reqDate)) {
+    $planningDate = $reqDate;
+    // append note để biết là lưu trước
+    if ($planningDate > date("Y-m-d")) {
+        $note .= "\n(Kế hoạch được tạo trước cho ngày: $planningDate)";
+    }
+} else {
+    $planningDate = date("Y-m-d");
+}
+
 if ($planningDate < date("Y-m-d", strtotime("-1 day"))) {
     bail("Không thể tạo kế hoạch cho quá khứ xa.");
 }
@@ -156,11 +169,11 @@ if ($dailyFeed == 0) {
     
         $mealTime = $stdTimes[$i] ?? '08:00'; // Giờ dự kiến
         
-        // [LOGIC MỚI] Không check quá giờ nữa. Cứ tạo hết dựa trên planningDate.
+        // [LOGIC QUAN TRỌNG] ScheduledAt phải ghép theo PlanningDate (ngày mai nếu được chọn), không phải ngày hiện tại
+        $scheduledAt = $planningDate . " " . $mealTime; 
         
         $amt  = round($dailyFeed * $pct, 2);
         $idx  = $i + 1;
-        $scheduledAt = $planningDate . " " . $mealTime; 
     
         $st->bind_param("iisd", $planId, $idx, $scheduledAt, $amt);
         $st->execute();

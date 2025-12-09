@@ -51,7 +51,9 @@ try {
         $ext = strtolower(pathinfo($_FILES['ImageFile']['name'], PATHINFO_EXTENSION));
         $allowed = ['jpg','jpeg','png','gif','webp'];
         if (!in_array($ext, $allowed)) json_fail('Định dạng ảnh không hợp lệ');
-        if ($_FILES['ImageFile']['size'] > 5 * 1024 * 1024) json_fail('Ảnh vượt quá 5MB');
+        
+        // [ĐÃ SỬA] Tăng giới hạn từ 5MB lên 15MB
+        if ($_FILES['ImageFile']['size'] > 15 * 1024 * 1024) json_fail('Ảnh vượt quá 15MB');
 
         $newName = 'pond_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
         $destPath = $uploadDir . $newName;

@@ -1,223 +1,384 @@
-// --- UI ELEMENTS ---
-const fileInput = document.getElementById('image-input');
-const dropZone = document.getElementById('drop-zone');
-const previewBox = document.getElementById('preview-box');
-const previewImg = document.getElementById('preview-img');
-const submitBtn = document.getElementById('submit-btn');
-const btnText = document.getElementById('btn-text');
-const btnIcon = document.getElementById('btn-icon');
-const spinner = document.getElementById('loading-spinner');
+/**************************************
+ * GLOBAL VARIABLES
+ **************************************/
+let confirmCallback = null;
+let currentFishId = document.getElementById('current-fish-id')
+    ? document.getElementById('current-fish-id').value
+    : null;
 
-// --- FILE UPLOAD & PREVIEW ---
-fileInput.addEventListener('change', function() {
-    const file = this.files[0];
-    if (file) {
-        // Validate file size
-        if (file.size > 10 * 1024 * 1024) {
-            alert('Ảnh quá lớn! Vui lòng chọn ảnh dưới 10MB');
+let chatHistory = [
+    {
+        role: "ai",
+        content: "Chào bạn! Tôi là trợ lý AI. Dựa trên kết quả phân tích, bạn cần hỗ trợ gì thêm không?"
+    }
+];
+
+/**************************************
+ * UI ELEMENT PLACEHOLDERS
+ **************************************/
+let fileInput, dropZone, previewBox, previewImg, submitBtn, btnText, btnIcon,
+    spinner, resultSection, emptyState, skeleton, chatMessages;
+
+/**************************************
+ * CUSTOM MODAL
+ **************************************/
+function showCustomModal(type, title, message, callback = null) {
+    const modal = document.getElementById("custom-modal-overlay");
+    if (!modal) return;
+
+    const iconBg = document.getElementById("modal-icon-bg");
+    const icon = document.getElementById("modal-icon");
+    const titleEl = document.getElementById("modal-title");
+    const bodyEl = document.getElementById("modal-message");
+    const actionsEl = document.getElementById("modal-actions");
+
+    titleEl.innerText = title;
+    bodyEl.innerText = message;
+
+    iconBg.className = "modal-icon-wrapper";
+    icon.className = "material-icons-round";
+    actionsEl.innerHTML = "";
+    confirmCallback = null;
+
+    if (type === "success" || type === "info" || type === "error") {
+        iconBg.classList.add(type);
+        icon.innerText =
+            type === "success" ? "check_circle" : type === "error" ? "error" : "info";
+
+        actionsEl.innerHTML = `
+            <button onclick="closeModal('custom-modal-overlay')" class="btn-primary">Đã hiểu</button>
+        `;
+
+    } else if (type === "confirm") {
+        iconBg.classList.add("confirm");
+        icon.innerText = "help_outline";
+        confirmCallback = callback;
+
+        actionsEl.innerHTML = `
+            <button onclick="closeModal('custom-modal-overlay')" class="btn-secondary">Hủy bỏ</button>
+            <button onclick="executeConfirm()" class="btn-primary">Đồng ý</button>
+        `;
+    }
+
+    modal.style.display = "flex";
+}
+
+function executeConfirm() {
+    if (confirmCallback) confirmCallback();
+    closeModal("custom-modal-overlay");
+}
+
+function closeModal(id) {
+    const modal = document.getElementById(id);
+    if (modal) modal.style.display = "none";
+}
+
+/**************************************
+ * FILE INPUT + PREVIEW
+ **************************************/
+function initFileInput() {
+    if (!fileInput) return;
+
+    fileInput.addEventListener("change", () => {
+        const file = fileInput.files[0];
+        if (!file) {
+            submitBtn.disabled = true;
             return;
         }
-        
-        // Validate file type
-        if (!file.type.startsWith('image/')) {
-            alert('Vui lòng chọn file ảnh hợp lệ');
+
+        if (file.size > 10 * 1024 * 1024) {
+            showCustomModal("error", "Lỗi Ảnh", "Ảnh quá lớn! Vui lòng chọn ảnh dưới 10MB");
+            fileInput.value = "";
+            return;
+        }
+
+        if (!file.type.startsWith("image/")) {
+            showCustomModal("error", "Lỗi Ảnh", "Vui lòng chọn file ảnh hợp lệ");
+            fileInput.value = "";
             return;
         }
 
         const reader = new FileReader();
-        reader.onload = function(e) {
+        reader.onload = (e) => {
             previewImg.src = e.target.result;
-            dropZone.style.display = 'none';
-            previewBox.style.display = 'block';
-        }
+            dropZone.style.display = "none";
+            previewBox.style.display = "block";
+            submitBtn.disabled = false;
+        };
         reader.readAsDataURL(file);
-    }
-});
-
-// --- DRAG & DROP ---
-['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-    dropZone.addEventListener(eventName, preventDefaults, false);
-});
-
-function preventDefaults(e) {
-    e.preventDefault();
-    e.stopPropagation();
+    });
 }
 
-['dragenter', 'dragover'].forEach(eventName => {
-    dropZone.addEventListener(eventName, () => {
-        dropZone.classList.add('dragover');
-    });
-});
+/**************************************
+ * DRAG & DROP
+ **************************************/
+function initDragDrop() {
+    if (!dropZone) return;
 
-['dragleave', 'drop'].forEach(eventName => {
-    dropZone.addEventListener(eventName, () => {
-        dropZone.classList.remove('dragover');
-    });
-});
+    const prevent = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+    };
 
-dropZone.addEventListener('drop', (e) => {
-    const files = e.dataTransfer.files;
-    if (files.length) {
-        fileInput.files = files;
-        fileInput.dispatchEvent(new Event('change'));
+    dropZone.addEventListener("dragenter", prevent);
+    dropZone.addEventListener("dragover", prevent);
+    dropZone.addEventListener("dragleave", prevent);
+    dropZone.addEventListener("drop", prevent);
+
+    dropZone.addEventListener("dragenter", () => dropZone.classList.add("dragover"));
+    dropZone.addEventListener("dragover", () => dropZone.classList.add("dragover"));
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+
+    dropZone.addEventListener("drop", (e) => {
+        dropZone.classList.remove("dragover");
+        const files = e.dataTransfer.files;
+        if (files.length) {
+            fileInput.files = files;
+            fileInput.dispatchEvent(new Event("change"));
+        }
+    });
+}
+
+/**************************************
+ * FORM SUBMISSION (AJAX)
+ **************************************/
+function initFormSubmit() {
+    document.getElementById("scanForm").addEventListener("submit", handleFormSubmit);
+}
+
+async function handleFormSubmit(e) {
+    e.preventDefault();
+
+    if (!fileInput.files[0]) {
+        showCustomModal("error", "Thiếu Ảnh", "Vui lòng tải ảnh lên để phân tích.");
+        return;
     }
-});
 
-// --- FORM SUBMISSION ---
-const form = document.getElementById('scanForm');
-form.addEventListener('submit', function() {
-
-     // Show Skeleton Loading (if exists)
-    const skeleton = document.getElementById("skeleton-loading");
     if (skeleton) skeleton.style.display = "block";
-    // Hide old result if exists
-    const resultSection = document.getElementById("result-section");
-    if (resultSection) resultSection.style.display = "none";
-
-    const emptyState = document.getElementById("empty-state");
-    if (emptyState) emptyState.style.display = "none";
+    resultSection.innerHTML = "";
+    emptyState.style.display = "none";
     
-     // Button loading UI
+    // Hide disease widget during analysis
+    const diseaseWidget = document.getElementById("disease-widget");
+    if (diseaseWidget) diseaseWidget.style.display = "none";
+    
+    // Start laser scanning effect
+    if (previewBox) previewBox.classList.add("scanning");
+
     submitBtn.disabled = true;
     btnText.textContent = "Đang phân tích...";
-    btnIcon.style.display = 'none';
-    spinner.style.display = 'block';
-});
+    btnIcon.style.display = "none";
+    spinner.style.display = "block";
 
-// --- GEMINI AI FUNCTIONS ---
+    const formData = new FormData();
+    formData.append("image", fileInput.files[0]);
 
-// 1. Get Treatment Plan
-async function getGeminiAdvice() {
-    const btn = document.getElementById('btn-get-advice');
-    const box = document.getElementById('gemini-advice-box');
-    const overlay = document.getElementById('gemini-overlay');
-
-     // SHOW OVERLAY LOADING
-    overlay.style.display = "flex";
-
-    btn.disabled = true;
-    
     try {
-        const response = await fetch('/HeThongChamSocCaKoi/backend/api/ai/gemini_health.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                action: 'treatment',
-                diseases: detectedDiseases
-            })
-        });
+        const response = await fetch(
+            "/HeThongChamSocCaKoi/backend/api/ai/detect.php",
+            { method: "POST", body: formData }
+        );
 
         const data = await response.json();
+        if (!data.success) throw new Error(data.error || "Phân tích thất bại");
 
-        if (!data.success) {
-            throw new Error(data.error || 'Không thể lấy phác đồ điều trị');
-        }
+        renderResults(data);
 
-        let clean = data.response
-            .replace(/```html/gi, "")
-            .replace(/```/g, "")
-            .trim();
-
-        box.innerHTML = clean;
-        box.style.display = 'block';
+    } catch (err) {
+        showCustomModal("error", "Lỗi phân tích", err.message);
+        resultSection.innerHTML = `
+            <div class="alert-box error">
+                <span class="material-icons-round">error</span>
+                ${err.message}
+            </div>`;
         
-        // Smooth scroll to result
-        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    } catch (error) {
-        box.innerHTML = `
-            <p style="color:#dc2626">
-                <b>⚠️ Lỗi kết nối Gemini:</b> ${error.message}
-            </p>
-            <p style="margin-top: 10px;">Vui lòng thử lại sau hoặc kiểm tra kết nối internet.</p>
-        `;
-        box.style.display = 'block';
+        // Show disease widget again on error
+        const diseaseWidget = document.getElementById("disease-widget");
+        if (diseaseWidget) diseaseWidget.style.display = "block";
+        if (emptyState) emptyState.style.display = "block";
+        
     } finally {
-        overlay.style.display = "none"; 
-        btn.disabled = false;
-        btn.innerHTML = '<span class="material-icons-round">auto_awesome</span> Lập lại phác đồ';
+        skeleton.style.display = "none";
+        submitBtn.disabled = false;
+        btnText.textContent = "Phân tích ngay";
+        btnIcon.style.display = "block";
+        spinner.style.display = "none";
+        
+        // Stop laser scanning effect
+        if (previewBox) previewBox.classList.remove("scanning");
     }
 }
 
-// 2. Chatbot
-async function sendChatMessage() {
-    const input = document.getElementById('chat-input');
-    const msgContainer = document.getElementById('chat-messages');
-    const userText = input.value.trim();
-    
-    if (!userText) return;
+/**************************************
+ * RENDER RESULTS
+ **************************************/
+function renderResults(data) {
+    window.analysisResult = data;
+    window.detectedDiseases = data.detections.map((d) => d.display_name);
 
-    // Add user message
-    appendMessage(userText, 'user');
-    input.value = '';
+    chatHistory = [
+        { role: "ai", content: "Chào bạn! Tôi là trợ lý AI. Tôi có thể hỗ trợ gì thêm?" }
+    ];
 
-    // AI loading bubble
-    const loadingId = appendMessage(
-    `<div class="typing-loader">
-        <div></div><div></div><div></div>
-    </div>`,
-    "loading"
-    );
+    let html = "";
 
+    const count = data.detections.length;
 
-    try {
-        const response = await fetch('/HeThongChamSocCaKoi/backend/api/ai/gemini_health.php', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                action: 'chat',
-                diseases: detectedDiseases,
-                message: userText
-            })
-        });
-
-        const data = await response.json();
-
-        if (!data.success) {
-            throw new Error(data.error || 'Không nhận được phản hồi');
+    // Update badge
+    const badge = document.getElementById("status-badge");
+    if (badge) {
+        badge.className = "status-badge";
+        if (count > 0) {
+            badge.classList.add("status-danger");
+            badge.textContent = "Nghi ngờ bệnh";
+        } else {
+            badge.classList.add("status-safe");
+            badge.textContent = "Cá khỏe mạnh";
         }
-
-        const aiBubble = document.getElementById(loadingId);
-        if (aiBubble) {
-            aiBubble.className = "msg msg-ai"; // đổi class
-            aiBubble.innerHTML = data.response; // thay nội dung
-        }
-
-    } catch (error) {
-        document.getElementById(loadingId).innerHTML = "Xin lỗi, tôi đang gặp sự cố kết nối. Vui lòng thử lại.";
     }
-}
 
-// --- ENTER TO SEND CHAT MESSAGE ---
-const chatInput = document.getElementById('chat-input');
-
-if (chatInput) {
-    chatInput.addEventListener('keydown', function (e) {
-        if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            sendChatMessage();
-        }
+    // Render detections
+    data.detections.forEach((det, index) => {
+        const severity = det.severity || 'Rất cao';
+        const severityClass = severity.toLowerCase().replace(/\s+/g, '-');
+        html += `
+        <div class="detection-card critical">
+            <div class="det-header">
+                <div class="det-title-row">
+                    <span class="material-icons-round warning-icon">warning</span>
+                    <h3 class="det-name">${det.display_name}</h3>
+                </div>
+                <span class="det-conf">${Math.round(det.confidence * 100)}%</span>
+            </div>
+            <div class="severity-bar-container">
+                <span class="severity-label">Mức độ nguy hiểm</span>
+                <span class="severity-value">${severity}</span>
+            </div>
+            <div class="severity-bar ${severityClass}">
+                <div class="severity-fill"></div>
+            </div>
+            <button class="accordion-toggle" onclick="toggleAccordion('det-${index}')">
+                <span class="material-icons-round accordion-icon">expand_more</span>
+                Xem chi tiết & Lưu ý quan trọng
+            </button>
+            <div class="accordion-content" id="det-${index}">
+                <div class="det-advice-section">
+                    <h4 class="advice-title">Lời khuyên ngắn gọn:</h4>
+                    <div class="det-desc">${det.description || "Không có mô tả"}</div>
+                </div>
+                <div class="disclaimer-box">
+                    <span class="material-icons-round">warning</span>
+                    <div>
+                        <strong>LƯU Ý QUAN TRỌNG:</strong>
+                        <p>Đây chỉ là kết quả phân tích tự động từ AI dựa trên hình ảnh, <strong>không có giá trị thay thế chẩn đoán của bác sĩ thú y</strong>.</p>
+                        <p style="margin:6px 0 0 0;">Độ chính xác phụ thuộc vào chất lượng ảnh (ánh sáng, góc chụp, độ nét).</p>
+                        <p style="margin:6px 0 0 0;">Nếu cá có biểu hiện bơi lệch đổ, bỏ ăn hoặc tình trạng xấu đi nhanh, vui lòng liên hệ chuyên gia ngay lập tức.</p>
+                    </div>
+                </div>
+            </div>
+        </div>`;
     });
-}
-function appendMessage(text, sender) {
-    const msgContainer = document.getElementById('chat-messages');
-    const div = document.createElement('div');
 
-    const id = crypto.randomUUID(); // 🔥 KHÔNG BAO GIỜ TRÙNG
-
-    if (sender === 'ai') {
-        div.className = 'msg msg-ai';
-    } 
-    else if (sender === 'user') {
-        div.className = 'msg msg-user';
-    } 
-    else if (sender === 'loading') {
-        div.className = 'msg msg-loading'; // ⭐ class riêng
+    // If no disease detected - show healthy card
+    if (count === 0) {
+        html += `
+        <div class="detection-card healthy">
+            <div class="det-header">
+                <div class="det-title-row">
+                    <span class="material-icons-round success-icon">check_circle</span>
+                    <h3 class="det-name healthy">Cá khỏe mạnh</h3>
+                </div>
+                <span class="det-conf">Tốt</span>
+            </div>
+            <div class="severity-bar-container">
+                <span class="severity-label">Tình trạng sức khỏe</span>
+                <span class="severity-value healthy">Rất tốt</span>
+            </div>
+            <div class="severity-bar healthy">
+                <div class="severity-fill"></div>
+            </div>
+            <div class="det-summary-text">AI không phát hiện dấu hiệu bệnh tật nào trên cơ thể cá. Cá có vẻ khỏe mạnh và không có vết thương hoặc bất thường nào đáng lo ngại.</div>
+            <button class="accordion-toggle" onclick="toggleAccordion('det-healthy')">
+                <span class="material-icons-round accordion-icon">expand_more</span>
+                Xem chi tiết & Lưu ý quan trọng
+            </button>
+            <div class="accordion-content" id="det-healthy">
+                <div class="disclaimer-box healthy">
+                    <span class="material-icons-round">info</span>
+                    <div>
+                        <strong>LƯU Ý QUAN TRỌNG:</strong>
+                        <p>Kết quả "khỏe mạnh" không đảm bảo 100% cá không có vấn đề. AI chỉ phân tích dựa trên hình ảnh bề ngoài.</p>
+                        <p style="margin:6px 0 0 0;">Một số bệnh nội tạng, ký sinh trùng bên trong hoặc vấn đề về chất lượng nước có thể không nhìn thấy được qua ảnh.</p>
+                        <p style="margin:6px 0 0 0;">Vẫn nên theo dõi hành vi cá hàng ngày: ăn uống, bơi lội, và kiểm tra định kỳ chất lượng nước.</p>
+                    </div>
+                </div>
+            </div>
+        </div>`;
     }
+
+    // Annotated image
+    html += `
+        <div class="result-img-section">
+            <p class="img-label">Vùng bệnh được AI đánh dấu:</p>
+            <div class="result-img-box">
+                <img src="data:image/jpg;base64,${data.annotated_image}">
+            </div>
+        </div>`;
+
+    // Save button
+    html += `
+        <button class="save-result-btn" id="save-result-btn"
+            onclick="saveResultToProfile()"
+            style="display:${currentFishId ? "flex" : "none"};">
+            <span class="material-icons-round">save</span>
+            Lưu vào hồ sơ cá
+        </button>`;
+
+    // Gemini + Chat
+    html += `
+    <div class="gemini-section">
+        <button class="btn-gemini" onclick="getGeminiAdvice()">
+            <span class="material-icons-round">auto_awesome</span>
+            Lập phác đồ điều trị
+        </button>
+
+        <div id="gemini-advice-box" class="gemini-result-box"></div>
+
+        <div class="chat-container">
+            <div class="chat-header">
+                <span class="material-icons-round">smart_toy</span> Trợ lý AI
+            </div>
+            <div class="chat-messages" id="chat-messages"></div>
+            <div class="chat-input-area">
+                <input id="chat-input" class="chat-input" placeholder="Hỏi về bệnh...">
+                <button class="btn-send" onclick="sendChatMessage()">
+                    <span class="material-icons-round">send</span>
+                </button>
+            </div>
+        </div>
+    </div>`;
+
+    if (resultSection) {
+        resultSection.innerHTML = html;
+        resultSection.style.display = "block";
+    }
+    
+    // Render chat after HTML is inserted
+    setTimeout(() => renderChatMessages(), 100);
+}
+
+/**************************************
+ * CHATBOT — UNIFIED appendMessage()
+ **************************************/
+function appendMessage(text, sender) {
+    const msgContainer = document.getElementById("chat-messages");
+    const div = document.createElement("div");
+
+    const id = crypto.randomUUID();
+
+    if (sender === "ai") div.className = "msg msg-ai";
+    else if (sender === "user") div.className = "msg msg-user";
+    else if (sender === "loading") div.className = "msg msg-loading";
 
     div.id = id;
     div.innerHTML = text;
@@ -228,89 +389,312 @@ function appendMessage(text, sender) {
     return id;
 }
 
-
-/*function handleEnter(e) {
-    if (e.key === 'Enter') {
-        sendChatMessage();
-    }
-}*/
-
-// --- DETAIL TOGGLE (ACCORDION) ---
-function toggleDetail(element) {
-    const content = element.nextElementSibling;
-    const isActive = content.classList.contains('active');
+function renderChatMessages() {
+    const box = document.getElementById("chat-messages");
+    if (!box) return;
     
-    // Toggle classes
-    element.classList.toggle('active');
-    content.classList.toggle('active');
-    
-    // Update text and icon
-    const textNode = element.childNodes[element.childNodes.length - 1];
-    if (isActive) {
-        textNode.textContent = ' Xem chi tiết';
-    } else {
-        textNode.textContent = ' Thu gọn';
-    }
+    box.innerHTML = "";
+    chatHistory.forEach((m) => {
+        const div = document.createElement("div");
+        div.className = "msg " + (m.role === "user" ? "msg-user" : "msg-ai");
+        div.innerHTML = m.content;
+        box.appendChild(div);
+    });
+    box.scrollTop = box.scrollHeight;
 }
 
-// --- IMAGE LIGHTBOX (BONUS) ---
-document.addEventListener('click', (e) => {
-    if (e.target.matches('.result-img-box img')) {
-        openLightbox(e.target.src);
-    }
-});
+/**************************************
+ * ▶️ ADDING THE MISSING FUNCTION HERE
+ **************************************/
+function initChatInput() {
+    const chatInput = document.getElementById("chat-input");
+    if (!chatInput) return;
 
-function openLightbox(src) {
-    const lightbox = document.createElement('div');
-    lightbox.style.cssText = `
-        position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0,0,0,0.9);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 9999;
-        cursor: zoom-out;
-        animation: fadeIn 0.2s ease;
-    `;
-    
-    const img = document.createElement('img');
-    img.src = src;
-    img.style.cssText = `
-        max-width: 90vw;
-        max-height: 90vh;
-        border-radius: 8px;
-        box-shadow: 0 20px 60px rgba(0,0,0,0.5);
-    `;
-    
-    lightbox.appendChild(img);
-    document.body.appendChild(lightbox);
-    
-    lightbox.addEventListener('click', () => {
-        lightbox.style.animation = 'fadeOut 0.2s ease';
-        setTimeout(() => lightbox.remove(), 200);
+    chatInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            sendChatMessage();
+        }
     });
 }
 
-/* --- KEYBOARD SHORTCUTS ---
-document.addEventListener('keydown', (e) => {
-    // Ctrl/Cmd + Enter to submit form
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        if (!submitBtn.disabled && fileInput.files.length) {
-            form.submit();
-        }
-    }
-});*/
+/**************************************
+ * SEND CHAT MESSAGE
+ **************************************/
+async function sendChatMessage() {
+    const input = document.getElementById("chat-input");
+    const text = input.value.trim();
+    if (!text) return;
 
-// --- SMOOTH SCROLL TO RESULTS ON PAGE LOAD ---
-if (document.getElementById('result-section')) {
-    setTimeout(() => {
-        document.getElementById('result-section').scrollIntoView({ 
-            behavior: 'smooth', 
-            block: 'nearest' 
-        });
-    }, 300);
+    appendMessage(text, "user");
+    chatHistory.push({ role: "user", content: text });
+
+    input.value = "";
+    input.disabled = true;
+
+    const loadingId = appendMessage(
+        `<div class="typing-loader"><div></div><div></div><div></div></div>`,
+        "loading"
+    );
+
+    try {
+        const response = await fetch(
+            "/HeThongChamSocCaKoi/backend/api/ai/gemini_health.php",
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    action: "chat",
+                    diseases: window.detectedDiseases || [],
+                    message: text
+                })
+            }
+        );
+
+        const data = await response.json();
+        const bubble = document.getElementById(loadingId);
+
+        if (!data.success) throw new Error(data.error);
+
+        bubble.className = "msg msg-ai";
+        bubble.innerHTML = data.response;
+        chatHistory.push({ role: "ai", content: data.response });
+
+    } catch (err) {
+        document.getElementById(loadingId).innerHTML = "Lỗi kết nối!";
+    } finally {
+        input.disabled = false;
+        input.focus();
+    }
+}
+
+/**************************************
+ * GEMINI – TREATMENT PLAN
+ **************************************/
+async function getGeminiAdvice() {
+    const box = document.getElementById("gemini-advice-box");
+    const overlay = document.getElementById("gemini-overlay");
+
+    overlay.style.display = "flex";
+
+    try {
+        const res = await fetch(
+            "/HeThongChamSocCaKoi/backend/api/ai/gemini_health.php",
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    action: "treatment",
+                    diseases: window.detectedDiseases || []
+                })
+            }
+        );
+
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        box.innerHTML = `<h4>📋 Phác đồ điều trị:</h4>${data.response}`;
+        box.style.display = "block";
+        box.scrollIntoView({ behavior: "smooth" });
+
+    } catch (err) {
+        box.innerHTML = `<p style="color:red;">${err.message}</p>`;
+    } finally {
+        overlay.style.display = "none";
+    }
+}
+
+/**************************************
+ * LIGHTBOX IMAGE
+ **************************************/
+function initImageLightbox() {
+    document.addEventListener("click", (e) => {
+        if (!e.target.matches(".result-img-box img")) return;
+
+        const lightbox = document.createElement("div");
+        lightbox.style.cssText = `
+            position:fixed; inset:0; background:rgba(0,0,0,0.9);
+            display:flex; justify-content:center; align-items:center;
+            cursor:zoom-out; z-index:9999;
+        `;
+
+        const img = document.createElement("img");
+        img.src = e.target.src;
+        img.style.cssText = `
+            max-width:90vw; max-height:90vh; border-radius:8px;
+        `;
+
+        lightbox.appendChild(img);
+        document.body.appendChild(lightbox);
+        lightbox.addEventListener("click", () => lightbox.remove());
+    });
+}
+
+/**************************************
+ * SAVE RESULT TO FISH PROFILE
+ **************************************/
+async function saveResultToProfile() {
+    if (!currentFishId) {
+        showCustomModal("error", "Lỗi", "Bạn chưa chọn cá để lưu hồ sơ.");
+        return;
+    }
+
+    const btn = document.getElementById("save-result-btn");
+    btn.disabled = true;
+
+    try {
+        const response = await fetch(
+            "/HeThongChamSocCaKoi/backend/api/ai/save_analysis.php",
+            {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    fish_id: currentFishId,
+                    result: window.analysisResult,
+                    diseases: window.detectedDiseases,
+                    summary:
+                        window.detectedDiseases.length > 0
+                            ? window.detectedDiseases.join(", ")
+                            : "Cá khỏe mạnh"
+                })
+            }
+        );
+
+        const data = await response.json();
+        if (!data.success) throw new Error(data.error);
+
+        showCustomModal(
+            "success",
+            "Đã lưu thành công",
+            "Kết quả đã được lưu vào hồ sơ bệnh án cá."
+        );
+
+        btn.innerHTML = `<span class="material-icons-round">check_circle</span> Đã lưu`;
+
+    } catch (err) {
+        showCustomModal("error", "Lỗi", err.message);
+        btn.disabled = false;
+
+    }
+}
+
+/**************************************
+ * SELECT FISH (LOAD LIST)
+ **************************************/
+async function loadKoiList() {
+    try {
+        const res = await fetch(
+            "/HeThongChamSocCaKoi/backend/api/customer/kois/list_by_user.php"
+        );
+        const data = await res.json();
+
+        if (!data.success) throw new Error("Không thể tải danh sách cá");
+
+        const list = document.getElementById("fish-list-container");
+
+        list.innerHTML = data.kois
+            .map(
+                (koi) => `
+            <div class="fish-option"
+                onclick="selectFish(${koi.FishID}, '${koi.Name}', '${koi.ImageURL || ""}')">
+
+                <img src="${koi.ImageURL ||
+                    "https://placehold.co/100"}" class="w-12 h-12 rounded-full">
+                
+                <div>
+                    <div class="font-bold">${koi.Name}</div>
+                    <div class="text-xs text-slate-500">${koi.PondName}</div>
+                </div>
+            </div>`
+            )
+            .join("");
+
+        document.getElementById("select-fish-modal").style.display = "flex";
+
+    } catch (err) {
+        showCustomModal("error", "Lỗi", err.message);
+    }
+}
+
+function selectFish(id, name, img) {
+    currentFishId = id;
+
+    closeModal("select-fish-modal");
+
+    document.getElementById("fish-context-card").style.display = "flex";
+    document.getElementById("fish-name-display").textContent = name;
+    document.getElementById("fish-avatar").src = img || "https://placehold.co/100";
+    document.getElementById("current-fish-id").value = id;
+
+    showCustomModal("success", "Đã chọn cá", `Đang khám cho: ${name}`);
+}
+function initFishSelection() {
+    const selectBtn = document.getElementById("btn-select-fish");
+    const fishId = document.getElementById("current-fish-id")?.value;
+
+    if (!fishId || fishId === "") {
+        if (selectBtn) {
+            selectBtn.style.display = "inline-flex";
+            selectBtn.addEventListener("click", loadKoiList);
+        }
+    } else {
+        if (selectBtn) selectBtn.style.display = "none";
+    }
+
+    const saveBtn = document.getElementById("save-result-btn");
+    if (saveBtn) {
+        saveBtn.style.display = fishId ? "flex" : "none";
+    }
+}
+/**************************************
+ * DOM READY
+ **************************************/
+document.addEventListener("DOMContentLoaded", () => {
+    fileInput = document.getElementById("image-input");
+    dropZone = document.getElementById("drop-zone");
+    previewBox = document.getElementById("preview-box");
+    previewImg = document.getElementById("preview-img");
+    submitBtn = document.getElementById("submit-btn");
+    btnText = document.getElementById("btn-text");
+    btnIcon = document.getElementById("btn-icon");
+    spinner = document.getElementById("loading-spinner");
+    resultSection = document.getElementById("result-section");
+    emptyState = document.getElementById("empty-state");
+    skeleton = document.getElementById("skeleton-loading");
+    chatMessages = document.getElementById("chat-messages");
+
+    initFileInput();
+    initDragDrop();
+    initFormSubmit();
+    initChatInput();   /* ← GIỜ ĐÃ TỒN TẠI */
+    initFishSelection();
+    initImageLightbox();
+});
+
+/**************************************
+ * EXPORT GLOBAL FUNCTIONS
+ **************************************/
+window.getGeminiAdvice = getGeminiAdvice;
+window.sendChatMessage = sendChatMessage;
+window.saveResultToProfile = saveResultToProfile;
+window.closeModal = closeModal;
+window.selectFish = selectFish;
+window.executeConfirm = executeConfirm;
+window.toggleAccordion = toggleAccordion;
+
+/**************************************
+ * ACCORDION TOGGLE
+ **************************************/
+function toggleAccordion(id) {
+    const content = document.getElementById(id);
+    const button = content.previousElementSibling;
+    const icon = button.querySelector('.accordion-icon');
+    
+    if (content.classList.contains('active')) {
+        content.classList.remove('active');
+        icon.textContent = 'expand_more';
+    } else {
+        content.classList.add('active');
+        icon.textContent = 'expand_less';
+    }
 }

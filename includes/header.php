@@ -387,7 +387,7 @@ if ($username && isset($conn)) {
 <!-- 🎵 IFRAME NHẠC NỀN (không bị reload khi chuyển trang) -->
 <iframe src="/HeThongChamSocCaKoi/includes/music_player.php" id="music-frame"
         style="display:none" allow="autoplay"></iframe>
-
+    <title>KoiCareS</title>
 <header class="header">
     <div class="header-left">
         <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="logo-link">

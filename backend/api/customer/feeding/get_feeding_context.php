@@ -115,10 +115,12 @@ else if ($groups["normal"] >= $fishCount * 0.7) $body_state = "bình thường";
 /* ===============================================================
    4. Lấy thông số nước
 =============================================================== */
+// [MODIFIED] Thêm điều kiện AND RecordedAt >= (NOW() - INTERVAL 48 HOUR)
 $sqlTemp = "
     SELECT Temperature, Ammonia, Nitrite
     FROM WaterParameter
     WHERE PondID=?
+    AND RecordedAt >= (NOW() - INTERVAL 48 HOUR)
     ORDER BY RecordedAt DESC
     LIMIT 1
 ";
@@ -127,6 +129,7 @@ $stmt2->bind_param("i", $pond_id);
 $stmt2->execute();
 $water = $stmt2->get_result()->fetch_assoc();
 
+// Nếu không có dữ liệu trong 48h, $water sẽ là null, $water_temp sẽ là null
 $water_temp = $water['Temperature'] ?? null;
 
 $water_quality = "tốt";
@@ -137,6 +140,7 @@ if ($water) {
         $water_quality = "trung bình";
     }
 }
+
 
 /* ===============================================================
    5. Tạo fingerprint để kiểm tra thay đổi

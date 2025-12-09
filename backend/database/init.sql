@@ -1040,3 +1040,65 @@ COMMENT '0: Active, 1: Deleted by user';
 
 -- Index để tối ưu query khi lọc IsDeleted
 CREATE INDEX IF NOT EXISTS idx_feedingplan_deleted ON FeedingPlan(IsDeleted);
+
+
+USE koi_care_system;
+
+-- 1. Bảng Thông Báo Hệ Thống
+CREATE TABLE IF NOT EXISTS SystemNotifications (
+    NotiID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    Type ENUM('danger', 'warning', 'success', 'info') DEFAULT 'info',
+    Title VARCHAR(100) NOT NULL,
+    Message TEXT,
+    Link VARCHAR(255) DEFAULT NULL,
+    IsRead TINYINT(1) DEFAULT 0,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    INDEX (UserID, IsRead),
+    INDEX (CreatedAt)
+);
+
+-- 2. Index hỗ trợ truy vấn "Latest Known Value" nhanh
+-- Giúp tìm nhanh bản ghi mới nhất có chứa giá trị cụ thể
+CREATE INDEX idx_water_val_lookup ON WaterParameter(PondID, RecordedAt);
+
+-- 3. Thêm cột IsDeleted cho FeedingPlan (nếu chưa chạy ở bước trước)
+ALTER TABLE FeedingPlan ADD COLUMN IF NOT EXISTS IsDeleted TINYINT(1) DEFAULT 0;
+
+
+
+USE koi_care_system;
+
+-- 1. TẠO BẢNG GIỐNG CÁ (KOI VARIETIES) - Theo đề xuất cải tiến Part 2
+CREATE TABLE IF NOT EXISTS KoiVarieties (
+    VarietyID INT AUTO_INCREMENT PRIMARY KEY,
+    VarietyName VARCHAR(50) NOT NULL UNIQUE,
+    Description TEXT,
+    Origin VARCHAR(100) DEFAULT 'Japan'
+);
+
+-- Seed dữ liệu giống cá phổ biến
+INSERT IGNORE INTO KoiVarieties (VarietyName, Description) VALUES 
+('Kohaku', 'Nền trắng khoang đỏ'),
+('Showa', 'Nền đen có khoang đỏ và trắng'),
+('Sanke', 'Nền trắng khoang đỏ và đốm đen'),
+('Tancho', 'Trắng toàn thân, có điểm đỏ ở đầu'),
+('Chagoi', 'Màu trà, thân thiện, dẫn đàn'),
+('Benigoi', 'Đỏ toàn thân'),
+('Shiro Utsuri', 'Nền đen khoang trắng'),
+('Hi Utsuri', 'Nền đen khoang đỏ');
+
+-- 2. TRIGGER TỰ ĐỘNG CẬP NHẬT KÍCH THƯỚC CÁ KHI ĐO
+DROP TRIGGER IF EXISTS trg_UpdateKoiSize_AfterGrowthInsert;
+DELIMITER $$
+CREATE TRIGGER trg_UpdateKoiSize_AfterGrowthInsert
+AFTER INSERT ON KoiGrowthHistory
+FOR EACH ROW
+BEGIN
+    UPDATE KoiFish 
+    SET Length = NEW.Length, 
+        Weight = NEW.Weight 
+    WHERE FishID = NEW.FishID;
+END$$
+DELIMITER ;

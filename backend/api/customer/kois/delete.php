@@ -3,68 +3,61 @@ error_reporting(E_ALL);
 ini_set('display_errors', '0');
 
 require_once '../../../../includes/db.php';
+header('Content-Type: application/json; charset=utf-8'); // Quan trọng: Đảm bảo trả về JSON
 session_start();
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-// --- Kiểm tra đăng nhập ---
-if (!isset($_SESSION['username'])) {
-  header("Location: /HeThongChamSocCaKoi/frontend/auth/login.php");
-  exit;
+function json_fail($msg, $code = 400) {
+    http_response_code($code);
+    echo json_encode(['success' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
 try {
-  $FishID = (int)($_GET['id'] ?? 0);
-  if ($FishID <= 0) {
-    echo "<script>alert('ID cá không hợp lệ'); history.back();</script>";
-    exit;
-  }
+    // --- 1. Kiểm tra đăng nhập ---
+    if (!isset($_SESSION['username'])) json_fail('Chưa đăng nhập!', 401);
 
-  // Lấy user ID
-  $username = $_SESSION['username'];
-  $st = $conn->prepare("SELECT UserID FROM Users WHERE Username=?");
-  $st->bind_param("s", $username);
-  $st->execute();
-  $user = $st->get_result()->fetch_assoc();
-  if (!$user) {
-    echo "<script>alert('Không tìm thấy tài khoản người dùng'); history.back();</script>";
-    exit;
-  }
-  $user_id = (int)$user['UserID'];
+    $FishID = (int)($_GET['id'] ?? 0);
+    if ($FishID <= 0) json_fail('ID cá không hợp lệ');
 
-  // Kiểm tra quyền sở hữu cá
-  $q = "SELECT KF.FishID
-        FROM KoiFish KF
-        JOIN Pond P ON KF.PondID = P.PondID
-        WHERE KF.FishID=? AND P.UserID=?";
-  $st = $conn->prepare($q);
-  $st->bind_param("ii", $FishID, $user_id);
-  $st->execute();
-  if (!$st->get_result()->fetch_assoc()) {
-    echo "<script>alert('Không có quyền xoá cá này'); window.location.href='/HeThongChamSocCaKoi/frontend/customer/kois.php';</script>";
-    exit;
-  }
+    // Lấy user ID
+    $username = $_SESSION['username'];
+    $st = $conn->prepare("SELECT UserID FROM Users WHERE Username=?");
+    $st->bind_param("s", $username);
+    $st->execute();
+    $user = $st->get_result()->fetch_assoc();
+    if (!$user) json_fail('Không tìm thấy tài khoản người dùng', 404);
+    $user_id = (int)$user['UserID'];
 
-  // Xoá ảnh (nếu có)
-  $getImg = $conn->prepare("SELECT ImageURL FROM KoiFish WHERE FishID=?");
-  $getImg->bind_param("i", $FishID);
-  $getImg->execute();
-  $img = $getImg->get_result()->fetch_assoc();
-  if ($img && !empty($img['ImageURL'])) {
-    $path = $_SERVER['DOCUMENT_ROOT'] . parse_url($img['ImageURL'], PHP_URL_PATH);
-    if (file_exists($path)) @unlink($path);
-  }
+    // --- 2. Kiểm tra quyền sở hữu cá & lấy ImageURL ---
+    $q = "SELECT KF.ImageURL
+          FROM KoiFish KF
+          JOIN Pond P ON KF.PondID = P.PondID
+          WHERE KF.FishID=? AND P.UserID=?";
+    $st = $conn->prepare($q);
+    $st->bind_param("ii", $FishID, $user_id);
+    $st->execute();
+    $own = $st->get_result()->fetch_assoc();
 
-  // Xoá cá khỏi DB
-  $del = $conn->prepare("DELETE FROM KoiFish WHERE FishID=?");
-  $del->bind_param("i", $FishID);
-  $del->execute();
+    if (!$own) json_fail('Không có quyền xoá cá này hoặc cá không tồn tại', 403);
 
-  // Redirect
-  header("Location: /HeThongChamSocCaKoi/frontend/customer/kois.php");
-  exit;
+    // --- 3. Xoá ảnh (nếu có) ---
+    if (!empty($own['ImageURL'])) {
+        // Dùng $_SERVER['DOCUMENT_ROOT'] để tạo đường dẫn tuyệt đối
+        $path = $_SERVER['DOCUMENT_ROOT'] . parse_url($own['ImageURL'], PHP_URL_PATH);
+        if (file_exists($path)) @unlink($path);
+    }
+
+    // --- 4. Xoá cá khỏi DB ---
+    // MySQL sẽ tự động xoá cascade các bảng liên quan (KoiGrowthHistory, AI_Analysis)
+    $del = $conn->prepare("DELETE FROM KoiFish WHERE FishID=?");
+    $del->bind_param("i", $FishID);
+    $del->execute();
+
+    // --- 5. Trả về JSON thành công (thay vì redirect) ---
+    echo json_encode(['success' => true]);
 
 } catch (Throwable $e) {
-  echo "<script>alert('Lỗi hệ thống: " . addslashes($e->getMessage()) . "'); history.back();</script>";
-  exit;
+    json_fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
 }
 ?>
