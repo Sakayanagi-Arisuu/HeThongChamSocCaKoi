@@ -26,13 +26,21 @@ try {
   if (!$user) fail('Không tìm thấy người dùng', 404);
   $uid = (int)$user['UserID'];
 
-  // Kiểm tra bài viết có tồn tại và thuộc về user không
-  $check = $conn->prepare("SELECT UserID FROM CommunityPost WHERE PostID=? LIMIT 1");
+  // Kiểm tra bài viết
+  $check = $conn->prepare("SELECT UserID, OriginalPostID, is_original_deleted FROM CommunityPost WHERE PostID=? LIMIT 1");
   $check->bind_param("i", $postId);
   $check->execute();
   $post = $check->get_result()->fetch_assoc();
   if (!$post) fail('Bài viết không tồn tại', 404);
+  
+  // Chỉ cho phép xóa nếu bài viết thuộc về user
   if ((int)$post['UserID'] !== $uid) fail('Không có quyền xóa bài này', 403);
+
+  $conn->begin_transaction();
+
+  // 🟢 PHÂN BIỆT BÀI VIẾT GỐC VÀ BÀI CHIA SẺ
+  $isOriginalPost = empty($post["OriginalPostID"]);
+  $originalPostId = $isOriginalPost ? $postId : (int)$post["OriginalPostID"];
 
   // =============================
   // XÓA TẤT CẢ LIÊN QUAN
@@ -41,7 +49,7 @@ try {
   // Media
   $conn->query("DELETE FROM CommunityPostMedia WHERE PostID = $postId");
 
-  // Reaction (bảng đúng là CommunityReaction)
+  // Reaction
   $conn->query("DELETE FROM CommunityReaction WHERE PostID = $postId");
 
   // Comment
@@ -51,16 +59,45 @@ try {
   $conn->query("DELETE FROM CommunityNotification WHERE PostID = $postId");
 
   // =============================
-  // XÓA BÀI VIẾT CHÍNH
+  // 🟢 XỬ LÝ KHÁC NHAU CHO BÀI GỐC VÀ BÀI CHIA SẺ
   // =============================
+  
+  if ($isOriginalPost) {
+    // NẾU LÀ BÀI VIẾT GỐC:
+    // 1. Đánh dấu tất cả bài chia sẻ là is_original_deleted = 1
+    $updateShares = $conn->prepare("UPDATE CommunityPost SET is_original_deleted = 1 WHERE OriginalPostID = ?");
+    $updateShares->bind_param("i", $postId);
+    $updateShares->execute();
+    $updateShares->close();
+    
+    // 2. Xóa bài viết gốc
+    $del = $conn->prepare("DELETE FROM CommunityPost WHERE PostID=?");
+    $del->bind_param("i", $postId);
+    $del->execute();
+    
+  } else {
+    // NẾU LÀ BÀI CHIA SẺ:
+    // CHỈ xóa bài chia sẻ, KHÔNG ảnh hưởng đến bài gốc
+    $del = $conn->prepare("DELETE FROM CommunityPost WHERE PostID=?");
+    $del->bind_param("i", $postId);
+    $del->execute();
+  }
 
-  $del = $conn->prepare("DELETE FROM CommunityPost WHERE PostID=?");
-  $del->bind_param("i", $postId);
-  $del->execute();
+  $conn->commit();
 
-  echo json_encode(['success' => true, 'message' => 'Đã xóa bài viết.'], JSON_UNESCAPED_UNICODE);
+  // Trả về kết quả
+  echo json_encode([
+    'success' => true, 
+    'message' => $isOriginalPost ? 'Đã xóa bài viết gốc.' : 'Đã xóa bài chia sẻ.',
+    'post_id' => $postId,
+    'is_original_post' => $isOriginalPost,
+    'original_post_id' => $originalPostId
+  ], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
+  if (isset($conn) && $conn->errno) {
+    $conn->rollback();
+  }
   fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
 }
 ?>

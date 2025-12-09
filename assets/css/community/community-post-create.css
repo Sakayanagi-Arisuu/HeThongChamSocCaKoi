@@ -1,5 +1,297 @@
+/* ===== FACEBOOK STYLE COMPOSER ===== */
+.community-composer.facebook-style {
+  background: white;
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  margin-bottom: 20px;
+  border: 1px solid #ddd;
+}
+
+.composer-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.composer-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.composer-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.composer-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-default {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 18px;
+  border-radius: 50%;
+}
+
+.composer-input-wrapper {
+  flex: 1;
+}
+
+.facebook-input {
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  background: #f0f2f5;
+  border-radius: 20px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.facebook-input:hover {
+  background: #e4e6e9;
+}
+
+.facebook-input:focus {
+  outline: none;
+  background: white;
+  box-shadow: 0 0 0 1px #1877f2;
+}
+
+.composer-bottom {
+  display: flex;
+  justify-content: space-around;
+  padding-top: 12px;
+  border-top: 1px solid #eee;
+}
+
+.composer-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: none;
+  background: none;
+  color: #65676b;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.composer-action-btn:hover {
+  background: #f0f2f5;
+}
+
+/* ===== MODAL TẠO BÀI VIẾT ===== */
+.post-modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+  justify-content: center;
+  align-items: center;
+}
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1c1e21;
+}
+
+.modal-close {
+  position: absolute;
+  right: 20px;
+  background: none;
+  border: none;
+  font-size: 24px;
+  color: #65676b;
+  cursor: pointer;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-close:hover {
+  background: #f0f2f5;
+}
+
+.modal-user-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px 0;
+}
+
+.modal-user-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+
+.modal-user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.modal-user-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.modal-user-details strong {
+  font-size: 15px;
+  color: #1c1e21;
+}
+
+#modal-privacy {
+  padding: 4px 8px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #65676b;
+  background: white;
+  width: fit-content;
+  cursor: pointer;
+}
+.modal-textarea::placeholder {
+  color: #65676b;
+  font-size: 24px;
+}
+.modal-remove-media {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  z-index: 2;
+}
+
+.modal-remove-media:hover {
+  background: rgba(255, 0, 0, 0.8);
+}
+.modal-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.modal-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: none;
+  background: #f0f2f5;
+  color: #65676b;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.modal-action-btn:hover {
+  background: #e4e6e9;
+}
+
+.modal-action-btn .material-icons {
+  color: #45bd62;
+}
+
+.post-submit-btn {
+  background: #1b74e4;
+  color: white;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.post-submit-btn:hover {
+  background: #0a66c2;
+}
+
+.post-submit-btn:disabled {
+  background: #a8c6ff;
+  cursor: not-allowed;
+}
+.modal-media-item.overlay-item {
+  position: relative;
+}
+
+.modal-media-item.overlay-item .more-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 32px;
+  font-weight: bold;
+  z-index: 1;
+}
+
+/* ===== COMPOSER CŨ (ẨN ĐI) ===== */
+.community-composer.old-composer {
+  display: none !important;
+}
+
+/* ===== GIỮ NGUYÊN CSS GRID CŨ ===== */
+/* CSS grid cũ của bạn giữ nguyên ở đây... */
 /* ===== Composer ===== */
-.community-composer {
+.community-composer.old-composer {
   background: #ffffff;
   border-radius: 14px;
   padding: 16px 18px;
@@ -394,15 +686,109 @@
 }
 
 .media-preview-grid.grid-5 {
-    grid-template-columns: 1fr 1fr 1fr;
-    grid-template-rows: 200px 200px;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr 1fr !important; /* 3 cột bằng nhau */
+    grid-template-rows: 1fr 1fr !important; /* 2 hàng */
+    gap: 2px !important;
+    height: 400px !important;
+    max-height: 500px !important;
+    background: #000 !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    position: relative !important;
 }
 
 .media-preview-grid.grid-many {
     grid-template-columns: 1fr 1fr !important;
     grid-template-rows: 200px 200px 200px !important;
 }
+/* ===== LAYOUT FACEBOOK 6+ IMAGES ===== */
+/* Grid container cho 6+ ảnh - Facebook style chính xác */
+.media-preview-grid.grid-6-facebook {
+    grid-template-columns: repeat(6, 1fr) !important;
+    grid-template-rows: repeat(3, 1fr) !important;
+    gap: 2px !important;
+    aspect-ratio: 2 / 1 !important; /* Tỉ lệ 2:1 */
+    max-height: 500px !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    background: #000 !important;
+}
 
+/* Ảnh 1: Chiếm 2x2 bên trái */
+.media-preview-grid.grid-6-facebook .media-preview-item:nth-child(1) {
+    grid-column: 1 / 4 !important; /* Chiếm cột 1-3 */
+    grid-row: 1 / 3 !important;    /* Chiếm hàng 1-2 */
+    border-top-left-radius: 10px !important;
+}
+
+/* Ảnh 2: Góc trên phải đầu tiên */
+.media-preview-grid.grid-6-facebook .media-preview-item:nth-child(2) {
+    grid-column: 4 / 5 !important; /* Cột 4 */
+    grid-row: 1 / 2 !important;    /* Hàng 1 */
+}
+
+/* Ảnh 3: Góc trên phải thứ hai */
+.media-preview-grid.grid-6-facebook .media-preview-item:nth-child(3) {
+    grid-column: 5 / 6 !important; /* Cột 5 */
+    grid-row: 1 / 2 !important;    /* Hàng 1 */
+}
+
+/* Ảnh 4: Góc trên phải thứ ba */
+.media-preview-grid.grid-6-facebook .media-preview-item:nth-child(4) {
+    grid-column: 6 / 7 !important; /* Cột 6 */
+    grid-row: 1 / 2 !important;    /* Hàng 1 */
+    border-top-right-radius: 10px !important;
+}
+
+/* Ảnh 5: Hàng 2, cột 4 */
+.media-preview-grid.grid-6-facebook .media-preview-item:nth-child(5) {
+    grid-column: 4 / 5 !important; /* Cột 4 */
+    grid-row: 2 / 3 !important;    /* Hàng 2 */
+}
+
+/* Ảnh 6: Chiếm toàn bộ hàng dưới cùng */
+.media-preview-grid.grid-6-facebook .media-preview-item:nth-child(6) {
+    grid-column: 1 / 7 !important; /* Chiếm tất cả 6 cột */
+    grid-row: 3 / 4 !important;    /* Hàng 3 */
+    border-bottom-left-radius: 10px !important;
+    border-bottom-right-radius: 10px !important;
+}
+
+/* Overlay +N cho ảnh thứ 6 khi có nhiều hơn 6 ảnh */
+.media-preview-grid.grid-6-facebook .media-preview-item:nth-child(6).overlay-item {
+    position: relative !important;
+}
+
+.media-preview-grid.grid-6-facebook .media-preview-item:nth-child(6).overlay-item .more-overlay {
+    background: rgba(0, 0, 0, 0.7) !important;
+    font-size: 28px !important;
+}
+
+/* Ẩn ảnh từ thứ 7 trở đi */
+.media-preview-grid.grid-6-facebook .media-preview-item:nth-child(n+7) {
+    display: none !important;
+}
+
+/* Điều chỉnh cho media preview trong edit modal */
+.edit-media-preview.media-preview-grid.grid-6-facebook {
+    height: auto !important;
+    max-height: 500px !important;
+    margin: 10px 0 !important;
+}
+
+/* Đảm bảo tất cả media item đều fill đầy ô grid */
+.media-preview-grid.grid-6-facebook .media-preview-item {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.media-preview-grid.grid-6-facebook .media-preview-item img.media-preview-media,
+.media-preview-grid.grid-6-facebook .media-preview-item video.media-preview-media {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+}
 .media-preview-item .more-overlay {
     position: absolute;
     inset: 0;
@@ -423,110 +809,506 @@
     color: white !important;
     border: none !important;
     border-radius: 6px !important;
-    cursor: pointer !important;
-    font-size: 14px !important;
-    font-weight: 500 !important;
-    transition: all 0.3s ease !important;
-    opacity: 1 !important;
-    transform: scale(1) !important;
 }
-
-.clear-all-preview:hover {  
-    background: #d32f2f !important;
-    transform: scale(1.05) !important;
-}
-
-.clear-all-preview.hidden {
-    opacity: 0 !important;
-    transform: scale(0.8) !important;
-    margin-top: 0 !important;
-    height: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    pointer-events: none !important;
-}
-
-#community-post-form {
-    position: relative;
-}
-
-/* ===== LAYOUT FACEBOOK 6 CỐ ĐỊNH ===== */
-.media-preview-grid.grid-6-fixed {
+.modal-media-grid {
     display: grid !important;
-    grid-template-columns: 1fr 1fr 1fr !important;
-    grid-template-rows: 1fr 1fr !important;
-    gap: 2px !important;
-    aspect-ratio: 3/2 !important;
-    height: 400px !important;
-    overflow: visible !important;
-    border-radius: 8px !important;
+    gap: 8px !important;
+    width: 100% !important;
+    margin-bottom: 10px !important;
 }
 
-.media-preview-grid.grid-6-fixed .media-preview-item {
+.modal-media-item {
     position: relative;
+    border-radius: 10px;
     overflow: hidden;
-    border-radius: 0 !important; 
+    cursor: pointer;
+    background: #f0f0f0;
+    height: 100%;
+    min-height: 100px;
 }
 
-.media-preview-grid.grid-6-fixed {
-    overflow: hidden !important;
+.modal-media-item img,
+.modal-media-item video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
 }
 
-.media-preview-grid.grid-6-fixed .media-preview-item:first-child {
-    grid-column: span 2;
-    grid-row: span 2;
+.modal-media-grid.grid-1 {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: 350px !important;
+}
+
+.modal-media-grid.grid-2 {
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: 200px !important;
+}
+
+.modal-media-grid.grid-3 {
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: 200px 200px !important;
+}
+
+
+.modal-media-grid.grid-3 .modal-media-item:first-child {
+    grid-row: span 2 !important;
+}
+
+/* 4 ảnh */
+.modal-media-grid.grid-4 {
+    grid-template-columns: 1fr 1fr !important;
+    grid-template-rows: 200px 200px !important;
+}
+.modal-media-grid.grid-5 {
+  grid-template-columns: 1fr 1fr !important;
+  grid-template-rows: repeat(3, 150px) !important;
+}
+.media-preview-grid.grid-5 .media-preview-item:nth-child(1) {
+    grid-column: 1 / 2 !important;
+    grid-row: 1 / 3 !important;
     border-top-left-radius: 8px !important;
     border-bottom-left-radius: 8px !important;
 }
-
-.media-preview-grid.grid-6-fixed .media-preview-item:nth-child(2) {
+.media-preview-grid.grid-5 .media-preview-item:nth-child(2) {
+    grid-column: 2 / 3 !important;
+    grid-row: 1 / 2 !important;
     border-top-right-radius: 8px !important;
 }
-
-.media-preview-grid.grid-6-fixed .overlay-item {
-    position: relative;
+.media-preview-grid.grid-5 .media-preview-item:nth-child(3) {
+    grid-column: 3 / 4 !important;
+    grid-row: 1 / 2 !important;
+    border-top-right-radius: 8px !important;
 }
-
-.media-preview-grid.grid-6-fixed .media-preview-item:nth-child(4) {
+.media-preview-grid.grid-5 .media-preview-item:nth-child(4) {
+    grid-column: 2 / 3 !important;
+    grid-row: 2 / 3 !important;
+}
+.media-preview-grid.grid-5 .media-preview-item:nth-child(5) {
+    grid-column: 3 / 4 !important;
+    grid-row: 2 / 3 !important;
     border-bottom-right-radius: 8px !important;
 }
-
-.media-preview-grid.grid-6-fixed .overlay-item .more-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+.media-preview-grid.grid-6-fixed {
+    display: grid !important;
+    grid-template-columns: 2fr 1fr 1fr !important;
+    grid-template-rows: 1fr 1fr !important;
+    height: 400px !important;
+    gap: 2px !important;
+    background: #000 !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+}
+.media-preview-grid.grid-6-fixed .media-preview-item:first-child {
+    grid-row: span 2 !important;
+    grid-column: 1 / 2 !important;
+    border-top-left-radius: 8px !important;
+    border-bottom-left-radius: 8px !important;
+}
+.media-preview-grid.grid-6-fixed .media-preview-item:nth-child(2) {
+    grid-column: 2 / 3 !important;
+    grid-row: 1 / 2 !important;
+    border-top-right-radius: 8px !important;
+}
+.media-preview-grid.grid-6-fixed .media-preview-item:nth-child(3) {
+    grid-column: 3 / 4 !important;
+    grid-row: 1 / 2 !important;
+    border-top-right-radius: 8px !important;
+}
+.media-preview-grid.grid-6-fixed .media-preview-item:nth-child(4) {
+    grid-column: 2 / 3 !important;
+    grid-row: 2 / 3 !important;
+}
+.media-preview-grid.grid-6-fixed .media-preview-item:nth-child(5) {
+    grid-column: 3 / 4 !important;
+    grid-row: 2 / 3 !important;
+    border-bottom-right-radius: 8px !important;
+}
+.media-preview-grid.grid-6-fixed .media-preview-item:nth-child(6) {
+    grid-column: 2 / 3 !important;
+    grid-row: 3 / 4 !important;
+    border-bottom-right-radius: 8px !important;
+}
+.media-preview-grid.grid-6-fixed .media-preview-item.overlay-item .more-text {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
     background: rgba(0, 0, 0, 0.7) !important;
+    color: white !important;
+    font-size: 32px !important;
+    font-weight: bold !important;
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
     z-index: 5 !important;
+    border-bottom-right-radius: 8px !important;
 }
-
-.media-preview-grid.grid-6-fixed .media-preview-media {
+.media-preview-grid.grid-5 .media-preview-item,
+.media-preview-grid.grid-6-fixed .media-preview-item {
+    position: relative !important;
+    overflow: hidden !important;
+    background: #000 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+}
+.media-preview-grid.grid-5 .media-preview-item img,
+.media-preview-grid.grid-5 .media-preview-item video,
+.media-preview-grid.grid-6-fixed .media-preview-item img,
+.media-preview-grid.grid-6-fixed .media-preview-item video {
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
-    border-radius: 0 !important;
+    display: block !important;
+    min-height: 0 !important;
+}
+.modal-media-grid.grid-6 {
+  grid-template-columns: 1fr 1fr 1fr !important;
+  grid-template-rows: repeat(2, 150px) !important;
+}
+/* Overlay +N */
+.modal-media-item .more-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 32px;
+  font-weight: bold;
+  border-radius: 10px;
+  z-index: 1;
 }
 
-.media-preview-grid.grid-6-fixed .media-preview-item:first-child .media-preview-media {
-    border-top-left-radius: 8px !important;
-    border-bottom-left-radius: 8px !important;
+.modal-remove-media {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  z-index: 2;
+}
+.modal-remove-media:hover {
+    background: rgba(255, 0, 0, 0.8);
 }
 
-.media-preview-grid.grid-6-fixed .media-preview-item:nth-child(2) .media-preview-media {
-    border-top-right-radius: 8px !important;
-}
-
-.media-preview-grid.grid-6-fixed .media-preview-item:nth-child(4) .media-preview-media {
-    border-bottom-right-radius: 8px !important;
-}
-
-.media-preview-grid.grid-6-fixed .overlay-item .more-text {
+/* Nút hủy tất cả ảnh trong modal */
+.modal-clear-all {
+    display: block !important;
+    margin: 10px auto 0 !important;
+    padding: 8px 16px !important;
+    background: #f44336 !important;
     color: white !important;
-    font-size: 32px !important;
-    font-weight: bold !important;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.5) !important;
+    border: none !important;
+    border-radius: 6px !important;
+    font-size: 14px !important;
+    cursor: pointer !important;
+    width: 100% !important;
+    max-width: 200px !important;
+}
+
+.modal-clear-all:hover {
+    background: #d32f2f !important;
+}
+/* ===== FIX MODAL SCROLL ===== */
+.modal-content {
+    background: white;
+    width: 500px;
+    max-width: 90vw;
+    max-height: 90vh;
+    border-radius: 8px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    animation: modalFadeIn 0.3s;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden; /* Quan trọng */
+}
+
+.modal-header {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid #ddd;
+    position: relative;
+    flex-shrink: 0; /* Không co lại */
+}
+
+.modal-user-info {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px 0;
+    flex-shrink: 0;
+}
+
+/* Form bên trong modal cần flex */
+#modal-post-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0; /* Quan trọng cho flex scroll */
+    overflow: hidden;
+}
+
+.modal-textarea {
+    width: 100%;
+    padding: 16px 20px;
+    border: none;
+    font-size: 24px;
+    resize: none;
+    outline: none;
+    font-family: inherit;
+    color: #1c1e21;
+    min-height: 120px;
+    flex-shrink: 0; /* Không co lại */
+}
+
+/* Khu vực preview - có thể scroll */
+.modal-media-preview {
+    padding: 0 20px 16px;
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+    max-height: 350px;
+    margin-top: 10px;
+}
+
+/* Footer luôn ở dưới */
+.modal-footer {
+    padding: 16px 20px;
+    border-top: 1px solid #ddd;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+    background: white;
+    position: sticky;
+    bottom: 0;
+}
+/* Responsive cho mobile */
+@media (max-width: 768px) {
+    .media-preview-grid.grid-5 {
+        height: 300px !important;
+        grid-template-columns: 1fr 1fr !important;
+        grid-template-rows: 2fr 1fr 1fr !important;
+    }
+    
+    .media-preview-grid.grid-5 .media-preview-item:nth-child(1) {
+        grid-column: 1 / 3 !important;
+        grid-row: 1 / 2 !important;
+        border-radius: 8px 8px 0 0 !important;
+    }
+    
+    .media-preview-grid.grid-5 .media-preview-item:nth-child(2) {
+        grid-column: 1 / 2 !important;
+        grid-row: 2 / 3 !important;
+        border-radius: 0 !important;
+    }
+    
+    .media-preview-grid.grid-5 .media-preview-item:nth-child(3) {
+        grid-column: 2 / 3 !important;
+        grid-row: 2 / 3 !important;
+        border-radius: 0 !important;
+    }
+    
+    .media-preview-grid.grid-5 .media-preview-item:nth-child(4) {
+        grid-column: 1 / 2 !important;
+        grid-row: 3 / 4 !important;
+        border-bottom-left-radius: 8px !important;
+    }
+    
+    .media-preview-grid.grid-5 .media-preview-item:nth-child(5) {
+        grid-column: 2 / 3 !important;
+        grid-row: 3 / 4 !important;
+        border-bottom-right-radius: 8px !important;
+    }
+    
+    .media-preview-grid.grid-6-fixed {
+        height: 300px !important;
+        grid-template-rows: repeat(3, 1fr) !important;
+    }
+}
+
+.modal-remove-media {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 16px;
+    z-index: 2;
+}
+
+.modal-remove-media:hover {
+    background: rgba(255, 0, 0, 0.8);
+}
+/* Nút hủy tất cả ảnh trong modal */
+.modal-clear-all {
+    display: block !important;
+    margin: 10px auto 0 !important;
+    padding: 8px 16px !important;
+    background: #f44336 !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 6px !important;
+    font-size: 14px !important;
+    cursor: pointer !important;
+}
+
+.modal-clear-all:hover {
+    background: #d32f2f !important;
+}
+/* Tùy chỉnh scrollbar cho modal */
+.modal-media-preview::-webkit-scrollbar {
+    width: 6px;
+}
+
+.modal-media-preview::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 10px;
+}
+
+.modal-media-preview::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 10px;
+}
+
+.modal-media-preview::-webkit-scrollbar-thumb:hover {
+    background: #555;
+}
+
+.modal-media-grid.grid-many {
+  grid-template-columns: 1fr 1fr 1fr !important;
+  grid-template-rows: repeat(2, 150px) !important;
+}
+
+
+.modal-media-grid.grid-many .modal-media-item:nth-child(n+7) {
+  display: none !important;
+}
+/* Responsive */
+@media (max-height: 700px) {
+    .modal-media-grid.grid-many {
+        grid-template-rows: repeat(3, 120px) !important;
+    }
+    
+    .modal-media-grid.grid-1 {
+        grid-template-rows: 250px !important;
+    }
+    
+    .modal-media-grid.grid-2 {
+        grid-template-rows: 150px !important;
+    }
+    
+    .modal-media-grid.grid-3,
+    .modal-media-grid.grid-4 {
+        grid-template-rows: repeat(2, 120px) !important;
+    }
+}
+/* Hiệu ứng hover cho avatar */
+.modal-user-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid transparent;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.modal-user-avatar:hover {
+  border-color: #1877f2;
+  transform: scale(1.05);
+  box-shadow: 0 2px 8px rgba(24, 119, 242, 0.3);
+}
+
+/* Hiệu ứng cho default avatar */
+.avatar-default {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 18px;
+  border-radius: 50%;
+  transition: all 0.2s ease;
+}
+
+.modal-user-avatar:hover .avatar-default {
+  background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+}
+
+/* Container user info */
+.modal-user-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px 0;
+  flex-shrink: 0;
+  cursor: default; /* Mặc định không có cursor pointer ở toàn bộ container */
+}
+
+/* Chỉ pointer khi hover vào các phần tử clickable */
+.modal-user-info a,
+.modal-user-info strong {
+  cursor: pointer;
+}
+/* Hiệu ứng hover cho avatar và tên trong modal */
+.modal-user-avatar {
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.modal-user-avatar:hover {
+    transform: scale(1.05);
+    opacity: 0.9;
+}
+
+.modal-user-details strong {
+    transition: color 0.2s ease, text-decoration 0.2s ease;
+}
+
+.modal-user-details strong:hover {
+    color: #1877f2 !important;
+    text-decoration: underline;
+}
+
+/* Thêm tooltip nhỏ */
+.modal-user-avatar:hover::after {
+    content: 'Xem trang cá nhân';
+    position: absolute;
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    z-index: 1000;
+    margin-top: 5px;
 }

@@ -855,7 +855,46 @@ function renderPostMediaLayout(media, postId) {
     if (count === 2) return `<div class="post-media-grid grid-2">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
     if (count === 3) return `<div class="post-media-grid grid-3">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
     if (count === 4) return `<div class="post-media-grid grid-4">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
-    if (count === 5) return `<div class="post-media-grid grid-5">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
+    
+    // 🟢 FIX: Layout cho 5 ảnh - Facebook style
+    // Layout cho 5 ảnh - Facebook style
+    if (count === 5) {
+        let html = `<div class="post-media-grid grid-5">`;
+        
+        for (let i = 0; i < 5; i++) {
+            const mediaItem = media[i];
+            const isVideo = mediaItem.MediaType === "video";
+            const url = escapeHtml(mediaItem.FilePath);
+            
+            // Tính toán vị trí grid
+            let gridStyle = '';
+            if (i === 0) {
+                gridStyle = 'grid-column: 1 / 2; grid-row: 1 / 3;'; // Ảnh lớn bên trái chiếm 2 hàng
+            } else if (i === 1) {
+                gridStyle = 'grid-column: 2 / 3; grid-row: 1 / 2;'; // Ảnh nhỏ 1 (góc trên phải)
+            } else if (i === 2) {
+                gridStyle = 'grid-column: 3 / 4; grid-row: 1 / 2;'; // Ảnh nhỏ 2 (góc trên phải)
+            } else if (i === 3) {
+                gridStyle = 'grid-column: 2 / 3; grid-row: 2 / 3;'; // Ảnh nhỏ 3 (góc dưới phải)
+            } else if (i === 4) {
+                gridStyle = 'grid-column: 3 / 4; grid-row: 2 / 3;'; // Ảnh nhỏ 4 (góc dưới phải)
+            }
+            
+            html += `
+                <div class="media-item media-${i}"
+                    style="${gridStyle}"
+                    onclick="openMediaViewer('${url}', ${postId}, ${i})">
+                    ${isVideo ? 
+                        `<video controls><source src="${url}" type="video/mp4"></video>` : 
+                        `<img src="${url}" alt="Ảnh bài viết" loading="lazy">`
+                    }
+                </div>
+            `;
+        }
+        
+        html += `</div>`;
+        return html;
+    }
 
     // Layout 6+ ảnh - Facebook style
     if (count >= 6) {
@@ -868,7 +907,36 @@ function renderPostMediaLayout(media, postId) {
             const isLast = i === 5 && count > 6; // Chỉ là overlay nếu count > 6
             const remaining = count - 6;
             
-            html += itemHTML(mediaItem, i, isLast, remaining);
+            // Tính toán vị trí grid
+            let gridStyle = '';
+            if (i === 0) {
+                gridStyle = 'grid-column: 1 / 3; grid-row: 1 / 3;'; // 2x2
+            } else if (i === 1) {
+                gridStyle = 'grid-column: 3 / 4; grid-row: 1 / 2;';
+            } else if (i === 2) {
+                gridStyle = 'grid-column: 3 / 4; grid-row: 2 / 3;';
+            } else if (i === 3) {
+                gridStyle = 'grid-column: 1 / 2; grid-row: 3 / 4;';
+            } else if (i === 4) {
+                gridStyle = 'grid-column: 2 / 3; grid-row: 3 / 4;';
+            } else if (i === 5) {
+                gridStyle = 'grid-column: 3 / 4; grid-row: 3 / 4;';
+            }
+            
+            const isVideo = mediaItem.MediaType === "video";
+            const url = escapeHtml(mediaItem.FilePath);
+            
+            html += `
+                <div class="media-item media-${i} ${isLast && remaining > 0 ? 'overlay-item' : ''}"
+                     style="${gridStyle}"
+                     onclick="openMediaViewer('${url}', ${postId}, ${i})">
+                    ${isVideo ? 
+                        `<video controls><source src="${url}" type="video/mp4"></video>` : 
+                        `<img src="${url}" alt="Ảnh bài viết" loading="lazy">`
+                    }
+                    ${isLast && remaining > 0 ? `<div class="more-text">+${remaining}</div>` : ''}
+                </div>
+            `;
         }
         
         html += `</div>`;
@@ -880,11 +948,8 @@ function renderPostMediaLayout(media, postId) {
 function renderPostCard(post) {
     const user = post.user || {};
     
-    // DEBUG
     console.log("🎨 Rendering post - User data:", user);
     console.log("🎨 Role:", user.Role);
-    console.log("🎨 Current User Role:", window.CURRENT_USER_ROLE);
-    console.log("🎨 Is Current User Post:", user.UserID == window.CURRENT_USER_ID);
     
     const media = post.media || [];
     const reactions = post.reactions || {};
@@ -892,32 +957,30 @@ function renderPostCard(post) {
     const comments = post.comments || { total: 0, items: [] };
     const created = post.CreatedAt ? post.CreatedAt.slice(0, 16) : "";
     
-    // 🟢 Xác định loại người dùng hiện tại và chủ bài viết
     const currentUserIsAdmin = window.CURRENT_USER_ROLE === 'Admin';
     const isCurrentUserPost = user.UserID == window.CURRENT_USER_ID;
     const isPostByAdmin = user.Role && user.Role.toString().toLowerCase().trim() === 'admin';
-    
-    console.log("🟢 Menu Logic:");
-    console.log("  - currentUserIsAdmin:", currentUserIsAdmin);
-    console.log("  - isCurrentUserPost:", isCurrentUserPost);
-    console.log("  - isPostByAdmin:", isPostByAdmin);
-    console.log("  - user.UserID:", user.UserID);
-    console.log("  - CURRENT_USER_ID:", window.CURRENT_USER_ID);
-    
-    // 🟢 THÊM: Kiểm tra trạng thái ghim bài
     const isPinned = post.IsPinned || post.is_pinned || false;
-    console.log("📌 Pin status:", isPinned);
     
-    // 🟢 FIX: Xử lý role display - CHỈ HIỂN THỊ 1 BADGE
+    const isOriginalDeleted = post.is_original_deleted === 1 || 
+                            post.is_original_deleted === true ||
+                            post.original_deleted === 1 ||
+                            post.original_deleted === true ||
+                            false;
+    
+    console.log("🔄 Post rendering:", {
+        postId: post.PostID,
+        originalId: post.OriginalPostID,
+        isOriginalDeleted: isOriginalDeleted,
+        hasOriginal: !!post.OriginalPost
+    });
+    
     let roleBadgeHtml = '';
-    let postClass = isPinned ? 'pinned-post' : ''; // 🆕 Thêm class pinned-post nếu được ghim
+    let postClass = isPinned ? 'pinned-post' : '';
 
     if (user.Role) {
         const role = (user.Role || '').toString().toLowerCase().trim();
         
-        console.log("🎨 Processing role:", role);
-        
-        // CHỈ TẠO 1 BADGE DUY NHẤT
         if (role === 'admin') {
             roleBadgeHtml = `<span class="author-role-badge role-admin admin-post-badge">Admin</span>`;
             postClass += ' post-by-admin';
@@ -934,585 +997,11 @@ function renderPostCard(post) {
         else if (role === 'vip') {
             roleBadgeHtml = `<span class="author-role-badge role-vip">VIP</span>`;
         }
-        // Nếu có role khác
         else if (role && role !== '') {
             roleBadgeHtml = `<span class="author-role-badge role-${escapeHtml(role)}">${escapeHtml(user.Role)}</span>`;
         }
     }
     
-    // 🟢 Nếu là bài chia sẻ
-    if (post.OriginalPostID && post.OriginalPost) {
-        const original = post.OriginalPost;
-        const sharer = user;
-        const shareTime = post.CreatedAt ? post.CreatedAt.slice(0, 16) : "";
-        const originalUser = original.FullName || original.Username || "Người dùng";
-        const originalAvatar = buildAvatarURL(original);
-        const sharerAvatar = buildAvatarURL(sharer);
-
-        const totalReact = reactions.total || 0;
-        const userReact = reactions.user || null;
-
-        const reactIconMap = {
-            like: `${BASE_URL}/assets/images/like.png`,
-            love: `${BASE_URL}/assets/images/love.png`,
-            care: `${BASE_URL}/assets/images/care.png`,
-            haha: `${BASE_URL}/assets/images/haha.png`,
-            wow: `${BASE_URL}/assets/images/wow.png`,
-            sad: `${BASE_URL}/assets/images/sad.png`,
-            angry: `${BASE_URL}/assets/images/angry.png`,
-        };
-
-        const reactTextMapLocal = {
-            like: "Đã thích",
-            love: "Yêu thích",
-            care: "Thương thương",
-            haha: "Haha",
-            wow: "Wow",
-            sad: "Buồn",
-            angry: "Tức giận",
-        };
-
-        const reactColorMapLocal = {
-            like: "#2078f4",
-            love: "#f53b57",
-            care: "#f7b125",
-            haha: "#f7b125",
-            wow: "#f7b125",
-            sad: "#f7b125",
-            angry: "#e03023",
-        };
-
-        const reactLabel = userReact ? reactTextMapLocal[userReact] : "Thích";
-        const reactIcon = userReact
-            ? reactIconMap[userReact]
-            : `${BASE_URL}/assets/images/like-outline.png`;
-        const reactColor = userReact ? reactColorMapLocal[userReact] : "#6b6b6b";
-
-        // Xác định trạng thái cho bài chia sẻ
-        const isSharedAdminViewingOthers = currentUserIsAdmin && !(sharer.UserID == window.CURRENT_USER_ID);
-        const isSharedAdminOwnPost = currentUserIsAdmin && (sharer.UserID == window.CURRENT_USER_ID);
-        
-        // 🟢 Kiểm tra xem bài gốc có phải của admin không
-        const isOriginalPostByAdmin = original.Role && original.Role.toString().toLowerCase().trim() === 'admin';
-        const isSharerCurrentUser = sharer.UserID == window.CURRENT_USER_ID;
-        
-        // 🟢 FIX: Xử lý role cho sharer
-        let sharerRoleBadgeHtml = '';
-        if (sharer.Role) {
-            const role = (sharer.Role || '').toString().toLowerCase().trim();
-            if (role === 'admin') {
-                sharerRoleBadgeHtml = `<span class="author-role-badge role-admin">Admin</span>`;
-            } 
-            else if (role === 'customer') {
-                sharerRoleBadgeHtml = `<span class="author-role-badge role-customer">Customer</span>`;
-            }
-        }
-        
-        // 🟢 FIX: Xử lý role cho original user
-        let originalRoleBadgeHtml = '';
-        if (original.Role) {
-            const role = original.Role.toLowerCase().trim();
-            if (role === 'admin') {
-                originalRoleBadgeHtml = `<span class="author-role role-admin" style="margin-left: 5px; font-size: 10px;">Admin</span>`;
-            }
-            else if (role === 'customer') {
-                originalRoleBadgeHtml = `<span class="author-role role-customer" style="margin-left: 5px; font-size: 10px;">Customer</span>`;
-            }
-        }
-
-        // Tạo HTML cho nút actions - BÀI CHIA SẺ
-        let actionsHtml = '';
-        let actionsClass = '';
-        
-        // 1. Admin xem bài chia sẻ của CHÍNH MÌNH: 2 nút (Thích, Bình luận) - KHÔNG CHIA SẺ
-        if (isSharedAdminOwnPost) {
-            actionsClass = 'two-buttons';
-            actionsHtml = `
-            <div class="post-actions ${actionsClass}">
-                <div class="reaction-main-wrap"
-                    onmouseleave="delayedCloseReactionPicker(${post.PostID})"
-                    onmouseenter="cancelCloseReactionPicker(${post.PostID})">
-                    <button class="post-action-btn ${userReact ? "active" : ""}"
-                            type="button"
-                            onclick="toggleReaction(${post.PostID}, 'like')"
-                            onmouseenter="openReactionPicker(${post.PostID})">
-                        <img src="${reactIcon}" class="react-main-icon">
-                        <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
-                    </button>
-                    <div class="reaction-picker" id="react-picker-${post.PostID}">
-                        ${["like","love","care","haha","wow","sad","angry"]
-                        .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
-                    </div>
-                </div>
-                <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
-                    <span class="material-icons">chat_bubble_outline</span>
-                    <span>Bình luận</span>
-                </button>
-            </div>
-            `;
-        }
-        // 2. Admin xem bài chia sẻ của NGƯỜI KHÁC: 3 nút (Thích, Bình luận, Chia sẻ)
-        else if (isSharedAdminViewingOthers && !isOriginalPostByAdmin) {
-            actionsClass = '';
-            actionsHtml = `
-            <div class="post-actions">
-                <div class="reaction-main-wrap"
-                    onmouseleave="delayedCloseReactionPicker(${post.PostID})"
-                    onmouseenter="cancelCloseReactionPicker(${post.PostID})">
-                    <button class="post-action-btn ${userReact ? "active" : ""}"
-                            type="button"
-                            onclick="toggleReaction(${post.PostID}, 'like')"
-                            onmouseenter="openReactionPicker(${post.PostID})">
-                        <img src="${reactIcon}" class="react-main-icon">
-                        <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
-                    </button>
-                    <div class="reaction-picker" id="react-picker-${post.PostID}">
-                        ${["like","love","care","haha","wow","sad","angry"]
-                        .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
-                    </div>
-                </div>
-                <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
-                    <span class="material-icons">chat_bubble_outline</span>
-                    <span>Bình luận</span>
-                </button>
-                <button class="post-action-btn" onclick="sharePost(${original.PostID})">
-                    <span class="material-icons">share</span>
-                    <span>Chia sẻ</span>
-                </button>
-            </div>
-            `;
-        }
-        // 3. Admin xem bài chia sẻ của Admin khác: 2 nút (Thích, Bình luận) - KHÔNG CHIA SẺ
-        else if (isSharedAdminViewingOthers && isOriginalPostByAdmin) {
-            actionsClass = 'two-buttons';
-            actionsHtml = `
-            <div class="post-actions ${actionsClass}">
-                <div class="reaction-main-wrap"
-                    onmouseleave="delayedCloseReactionPicker(${post.PostID})"
-                    onmouseenter="cancelCloseReactionPicker(${post.PostID})">
-                    <button class="post-action-btn ${userReact ? "active" : ""}"
-                            type="button"
-                            onclick="toggleReaction(${post.PostID}, 'like')"
-                            onmouseenter="openReactionPicker(${post.PostID})">
-                        <img src="${reactIcon}" class="react-main-icon">
-                        <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
-                    </button>
-                    <div class="reaction-picker" id="react-picker-${post.PostID}">
-                        ${["like","love","care","haha","wow","sad","angry"]
-                        .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
-                    </div>
-                </div>
-                <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
-                    <span class="material-icons">chat_bubble_outline</span>
-                    <span>Bình luận</span>
-                </button>
-            </div>
-            `;
-        }
-        // 4. USER thường xem bài chia sẻ của CHÍNH MÌNH: 2 nút (Thích, Bình luận) - KHÔNG CHIA SẺ
-        else if (isSharerCurrentUser) {
-            actionsClass = 'two-buttons';
-            actionsHtml = `
-            <div class="post-actions ${actionsClass}">
-                <div class="reaction-main-wrap"
-                    onmouseleave="delayedCloseReactionPicker(${post.PostID})"
-                    onmouseenter="cancelCloseReactionPicker(${post.PostID})">
-                    <button class="post-action-btn ${userReact ? "active" : ""}"
-                            type="button"
-                            onclick="toggleReaction(${post.PostID}, 'like')"
-                            onmouseenter="openReactionPicker(${post.PostID})">
-                        <img src="${reactIcon}" class="react-main-icon">
-                        <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
-                    </button>
-                    <div class="reaction-picker" id="react-picker-${post.PostID}">
-                        ${["like","love","care","haha","wow","sad","angry"]
-                        .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
-                    </div>
-                </div>
-                <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
-                    <span class="material-icons">chat_bubble_outline</span>
-                    <span>Bình luận</span>
-                </button>
-            </div>
-            `;
-        }
-        // 5. USER thường xem bài chia sẻ của NGƯỜI KHÁC: 3 nút (Thích, Bình luận, Chia sẻ)
-        else {
-            actionsClass = '';
-            actionsHtml = `
-            <div class="post-actions">
-                <div class="reaction-main-wrap"
-                    onmouseleave="delayedCloseReactionPicker(${post.PostID})"
-                    onmouseenter="cancelCloseReactionPicker(${post.PostID})">
-                    <button class="post-action-btn ${userReact ? "active" : ""}"
-                            type="button"
-                            onclick="toggleReaction(${post.PostID}, 'like')"
-                            onmouseenter="openReactionPicker(${post.PostID})">
-                        <img src="${reactIcon}" class="react-main-icon">
-                        <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
-                    </button>
-                    <div class="reaction-picker" id="react-picker-${post.PostID}">
-                        ${["like","love","care","haha","wow","sad","angry"]
-                        .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
-                    </div>
-                </div>
-                <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
-                    <span class="material-icons">chat_bubble_outline</span>
-                    <span>Bình luận</span>
-                </button>
-                <button class="post-action-btn" onclick="sharePost(${original.PostID})">
-                    <span class="material-icons">share</span>
-                    <span>Chia sẻ</span>
-                </button>
-            </div>
-            `;
-        }
-
-        // Xác định class cho bài chia sẻ
-        let sharedPostClass = '';
-        if (isSharedAdminViewingOthers) {
-            sharedPostClass = 'admin-viewing-others';
-        } else if (isSharedAdminOwnPost) {
-            sharedPostClass = 'admin-viewing-own';
-        } else {
-            sharedPostClass = 'user-post';
-        }
-
-        // 🟢 MENU 3 CHẤM CHO BÀI CHIA SẺ - FIXED
-        let menuHtml = '';
-        
-        // 1. Admin xem bài chia sẻ của CHÍNH MÌNH: Menu user (Chỉnh sửa, Privacy, Xóa)
-        if (isSharedAdminOwnPost) {
-            console.log("🟢 Bài chia sẻ - ADMIN xem bài CHÍNH MÌNH");
-            menuHtml = `
-                <div class="post-menu">
-                    <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
-                        more_horiz
-                    </span>
-                    <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
-                        <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
-                        ${currentUserIsAdmin ? `
-                        <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
-                            <span class="material-icons">push_pin</span>
-                            ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
-                        </button>
-                        <div class="post-menu-divider"></div>
-                        ` : ''}
-                        <button class="post-menu-item edit" onclick="editPost(${post.PostID})">
-                            <span class="material-icons">edit</span>
-                            Chỉnh sửa nội dung chia sẻ
-                        </button>
-                        <button class="post-menu-item privacy" onclick="changePrivacy(${post.PostID})">
-                            <span class="material-icons">lock</span>
-                            Chỉnh quyền riêng tư
-                        </button>
-                        <button class="post-menu-item delete" onclick="deletePost(${post.PostID})">
-                            <span class="material-icons">delete</span>
-                            Xóa bài chia sẻ
-                        </button>
-                    </div>
-                </div>
-            `;
-        }
-        // 2. Admin xem bài chia sẻ của NGƯỜI KHÁC: Menu admin (Xóa, Ẩn, Cảnh cáo, Chặn)
-        else if (isSharedAdminViewingOthers && !isOriginalPostByAdmin) {
-            console.log("🟢 Bài chia sẻ - ADMIN xem bài NGƯỜI KHÁC");
-            menuHtml = `
-                <div class="post-menu">
-                    <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
-                        more_horiz
-                    </span>
-                    <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
-                        <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
-                        ${currentUserIsAdmin ? `
-                        <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
-                            <span class="material-icons">push_pin</span>
-                            ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
-                        </button>
-                        <div class="post-menu-divider"></div>
-                        ` : ''}
-                        <div class="admin-section">
-                            <div class="admin-section-title">Quản trị viên</div>
-                            <button class="admin-action-btn delete" onclick="adminDeletePost(${post.PostID})">
-                                <span class="material-icons">delete_forever</span>
-                                Xóa bài viết
-                            </button>
-                            <button class="admin-action-btn warn" onclick="adminWarnUserFromPost(${post.PostID})">
-                                <span class="material-icons">warning</span>
-                                Cảnh cáo người đăng
-                            </button>
-                            <button class="admin-action-btn ban" onclick="adminBanUserFromPost(${post.PostID})">
-                                <span class="material-icons">block</span>
-                                Chặn người dùng
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-        // 3. User xem bài chia sẻ của chính mình
-        else if (isSharerCurrentUser) {
-            console.log("🟢 Bài chia sẻ - USER xem bài CHÍNH MÌNH");
-            menuHtml = `
-                <div class="post-menu">
-                    <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
-                        more_horiz
-                    </span>
-                    <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
-                        <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
-                        ${currentUserIsAdmin ? `
-                        <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
-                            <span class="material-icons">push_pin</span>
-                            ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
-                        </button>
-                        <div class="post-menu-divider"></div>
-                        ` : ''}
-                        <button class="post-menu-item edit" onclick="editPost(${post.PostID})">
-                            <span class="material-icons">edit</span>
-                            Chỉnh sửa nội dung chia sẻ
-                        </button>
-                        <button class="post-menu-item privacy" onclick="changePrivacy(${post.PostID})">
-                            <span class="material-icons">lock</span>
-                            Chỉnh quyền riêng tư
-                        </button>
-                        <button class="post-menu-item delete" onclick="deletePost(${post.PostID})">
-                            <span class="material-icons">delete</span>
-                            Xóa bài chia sẻ
-                        </button>
-                    </div>
-                </div>
-            `;
-        }
-        // 4. User xem bài chia sẻ của người khác: Không có menu
-        else {
-            console.log("🟢 Bài chia sẻ - USER xem bài NGƯỜI KHÁC: Không menu");
-        }
-
-        // 🟢 FIX: Render media cho bài gốc trong bài chia sẻ với layout đúng
-        let originalMediaHtml = '';
-        if (original.media && original.media.length > 0) {
-            const count = original.media.length;
-            
-            function sharedMediaItemHTML(m, index, isLast = false, remaining = 0) {
-                const isVideo = m.MediaType === "video";
-                const itemClass = `media-item media-${index} ${isLast && remaining > 0 ? 'overlay-item' : ''}`;
-                const url = escapeHtml(m.FilePath);
-                
-                if (isVideo) {
-                    return `
-                        <div class="${itemClass}"
-                             onclick="event.stopPropagation(); openMediaViewer('${url}', ${original.PostID}, ${index})">
-                            <video>
-                                <source src="${url}" type="video/mp4">
-                            </video>
-                            ${isLast && remaining > 0 ? `<div class="more-text">+${remaining}</div>` : ''}
-                        </div>
-                    `;
-                }
-                
-                return `
-                    <div class="${itemClass}"
-                         onclick="event.stopPropagation(); openMediaViewer('${url}', ${original.PostID}, ${index})">
-                        <img src="${url}" alt="Ảnh bài viết" loading="lazy">
-                        ${isLast && remaining > 0 ? `<div class="more-text">+${remaining}</div>` : ''}
-                    </div>
-                `;
-            }
-            
-            // Xác định grid class dựa trên số lượng media
-            let gridClass = "grid-1";
-            let mediaHtml = "";
-            
-            if (count === 1) {
-                gridClass = "grid-1";
-                mediaHtml = original.media.map((m, i) => sharedMediaItemHTML(m, i)).join('');
-            } 
-            else if (count === 2) {
-                gridClass = "grid-2";
-                mediaHtml = original.media.map((m, i) => sharedMediaItemHTML(m, i)).join('');
-            }
-            else if (count === 3) {
-                gridClass = "grid-3";
-                mediaHtml = original.media.map((m, i) => sharedMediaItemHTML(m, i)).join('');
-            }
-            else if (count === 4) {
-                gridClass = "grid-4";
-                mediaHtml = original.media.map((m, i) => sharedMediaItemHTML(m, i)).join('');
-            }
-            else if (count === 5) {
-                gridClass = "grid-5";
-                mediaHtml = original.media.map((m, i) => sharedMediaItemHTML(m, i)).join('');
-            }
-            else if (count >= 6) {
-                gridClass = "grid-many";
-                const displayCount = Math.min(count, 6);
-                
-                for (let i = 0; i < displayCount; i++) {
-                    const mediaItem = original.media[i];
-                    const isLast = i === 5 && count > 6;
-                    const remaining = count - 6;
-                    mediaHtml += sharedMediaItemHTML(mediaItem, i, isLast, remaining);
-                }
-            }
-            
-            originalMediaHtml = `<div class="post-media-grid ${gridClass} shared-post-media">${mediaHtml}</div>`;
-        }
-
-        return `
-        <article class="community-post shared-post ${sharedPostClass} ${isOriginalPostByAdmin ? 'post-by-admin' : ''} ${isPinned ? 'pinned-post' : ''}" 
-                 data-post-id="${post.PostID}" 
-                 data-user-id="${sharer.UserID || 0}"
-                 data-post-owner-id="${original.UserID || 0}"
-                 data-post-owner-role="${original.Role || ''}"
-                 data-privacy="${post.Privacy}"
-                 data-pinned="${isPinned ? '1' : '0'}">
-        
-        <!-- 🆕 BADGE ĐÃ GHIM NẾU BÀI ĐƯỢC GHIM -->
-        ${isPinned ? `<div class="pin-badge" title="Bài viết đã được ghim lên đầu trang">📌 ĐÃ GHIM</div>` : ''}
-        
-        <header class="post-header">
-            <div class="post-avatar" onclick="openUserProfile('${sharer.Username}')">
-            ${sharerAvatar
-                ? `<img src="${sharerAvatar}" class="post-avatar-img"
-                        onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
-                : `<div class="avatar-circle">${escapeHtml((sharer.FullName || sharer.Username || "?")[0])}</div>`
-            }
-            <div class="avatar-circle" style="display:none;">${escapeHtml((sharer.FullName || sharer.Username || "?")[0])}</div>
-            </div>
-
-            <div class="post-meta">
-            <div class="post-author">
-                <span class="author-name" onclick="openUserProfile('${sharer.Username}')">
-                ${escapeHtml(displayName(sharer))}
-                </span>
-                <!-- 🟢 FIX: CHỈ HIỂN THỊ 1 BADGE -->
-                ${sharerRoleBadgeHtml}
-            </div>
-            <div class="post-time">${escapeHtml(shareTime)}</div>
-            </div>
-
-            <!-- ⭐ MENU 3 CHẤM CHO BÀI CHIA SẺ -->
-            ${menuHtml}
-            
-            <!-- 🆕 ICON GHIM TRONG HEADER (CHỈ HIỆN CHO ADMIN) -->
-            ${currentUserIsAdmin ? `
-            <div class="pin-icon" onclick="togglePinPost(${post.PostID})" title="${isPinned ? 'Bài đã ghim (bấm để bỏ ghim)' : 'Ghim bài viết'}">
-                <span class="material-icons" ${isPinned ? 'style="color:#ff9800;"' : ''}>push_pin</span>
-            </div>
-            ` : ''}
-        </header>
-            ${post.Content ? `<div class="shared-caption">${escapeHtml(post.Content)}</div>` : ""}
-
-            <div class="shared-box">
-            <div class="shared-header">
-                <div class="shared-avatar" onclick="openUserProfile('${original.Username}')">
-                ${originalAvatar
-                    ? `<img src="${originalAvatar}" class="shared-avatar-img"
-                            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
-                    : `<div class="avatar-circle">${escapeHtml(displayName(original)[0] || "?")}</div>`
-                }
-                <div class="avatar-circle" style="display:none;">${escapeHtml(displayName(original)[0] || "?")}</div>
-                </div>
-
-                <div class="shared-info">
-                <strong class="shared-user-link" onclick="openUserProfile('${original.Username}')">
-                    ${escapeHtml(displayName(original))}
-                    <!-- 🟢 FIX: Chỉ hiển thị badge cho original user -->
-                    ${originalRoleBadgeHtml}
-                </strong>
-                <span class="shared-time">${escapeHtml(original.CreatedAt ? original.CreatedAt.slice(0, 16) : "")}</span>
-                </div>
-            </div>
-
-            <!-- 🟢 phần thân bài với media layout đúng -->
-            <div class="shared-body" onclick="openOriginalPost(event, ${original.PostID}, '${original.Username}')">
-                ${original.Content ? escapeHtml(original.Content) : ""}
-                ${originalMediaHtml}
-            </div>
-            </div>
-        <div class="post-stats">
-            ${totalReact > 0
-                ? `<div class="stat-item reaction-display">
-                    ${renderReactionIcons(reactions.summary, post.PostID)}
-                    <span class="reaction-count"
-                        onmouseenter="showReactionUsersTooltip(${post.PostID}, 'all', event)"
-                        onmouseleave="hideReactionUsersTooltip()"
-                        onclick="openReactionUserModal(${post.PostID}, 'all')">
-                        ${totalReact}
-                    </span>
-                </div>` : ""
-            }
-            ${comments.total > 0
-                ? `<span class="stat-item comment-count clickable"
-                        onclick="toggleComments(${post.PostID})">
-                        ${comments.total} bình luận
-                    </span>` : ""
-            }
-            <!-- THÊM SỐ LƯỢNG BÁO CÁO NẾU LÀ ADMIN VÀ ĐANG XEM BÀI CỦA NGƯỜI KHÁC -->
-            ${isSharedAdminViewingOthers && post.ReportCount > 0 ? `
-                <span class="stat-item report-count clickable" 
-                      style="color: #ff9800;"
-                      onclick="showReportInfo(${post.PostID})"
-                      title="${post.ReportCount} báo cáo">
-                    <span class="material-icons" style="font-size: 16px; vertical-align: middle;">flag</span>
-                    ${post.ReportCount}
-                </span>
-            ` : ''}
-        </div>
-
-        ${actionsHtml}
-
-        <div class="comments-wrapper" 
-                id="comments-${post.PostID}" 
-                data-loaded="0" 
-                data-mode="top" 
-                data-open="0" 
-                style="display:none;">
-
-            <div class="comment-filter">
-            <button type="button" class="comment-filter-btn"
-                    id="comment-filter-btn-${post.PostID}"
-                    onclick="toggleCommentFilterMenu(${post.PostID})">
-                <span id="comment-filter-text-${post.PostID}">Hot nhất</span>
-                <span class="material-icons">expand_more</span>
-            </button>
-            <div class="comment-filter-menu" id="comment-filter-menu-${post.PostID}">
-                <button onclick="changeCommentFilter(${post.PostID}, 'hot')">
-                <strong>Hot nhất</strong><br>
-                <small>Hiển thị bình luận được yêu thích nhiều nhất trước tiên.</small>
-                </button>
-                <button onclick="changeCommentFilter(${post.PostID}, 'newest')">
-                <strong>Mới nhất</strong><br>
-                <small>Hiển thị các bình luận mới nhất trước tiên.</small>
-                </button>
-                <button onclick="changeCommentFilter(${post.PostID}, 'following')">
-                <strong>Người bạn đang theo dõi</strong><br>
-                <small>Chỉ hiển thị bình luận từ người bạn theo dõi.</small>
-                </button>
-                <button onclick="changeCommentFilter(${post.PostID}, 'all')">
-                <strong>Tất cả bình luận</strong><br>
-                <small>Hiển thị tất cả bình luận, bao gồm cả nội dung có thể là spam.</small>
-                </button>
-            </div>
-            </div>
-
-            <div class="comment-list" id="comment-list-${post.PostID}"></div>
-
-            <form class="comment-form" onsubmit="submitComment(event, ${post.PostID})">
-            <input type="text" name="comment" placeholder="Viết bình luận..." autocomplete="off">
-            <button type="submit" class="comment-send-btn">
-                <span class="material-icons">send</span>
-            </button>
-            </form>
-            </div>
-        </article>`;
-    }
-
-    // 🟣 Nếu là bài bình thường
-    const totalReact = reactions.total || 0;
-    const userReact = reactions.user || null;
-    const isOwner = !!(post.user && post.user.UserID && CURRENT_USER_ID === post.user.UserID);
-
     const reactIconMap = {
         like: `${BASE_URL}/assets/images/like.png`,
         love: `${BASE_URL}/assets/images/love.png`,
@@ -1532,6 +1021,7 @@ function renderPostCard(post) {
         sad: "Buồn",
         angry: "Tức giận",
     };
+
     const reactColorMapLocal = {
         like: "#2078f4",
         love: "#f53b57",
@@ -1541,19 +1031,774 @@ function renderPostCard(post) {
         sad: "#f7b125",
         angry: "#e03023",
     };
+    
+    // 🟢 Nếu là bài chia sẻ
+    if (post.OriginalPostID && post.OriginalPost) {
+        const original = post.OriginalPost;
+        const sharer = user;
+        const shareTime = post.CreatedAt ? post.CreatedAt.slice(0, 16) : "";
+        const sharerAvatar = buildAvatarURL(sharer);
+        const totalReact = reactions.total || 0;
+        const userReact = reactions.user || null;
+
+        const reactLabel = userReact ? reactTextMapLocal[userReact] : "Thích";
+        const reactIcon = userReact
+            ? reactIconMap[userReact]
+            : `${BASE_URL}/assets/images/like-outline.png`;
+        const reactColor = userReact ? reactColorMapLocal[userReact] : "#6b6b6b";
+
+        const isSharerCurrentUser = sharer.UserID == window.CURRENT_USER_ID;
+        
+        let sharerRoleBadgeHtml = '';
+        if (sharer.Role) {
+            const role = (sharer.Role || '').toString().toLowerCase().trim();
+            if (role === 'admin') {
+                sharerRoleBadgeHtml = `<span class="author-role-badge role-admin">Admin</span>`;
+            } 
+            else if (role === 'customer') {
+                sharerRoleBadgeHtml = `<span class="author-role-badge role-customer">Customer</span>`;
+            }
+        }
+        
+        // 🟢 QUAN TRỌNG: HIỂN THỊ NẾU BÀI GỐC ĐÃ BỊ XÓA
+        if (isOriginalDeleted) {
+            console.log("📌 Rendering DELETED original shared post:", post.PostID);
+            
+            // 🟢 LẤY THÔNG TIN GỐC ĐÃ LƯU
+            let originalUser, originalContent, originalAvatar, originalCreatedAt;
+            
+            originalUser = {
+                FullName: post.original_fullname || original?.original_info?.fullname || "Người dùng",
+                Username: post.original_username || original?.original_info?.username || "unknown",
+                AvatarURL: post.original_avatar || original?.original_info?.avatar || null,
+                Role: post.original_role || original?.original_info?.role || null
+            };
+            originalContent = post.original_content || original?.Content || "Nội dung bài viết đã bị xóa";
+            originalAvatar = buildAvatarURL(originalUser);
+            originalCreatedAt = post.original_created_at || original?.original_info?.created_at || "";
+
+            let actionsHtml = '';
+            
+            if (isSharerCurrentUser) {
+                actionsHtml = `
+                <div class="post-actions">
+                    <div class="reaction-main-wrap"
+                        onmouseleave="delayedCloseReactionPicker(${post.PostID})"
+                        onmouseenter="cancelCloseReactionPicker(${post.PostID})">
+                        <button class="post-action-btn ${userReact ? "active" : ""}"
+                                type="button"
+                                onclick="toggleReaction(${post.PostID}, 'like')"
+                                onmouseenter="openReactionPicker(${post.PostID})">
+                            <img src="${reactIcon}" class="react-main-icon">
+                            <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
+                        </button>
+                        <div class="reaction-picker" id="react-picker-${post.PostID}">
+                            ${["like","love","care","haha","wow","sad","angry"]
+                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                        </div>
+                    </div>
+                    <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
+                        <span class="material-icons">chat_bubble_outline</span>
+                        <span>Bình luận</span>
+                    </button>
+                </div>
+                `;
+            } else if (currentUserIsAdmin) {
+                actionsHtml = `
+                <div class="post-actions">
+                    <div class="reaction-main-wrap"
+                        onmouseleave="delayedCloseReactionPicker(${post.PostID})"
+                        onmouseenter="cancelCloseReactionPicker(${post.PostID})">
+                        <button class="post-action-btn ${userReact ? "active" : ""}"
+                                type="button"
+                                onclick="toggleReaction(${post.PostID}, 'like')"
+                                onmouseenter="openReactionPicker(${post.PostID})">
+                            <img src="${reactIcon}" class="react-main-icon">
+                            <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
+                        </button>
+                        <div class="reaction-picker" id="react-picker-${post.PostID}">
+                            ${["like","love","care","haha","wow","sad","angry"]
+                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                        </div>
+                    </div>
+                    <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
+                        <span class="material-icons">chat_bubble_outline</span>
+                        <span>Bình luận</span>
+                    </button>
+                    <button class="post-action-btn admin-manage-btn" onclick="showAdminManageMenu(${post.PostID})">
+                        <span class="material-icons">admin_panel_settings</span>
+                        <span>Quản lý</span>
+                    </button>
+                </div>
+                `;
+            } else {
+                actionsHtml = `
+                <div class="post-actions">
+                    <div class="reaction-main-wrap"
+                        onmouseleave="delayedCloseReactionPicker(${post.PostID})"
+                        onmouseenter="cancelCloseReactionPicker(${post.PostID})">
+                        <button class="post-action-btn ${userReact ? "active" : ""}"
+                                type="button"
+                                onclick="toggleReaction(${post.PostID}, 'like')"
+                                onmouseenter="openReactionPicker(${post.PostID})">
+                            <img src="${reactIcon}" class="react-main-icon">
+                            <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
+                        </button>
+                        <div class="reaction-picker" id="react-picker-${post.PostID}">
+                            ${["like","love","care","haha","wow","sad","angry"]
+                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                        </div>
+                    </div>
+                    <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
+                        <span class="material-icons">chat_bubble_outline</span>
+                        <span>Bình luận</span>
+                    </button>
+                </div>
+                `;
+            }
+
+            // Menu 3 chấm
+            let menuHtml = '';
+            if (isSharerCurrentUser) {
+                menuHtml = `
+                    <div class="post-menu">
+                        <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
+                            more_horiz
+                        </span>
+                        <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                            ${currentUserIsAdmin && isPinned !== undefined ? `
+                            <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                                <span class="material-icons">push_pin</span>
+                                ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                            </button>
+                            <div class="post-menu-divider"></div>
+                            ` : ''}
+                            <button class="post-menu-item delete" onclick="deletePost(${post.PostID})">
+                                <span class="material-icons">delete</span>
+                                Xóa bài chia sẻ
+                            </button>
+                        </div>
+                    </div>
+                `;
+            } else if (currentUserIsAdmin) {
+                menuHtml = `
+                    <div class="post-menu">
+                        <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
+                            more_horiz
+                        </span>
+                        <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                            ${isPinned !== undefined ? `
+                            <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                                <span class="material-icons">push_pin</span>
+                                ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                            </button>
+                            <div class="post-menu-divider"></div>
+                            ` : ''}
+                            <div class="admin-section">
+                                <div class="admin-section-title">Quản trị viên</div>
+                                <button class="admin-action-btn delete" onclick="adminDeletePost(${post.PostID})">
+                                    <span class="material-icons">delete_forever</span>
+                                    Xóa bài viết
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Xác định class cho bài chia sẻ
+            let sharedPostClass = '';
+            if (currentUserIsAdmin && !isSharerCurrentUser) {
+                sharedPostClass = 'admin-viewing-others';
+            } else if (currentUserIsAdmin && isSharerCurrentUser) {
+                sharedPostClass = 'admin-viewing-own';
+            } else {
+                sharedPostClass = 'user-post';
+            }
+
+            return `
+            <article class="community-post shared-post deleted-original ${sharedPostClass}" 
+                     data-post-id="${post.PostID}" 
+                     data-user-id="${sharer.UserID || 0}"
+                     data-original-deleted="1">
+            
+            ${isPinned ? `<div class="pin-badge" title="Bài viết đã được ghim lên đầu trang">📌 ĐÃ GHIM</div>` : ''}
+            
+            <header class="post-header">
+                <div class="post-avatar" onclick="openUserProfile('${sharer.Username}')">
+                ${sharerAvatar
+                    ? `<img src="${sharerAvatar}" class="post-avatar-img"
+                            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
+                    : `<div class="avatar-circle">${escapeHtml((sharer.FullName || sharer.Username || "?")[0])}</div>`
+                }
+                <div class="avatar-circle" style="display:none;">${escapeHtml((sharer.FullName || sharer.Username || "?")[0])}</div>
+                </div>
+
+                <div class="post-meta">
+                <div class="post-author">
+                    <span class="author-name" onclick="openUserProfile('${sharer.Username}')">
+                    ${escapeHtml(displayName(sharer))}
+                    </span>
+                    ${sharerRoleBadgeHtml}
+                </div>
+                <div class="post-time">${escapeHtml(shareTime)}</div>
+                </div>
+
+                ${menuHtml}
+                
+                ${currentUserIsAdmin ? `
+                <div class="pin-icon" onclick="togglePinPost(${post.PostID})" title="${isPinned ? 'Bài đã ghim (bấm để bỏ ghim)' : 'Ghim bài viết'}">
+                    <span class="material-icons" ${isPinned ? 'style="color:#ff9800;"' : ''}>push_pin</span>
+                </div>
+                ` : ''}
+            </header>
+                ${post.Content ? `<div class="shared-caption">${escapeHtml(post.Content)}</div>` : ""}
+
+                <!-- 🟢 HIỂN THỊ THÔNG BÁO BÀI GỐC ĐÃ BỊ XÓA -->
+                <div class="shared-box deleted-content">
+                    <div class="deleted-message">
+                        <div class="deleted-header">
+                            <span class="material-icons" style="color:#ff9800; font-size: 24px;">delete</span>
+                            <h3 style="margin:0; color:#333; font-size:16px; font-weight:600;">Bài viết gốc đã bị xóa</h3>
+                        </div>
+                        <p class="deleted-description" style="color:#666; margin:8px 0 15px 0; font-size:14px;">
+                            Bài viết mà bạn chia sẻ đã không còn tồn tại.
+                        </p>
+                        
+                        <!-- THÔNG TIN NGƯỜI ĐĂNG GỐC -->
+                        <div class="original-info" style="border-top:1px solid #e0e0e0; padding-top:15px;">
+                            <div class="original-user" style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+                                <div class="original-avatar" ${originalUser.Username ? `onclick="openUserProfile('${originalUser.Username}')"` : ''} style="width:36px; height:36px; border-radius:50%; overflow:hidden; background:#e0e0e0; cursor:${originalUser.Username ? 'pointer' : 'default'};">
+                                ${originalAvatar
+                                    ? `<img src="${originalAvatar}" style="width:100%; height:100%; object-fit:cover;">`
+                                    : `<div class="avatar-circle" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:#2196f3; color:white; font-weight:bold; font-size:16px;">
+                                        ${escapeHtml((originalUser.FullName || originalUser.Username || "?")[0])}
+                                    </div>`
+                                }
+                                </div>
+                                <div class="original-details" style="flex:1; font-size:14px;">
+                                    <strong class="original-name" ${originalUser.Username ? `onclick="openUserProfile('${originalUser.Username}')" style="cursor:pointer; color:#385898; font-weight:600; display:block; margin-bottom:2px;"` : 'style="font-weight:600; display:block; margin-bottom:2px;"'}>
+                                        ${escapeHtml(displayName(originalUser))}
+                                    </strong>
+                                    <span style="color:#666; font-size:13px;">đã đăng bài viết này</span>
+                                    ${originalCreatedAt ? `<span class="original-time" style="color:#999; font-size:12px; margin-left:5px;">• ${escapeHtml(originalCreatedAt.slice(0, 16))}</span>` : ''}
+                                </div>
+                            </div>
+                            
+                            <!-- HIỂN THỊ NỘI DUNG CŨ NẾU CÓ -->
+                            ${originalContent && originalContent !== "Nội dung bài viết đã bị xóa" ? `
+                                <div class="original-preview" style="background:white; padding:12px; border-radius:8px; border-left:3px solid #ff9800; margin-top:10px;">
+                                    <p class="original-text" style="color:#666; font-style:italic; margin:0; line-height:1.4; font-size:14px;">
+                                        ${escapeHtml(originalContent)}
+                                    </p>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+                
+            <div class="post-stats">
+                ${totalReact > 0
+                    ? `<div class="stat-item reaction-display">
+                        ${renderReactionIcons(reactions.summary, post.PostID)}
+                        <span class="reaction-count"
+                            onmouseenter="showReactionUsersTooltip(${post.PostID}, 'all', event)"
+                            onmouseleave="hideReactionUsersTooltip()"
+                            onclick="openReactionUserModal(${post.PostID}, 'all')">
+                            ${totalReact}
+                        </span>
+                    </div>` : ""
+                }
+                ${comments.total > 0
+                    ? `<span class="stat-item comment-count clickable"
+                            onclick="toggleComments(${post.PostID})">
+                            ${comments.total} bình luận
+                        </span>` : ""
+                }
+            </div>
+
+            ${actionsHtml}
+
+            <div class="comments-wrapper" 
+                    id="comments-${post.PostID}" 
+                    data-loaded="0" 
+                    data-mode="top" 
+                    data-open="0" 
+                    style="display:none;">
+
+                <div class="comment-filter">
+                <button type="button" class="comment-filter-btn"
+                        id="comment-filter-btn-${post.PostID}"
+                        onclick="toggleCommentFilterMenu(${post.PostID})">
+                    <span id="comment-filter-text-${post.PostID}">Hot nhất</span>
+                    <span class="material-icons">expand_more</span>
+                </button>
+                <div class="comment-filter-menu" id="comment-filter-menu-${post.PostID}">
+                    <button onclick="changeCommentFilter(${post.PostID}, 'hot')">
+                    <strong>Hot nhất</strong><br>
+                    <small>Hiển thị bình luận được yêu thích nhiều nhất trước tiên.</small>
+                    </button>
+                    <button onclick="changeCommentFilter(${post.PostID}, 'newest')">
+                    <strong>Mới nhất</strong><br>
+                    <small>Hiển thị các bình luận mới nhất trước tiên.</small>
+                    </button>
+                    <button onclick="changeCommentFilter(${post.PostID}, 'following')">
+                    <strong>Người bạn đang theo dõi</strong><br>
+                    <small>Chỉ hiển thị bình luận từ người bạn theo dõi.</small>
+                    </button>
+                    <button onclick="changeCommentFilter(${post.PostID}, 'all')">
+                    <strong>Tất cả bình luận</strong><br>
+                    <small>Hiển thị tất cả bình luận, bao gồm cả nội dung có thể là spam.</small>
+                    </button>
+                </div>
+                </div>
+
+                <div class="comment-list" id="comment-list-${post.PostID}"></div>
+
+                <form class="comment-form" onsubmit="submitComment(event, ${post.PostID})">
+                <input type="text" name="comment" placeholder="Viết bình luận..." autocomplete="off">
+                <button type="submit" class="comment-send-btn">
+                    <span class="material-icons">send</span>
+                </button>
+                </form>
+                </div>
+            </article>`;
+        } else {
+            // 🟢 BÀI CHIA SẺ BÌNH THƯỜNG (bài gốc chưa bị xóa)
+            console.log("📌 Rendering NORMAL shared post:", post.PostID);
+            
+            const originalUser = original;
+            const originalContent = original.Content || "";
+            const originalAvatar = buildAvatarURL(original);
+            const originalCreatedAt = original.CreatedAt ? original.CreatedAt.slice(0, 16) : "";
+            
+            const isOriginalPostByAdmin = originalUser.Role && originalUser.Role.toString().toLowerCase().trim() === 'admin';
+            
+            // Xác định trạng thái
+            const isSharedAdminViewingOthers = currentUserIsAdmin && !(sharer.UserID == window.CURRENT_USER_ID);
+            const isSharedAdminOwnPost = currentUserIsAdmin && (sharer.UserID == window.CURRENT_USER_ID);
+            
+            // Xử lý role badge
+            let originalRoleBadgeHtml = '';
+            if (originalUser.Role) {
+                const role = originalUser.Role.toLowerCase().trim();
+                if (role === 'admin') {
+                    originalRoleBadgeHtml = `<span class="author-role role-admin" style="margin-left: 5px; font-size: 10px;">Admin</span>`;
+                }
+                else if (role === 'customer') {
+                    originalRoleBadgeHtml = `<span class="author-role role-customer" style="margin-left: 5px; font-size: 10px;">Customer</span>`;
+                }
+            }
+            
+            // Tạo HTML cho nút actions
+            let actionsHtml = '';
+            let actionsClass = '';
+            
+            if (isSharedAdminOwnPost) {
+                actionsClass = 'two-buttons';
+                actionsHtml = `
+                <div class="post-actions ${actionsClass}">
+                    <div class="reaction-main-wrap"
+                        onmouseleave="delayedCloseReactionPicker(${post.PostID})"
+                        onmouseenter="cancelCloseReactionPicker(${post.PostID})">
+                        <button class="post-action-btn ${userReact ? "active" : ""}"
+                                type="button"
+                                onclick="toggleReaction(${post.PostID}, 'like')"
+                                onmouseenter="openReactionPicker(${post.PostID})">
+                            <img src="${reactIcon}" class="react-main-icon">
+                            <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
+                        </button>
+                        <div class="reaction-picker" id="react-picker-${post.PostID}">
+                            ${["like","love","care","haha","wow","sad","angry"]
+                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                        </div>
+                    </div>
+                    <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
+                        <span class="material-icons">chat_bubble_outline</span>
+                        <span>Bình luận</span>
+                    </button>
+                </div>
+                `;
+            }
+            else if (isSharedAdminViewingOthers && !isOriginalPostByAdmin) {
+                actionsClass = '';
+                actionsHtml = `
+                <div class="post-actions">
+                    <div class="reaction-main-wrap"
+                        onmouseleave="delayedCloseReactionPicker(${post.PostID})"
+                        onmouseenter="cancelCloseReactionPicker(${post.PostID})">
+                        <button class="post-action-btn ${userReact ? "active" : ""}"
+                                type="button"
+                                onclick="toggleReaction(${post.PostID}, 'like')"
+                                onmouseenter="openReactionPicker(${post.PostID})">
+                            <img src="${reactIcon}" class="react-main-icon">
+                            <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
+                        </button>
+                        <div class="reaction-picker" id="react-picker-${post.PostID}">
+                            ${["like","love","care","haha","wow","sad","angry"]
+                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                        </div>
+                    </div>
+                    <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
+                        <span class="material-icons">chat_bubble_outline</span>
+                        <span>Bình luận</span>
+                    </button>
+                    <button class="post-action-btn" onclick="sharePost(${original.PostID})">
+                        <span class="material-icons">share</span>
+                        <span>Chia sẻ</span>
+                    </button>
+                </div>
+                `;
+            }
+            else if (isSharedAdminViewingOthers && isOriginalPostByAdmin) {
+                actionsClass = 'two-buttons';
+                actionsHtml = `
+                <div class="post-actions ${actionsClass}">
+                    <div class="reaction-main-wrap"
+                        onmouseleave="delayedCloseReactionPicker(${post.PostID})"
+                        onmouseenter="cancelCloseReactionPicker(${post.PostID})">
+                        <button class="post-action-btn ${userReact ? "active" : ""}"
+                                type="button"
+                                onclick="toggleReaction(${post.PostID}, 'like')"
+                                onmouseenter="openReactionPicker(${post.PostID})">
+                            <img src="${reactIcon}" class="react-main-icon">
+                            <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
+                        </button>
+                        <div class="reaction-picker" id="react-picker-${post.PostID}">
+                            ${["like","love","care","haha","wow","sad","angry"]
+                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                        </div>
+                    </div>
+                    <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
+                        <span class="material-icons">chat_bubble_outline</span>
+                        <span>Bình luận</span>
+                    </button>
+                </div>
+                `;
+            }
+            else if (isSharerCurrentUser) {
+                actionsClass = 'two-buttons';
+                actionsHtml = `
+                <div class="post-actions ${actionsClass}">
+                    <div class="reaction-main-wrap"
+                        onmouseleave="delayedCloseReactionPicker(${post.PostID})"
+                        onmouseenter="cancelCloseReactionPicker(${post.PostID})">
+                        <button class="post-action-btn ${userReact ? "active" : ""}"
+                                type="button"
+                                onclick="toggleReaction(${post.PostID}, 'like')"
+                                onmouseenter="openReactionPicker(${post.PostID})">
+                            <img src="${reactIcon}" class="react-main-icon">
+                            <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
+                        </button>
+                        <div class="reaction-picker" id="react-picker-${post.PostID}">
+                            ${["like","love","care","haha","wow","sad","angry"]
+                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                        </div>
+                    </div>
+                    <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
+                        <span class="material-icons">chat_bubble_outline</span>
+                        <span>Bình luận</span>
+                    </button>
+                </div>
+                `;
+            }
+            else {
+                actionsClass = '';
+                actionsHtml = `
+                <div class="post-actions">
+                    <div class="reaction-main-wrap"
+                        onmouseleave="delayedCloseReactionPicker(${post.PostID})"
+                        onmouseenter="cancelCloseReactionPicker(${post.PostID})">
+                        <button class="post-action-btn ${userReact ? "active" : ""}"
+                                type="button"
+                                onclick="toggleReaction(${post.PostID}, 'like')"
+                                onmouseenter="openReactionPicker(${post.PostID})">
+                            <img src="${reactIcon}" class="react-main-icon">
+                            <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
+                        </button>
+                        <div class="reaction-picker" id="react-picker-${post.PostID}">
+                            ${["like","love","care","haha","wow","sad","angry"]
+                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                        </div>
+                    </div>
+                    <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
+                        <span class="material-icons">chat_bubble_outline</span>
+                        <span>Bình luận</span>
+                    </button>
+                    <button class="post-action-btn" onclick="sharePost(${original.PostID})">
+                        <span class="material-icons">share</span>
+                        <span>Chia sẻ</span>
+                    </button>
+                </div>
+                `;
+            }
+
+            // Menu 3 chấm
+            let menuHtml = '';
+            
+            if (isSharedAdminOwnPost) {
+                menuHtml = `
+                    <div class="post-menu">
+                        <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
+                            more_horiz
+                        </span>
+                        <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                            ${currentUserIsAdmin ? `
+                            <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                                <span class="material-icons">push_pin</span>
+                                ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                            </button>
+                            <div class="post-menu-divider"></div>
+                            ` : ''}
+                            <button class="post-menu-item edit" onclick="editPost(${post.PostID})">
+                                <span class="material-icons">edit</span>
+                                Chỉnh sửa nội dung chia sẻ
+                            </button>
+                            <button class="post-menu-item privacy" onclick="changePrivacy(${post.PostID})">
+                                <span class="material-icons">lock</span>
+                                Chỉnh quyền riêng tư
+                            </button>
+                            <button class="post-menu-item delete" onclick="deletePost(${post.PostID})">
+                                <span class="material-icons">delete</span>
+                                Xóa bài chia sẻ
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+            else if (isSharedAdminViewingOthers && !isOriginalPostByAdmin) {
+                menuHtml = `
+                    <div class="post-menu">
+                        <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
+                            more_horiz
+                        </span>
+                        <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                            ${currentUserIsAdmin ? `
+                            <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                                <span class="material-icons">push_pin</span>
+                                ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                            </button>
+                            <div class="post-menu-divider"></div>
+                            ` : ''}
+                            <div class="admin-section">
+                                <div class="admin-section-title">Quản trị viên</div>
+                                <button class="admin-action-btn delete" onclick="adminDeletePost(${post.PostID})">
+                                    <span class="material-icons">delete_forever</span>
+                                    Xóa bài viết
+                                </button>
+                                <button class="admin-action-btn warn" onclick="adminWarnUserFromPost(${post.PostID})">
+                                    <span class="material-icons">warning</span>
+                                    Cảnh cáo người đăng
+                                </button>
+                                <button class="admin-action-btn ban" onclick="adminBanUserFromPost(${post.PostID})">
+                                    <span class="material-icons">block</span>
+                                    Chặn người dùng
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            else if (isSharerCurrentUser) {
+                menuHtml = `
+                    <div class="post-menu">
+                        <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
+                            more_horiz
+                        </span>
+                        <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
+                            ${currentUserIsAdmin ? `
+                            <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
+                                <span class="material-icons">push_pin</span>
+                                ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
+                            </button>
+                            <div class="post-menu-divider"></div>
+                            ` : ''}
+                            <button class="post-menu-item edit" onclick="editPost(${post.PostID})">
+                                <span class="material-icons">edit</span>
+                                Chỉnh sửa nội dung chia sẻ
+                            </button>
+                            <button class="post-menu-item privacy" onclick="changePrivacy(${post.PostID})">
+                                <span class="material-icons">lock</span>
+                                Chỉnh quyền riêng tư
+                            </button>
+                            <button class="post-menu-item delete" onclick="deletePost(${post.PostID})">
+                                <span class="material-icons">delete</span>
+                                Xóa bài chia sẻ
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Xác định class cho bài chia sẻ
+            let sharedPostClass = '';
+            if (isSharedAdminViewingOthers) {
+                sharedPostClass = 'admin-viewing-others';
+            } else if (isSharedAdminOwnPost) {
+                sharedPostClass = 'admin-viewing-own';
+            } else {
+                sharedPostClass = 'user-post';
+            }
+
+            // 🟢 Render media cho bài gốc
+            let originalMediaHtml = '';
+            if (original.media && original.media.length > 0) {
+                originalMediaHtml = renderPostMediaLayout(original.media, original.PostID || post.OriginalPostID);
+            }
+
+            return `
+            <article class="community-post shared-post ${sharedPostClass} ${isOriginalPostByAdmin ? 'post-by-admin' : ''} ${isPinned ? 'pinned-post' : ''}" 
+                     data-post-id="${post.PostID}" 
+                     data-user-id="${sharer.UserID || 0}"
+                     data-post-owner-id="${original.UserID || 0}"
+                     data-post-owner-role="${original.Role || ''}"
+                     data-privacy="${post.Privacy}"
+                     data-pinned="${isPinned ? '1' : '0'}"
+                     data-original-deleted="0">
+        
+            ${isPinned ? `<div class="pin-badge" title="Bài viết đã được ghim lên đầu trang">📌 ĐÃ GHIM</div>` : ''}
+            
+            <header class="post-header">
+                <div class="post-avatar" onclick="openUserProfile('${sharer.Username}')">
+                ${sharerAvatar
+                    ? `<img src="${sharerAvatar}" class="post-avatar-img"
+                            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
+                    : `<div class="avatar-circle">${escapeHtml((sharer.FullName || sharer.Username || "?")[0])}</div>`
+                }
+                <div class="avatar-circle" style="display:none;">${escapeHtml((sharer.FullName || sharer.Username || "?")[0])}</div>
+                </div>
+
+                <div class="post-meta">
+                <div class="post-author">
+                    <span class="author-name" onclick="openUserProfile('${sharer.Username}')">
+                    ${escapeHtml(displayName(sharer))}
+                    </span>
+                    ${sharerRoleBadgeHtml}
+                </div>
+                <div class="post-time">${escapeHtml(shareTime)}</div>
+                </div>
+
+                ${menuHtml}
+                
+                ${currentUserIsAdmin ? `
+                <div class="pin-icon" onclick="togglePinPost(${post.PostID})" title="${isPinned ? 'Bài đã ghim (bấm để bỏ ghim)' : 'Ghim bài viết'}">
+                    <span class="material-icons" ${isPinned ? 'style="color:#ff9800;"' : ''}>push_pin</span>
+                </div>
+                ` : ''}
+            </header>
+                ${post.Content ? `<div class="shared-caption">${escapeHtml(post.Content)}</div>` : ""}
+
+                <div class="shared-box">
+                <div class="shared-header">
+                    <div class="shared-avatar" onclick="openUserProfile('${originalUser.Username}')">
+                    ${originalAvatar
+                        ? `<img src="${originalAvatar}" class="shared-avatar-img"
+                                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">`
+                        : `<div class="avatar-circle">${escapeHtml(displayName(originalUser)[0] || "?")}</div>`
+                    }
+                    <div class="avatar-circle" style="display:none;">${escapeHtml(displayName(originalUser)[0] || "?")}</div>
+                    </div>
+
+                    <div class="shared-info">
+                    <strong class="shared-user-link" onclick="openUserProfile('${originalUser.Username}')">
+                        ${escapeHtml(displayName(originalUser))}
+                        ${originalRoleBadgeHtml}
+                    </strong>
+                    <span class="shared-time">${escapeHtml(originalCreatedAt)}</span>
+                    </div>
+                </div>
+
+                <div class="shared-body" onclick="openOriginalPost(event, ${original.PostID || post.OriginalPostID}, '${originalUser.Username}')">
+                    ${originalContent ? escapeHtml(originalContent) : ""}
+                    ${originalMediaHtml}
+                </div>
+                </div>
+            <div class="post-stats">
+                ${totalReact > 0
+                    ? `<div class="stat-item reaction-display">
+                        ${renderReactionIcons(reactions.summary, post.PostID)}
+                        <span class="reaction-count"
+                            onmouseenter="showReactionUsersTooltip(${post.PostID}, 'all', event)"
+                            onmouseleave="hideReactionUsersTooltip()"
+                            onclick="openReactionUserModal(${post.PostID}, 'all')">
+                            ${totalReact}
+                        </span>
+                    </div>` : ""
+                }
+                ${comments.total > 0
+                    ? `<span class="stat-item comment-count clickable"
+                            onclick="toggleComments(${post.PostID})">
+                            ${comments.total} bình luận
+                        </span>` : ""
+                }
+            </div>
+
+            ${actionsHtml}
+
+            <div class="comments-wrapper" 
+                    id="comments-${post.PostID}" 
+                    data-loaded="0" 
+                    data-mode="top" 
+                    data-open="0" 
+                    style="display:none;">
+
+                <div class="comment-filter">
+                <button type="button" class="comment-filter-btn"
+                        id="comment-filter-btn-${post.PostID}"
+                        onclick="toggleCommentFilterMenu(${post.PostID})">
+                    <span id="comment-filter-text-${post.PostID}">Hot nhất</span>
+                    <span class="material-icons">expand_more</span>
+                </button>
+                <div class="comment-filter-menu" id="comment-filter-menu-${post.PostID}">
+                    <button onclick="changeCommentFilter(${post.PostID}, 'hot')">
+                    <strong>Hot nhất</strong><br>
+                    <small>Hiển thị bình luận được yêu thích nhiều nhất trước tiên.</small>
+                    </button>
+                    <button onclick="changeCommentFilter(${post.PostID}, 'newest')">
+                    <strong>Mới nhất</strong><br>
+                    <small>Hiển thị các bình luận mới nhất trước tiên.</small>
+                    </button>
+                    <button onclick="changeCommentFilter(${post.PostID}, 'following')">
+                    <strong>Người bạn đang theo dõi</strong><br>
+                    <small>Chỉ hiển thị bình luận từ người bạn theo dõi.</small>
+                    </button>
+                    <button onclick="changeCommentFilter(${post.PostID}, 'all')">
+                    <strong>Tất cả bình luận</strong><br>
+                    <small>Hiển thị tất cả bình luận, bao gồm cả nội dung có thể là spam.</small>
+                    </button>
+                </div>
+                </div>
+
+                <div class="comment-list" id="comment-list-${post.PostID}"></div>
+
+                <form class="comment-form" onsubmit="submitComment(event, ${post.PostID})">
+                <input type="text" name="comment" placeholder="Viết bình luận..." autocomplete="off">
+                <button type="submit" class="comment-send-btn">
+                    <span class="material-icons">send</span>
+                </button>
+                </form>
+                </div>
+            </article>`;
+        }
+    }
+
+    // 🟣 Nếu là bài bình thường (không phải bài chia sẻ)
+    console.log("📌 Rendering NORMAL post:", post.PostID);
+    
+    const totalReact = reactions.total || 0;
+    const userReact = reactions.user || null;
+    const isOwner = !!(post.user && post.user.UserID && window.CURRENT_USER_ID === post.user.UserID);
 
     let reactLabel = userReact ? reactTextMapLocal[userReact] : "Thích";
     let reactIcon = userReact
         ? reactIconMap[userReact]
         : `${BASE_URL}/assets/images/like-outline.png`;
-
     let reactColor = userReact ? reactColorMapLocal[userReact] : "#6b6b6b";
 
     // Tạo HTML cho nút actions - BÀI BÌNH THƯỜNG
     let actionsHtml = '';
     let actionsClass = '';
     
-    // 1. ADMIN xem bài CHÍNH MÌNH: 2 nút (Thích, Bình luận) - KHÔNG CHIA SẺ
     if (currentUserIsAdmin && isCurrentUserPost) {
         actionsClass = 'two-buttons';
         actionsHtml = `
@@ -1580,7 +1825,6 @@ function renderPostCard(post) {
         </div>
         `;
     } 
-    // 2. ADMIN xem bài NGƯỜI KHÁC (không phải admin): 3 nút (Thích, Bình luận, Chia sẻ)
     else if (currentUserIsAdmin && !isCurrentUserPost && !isPostByAdmin) {
         actionsClass = '';
         actionsHtml = `
@@ -1611,7 +1855,6 @@ function renderPostCard(post) {
         </div>
         `;
     }
-    // 3. ADMIN xem bài của ADMIN khác: 2 nút (Thích, Bình luận) - KHÔNG CHIA SẺ
     else if (currentUserIsAdmin && !isCurrentUserPost && isPostByAdmin) {
         actionsClass = 'two-buttons';
         actionsHtml = `
@@ -1638,7 +1881,6 @@ function renderPostCard(post) {
         </div>
         `;
     }
-    // 4. USER thường xem bài của CHÍNH MÌNH: 2 nút (Thích, Bình luận) - KHÔNG CHIA SẺ
     else if (!currentUserIsAdmin && isCurrentUserPost) {
         actionsClass = 'two-buttons';
         actionsHtml = `
@@ -1665,7 +1907,6 @@ function renderPostCard(post) {
         </div>
         `;
     }
-    // 5. USER thường xem bài của USER khác: 3 nút (Thích, Bình luận, Chia sẻ)
     else if (!currentUserIsAdmin && !isCurrentUserPost && !isPostByAdmin) {
         actionsClass = '';
         actionsHtml = `
@@ -1696,7 +1937,6 @@ function renderPostCard(post) {
         </div>
         `;
     }
-    // 6. USER thường xem bài của ADMIN: 2 nút (Thích, Bình luận) - KHÔNG CHIA SẺ
     else if (!currentUserIsAdmin && !isCurrentUserPost && isPostByAdmin) {
         actionsClass = 'two-buttons';
         actionsHtml = `
@@ -1724,24 +1964,21 @@ function renderPostCard(post) {
         `;
     }
 
-    // 🟢 FIX: Render media cho bài viết bình thường với layout đúng
+    // 🟢 Render media cho bài viết bình thường
     const mediaHtml = media.length ? renderPostMediaLayout(media, post.PostID) : "";
     
     const commentCountText = `${comments.total || 0} bình luận`;
 
-    // 🟢 MENU 3 CHẤM CHO BÀI BÌNH THƯỜNG - FIXED
+    // 🟢 MENU 3 CHẤM CHO BÀI BÌNH THƯỜNG
     let menuHtml = '';
     
-    // 1. ADMIN xem bài CHÍNH MÌNH: Menu user (Chỉnh sửa, Privacy, Xóa)
     if (currentUserIsAdmin && isCurrentUserPost) {
-        console.log("🟢 Bài bình thường - ADMIN xem bài CHÍNH MÌNH");
         menuHtml = `
             <div class="post-menu">
                 <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
                     more_horiz
                 </span>
                 <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
-                    <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
                     <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
                         <span class="material-icons">push_pin</span>
                         ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
@@ -1763,16 +2000,13 @@ function renderPostCard(post) {
             </div>
         `;
     }
-    // 2. ADMIN xem bài NGƯỜI KHÁC (không phải admin): Menu admin (Xóa, Cảnh cáo, Chặn)
     else if (currentUserIsAdmin && !isCurrentUserPost && !isPostByAdmin) {
-        console.log("🟢 Bài bình thường - ADMIN xem bài NGƯỜI KHÁC (user thường)");
         menuHtml = `
             <div class="post-menu">
                 <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
                     more_horiz
                 </span>
                 <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
-                    <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
                     <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
                         <span class="material-icons">push_pin</span>
                         ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
@@ -1797,17 +2031,13 @@ function renderPostCard(post) {
             </div>
         `;
     }
-    // 3. ADMIN xem bài của ADMIN khác: Không có menu (hoặc chỉ có menu cơ bản)
     else if (currentUserIsAdmin && !isCurrentUserPost && isPostByAdmin) {
-        console.log("🟢 Bài bình thường - ADMIN xem bài ADMIN khác: Không có menu admin");
-        // Không có menu hoặc chỉ có menu cơ bản
         menuHtml = `
             <div class="post-menu">
                 <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
                     more_horiz
                 </span>
                 <div class="post-menu-dropdown" id="post-menu-${post.PostID}">
-                    <!-- 🆕 THÊM NÚT GHIM NẾU LÀ ADMIN -->
                     <button class="post-menu-item pin" onclick="togglePinPost(${post.PostID})">
                         <span class="material-icons">push_pin</span>
                         ${isPinned ? 'Bỏ ghim bài viết' : 'Ghim bài viết'}
@@ -1821,9 +2051,7 @@ function renderPostCard(post) {
             </div>
         `;
     }
-    // 4. User xem bài của chính mình: Menu user
     else if (!currentUserIsAdmin && isCurrentUserPost) {
-        console.log("🟢 Bài bình thường - USER xem bài CHÍNH MÌNH");
         menuHtml = `
             <div class="post-menu">
                 <span class="material-icons post-menu-btn" onclick="togglePostMenu(${post.PostID})">
@@ -1846,10 +2074,6 @@ function renderPostCard(post) {
             </div>
         `;
     }
-    // 5. User xem bài người khác: Không có menu
-    else {
-        console.log("🟢 Bài bình thường - USER xem bài NGƯỜI KHÁC: Không menu");
-    }
 
     // Xác định class cho bài viết
     if (currentUserIsAdmin && isCurrentUserPost) {
@@ -1866,9 +2090,9 @@ function renderPostCard(post) {
              data-user-id="${user.UserID || 0}"
              data-user-role="${user.Role || ''}"
              data-privacy="${post.Privacy}"
-             data-pinned="${isPinned ? '1' : '0'}">
+             data-pinned="${isPinned ? '1' : '0'}"
+             data-original-deleted="0">
     
-    <!-- 🆕 BADGE ĐÃ GHIM NẾU BÀI ĐƯỢC GHIM -->
     ${isPinned ? `<div class="pin-badge" title="Bài viết đã được ghim lên đầu trang">📌 ĐÃ GHIM</div>` : ''}
     
     <header class="post-header">
@@ -1887,16 +2111,13 @@ function renderPostCard(post) {
             <span class="author-name" onclick="openUserProfile('${user.Username}')">
             ${escapeHtml(displayName(user))}
             </span>
-            <!-- 🟢 FIX: CHỈ HIỂN THỊ 1 BADGE -->
             ${roleBadgeHtml}
         </div>
         <div class="post-time">${escapeHtml(created)}</div>
         </div>
 
-        <!-- ⭐ MENU 3 CHẤM -->
         ${menuHtml}
         
-        <!-- 🆕 ICON GHIM TRONG HEADER (CHỈ HIỆN CHO ADMIN) -->
         ${currentUserIsAdmin ? `
         <div class="pin-icon" onclick="togglePinPost(${post.PostID})" title="${isPinned ? 'Bài đã ghim (bấm để bỏ ghim)' : 'Ghim bài viết'}">
             <span class="material-icons" ${isPinned ? 'style="color:#ff9800;"' : ''}>push_pin</span>
@@ -1926,16 +2147,6 @@ function renderPostCard(post) {
             ${comments.total} bình luận
         </span>` : ""
     }
-    <!-- THÊM SỐ LƯỢNG BÁO CÁO NẾU LÀ ADMIN VÀ ĐANG XEM BÀI CỦA NGƯỜI KHÁC -->
-    ${currentUserIsAdmin && !isCurrentUserPost && !isPostByAdmin && post.ReportCount > 0 ? `
-        <span class="stat-item report-count clickable" 
-              style="color: #ff9800;"
-              onclick="showReportInfo(${post.PostID})"
-              title="${post.ReportCount} báo cáo">
-            <span class="material-icons" style="font-size: 16px; vertical-align: middle;">flag</span>
-            ${post.ReportCount}
-        </span>
-    ` : ''}
     </div>
 
     ${actionsHtml}

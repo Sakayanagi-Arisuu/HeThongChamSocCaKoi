@@ -700,6 +700,69 @@
     gap: 2px !important;
     height: 400px !important;
 }
+/* Grid layout cho 5 ảnh - Facebook style */
+.post-media-grid.grid-5 {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr 1fr !important; /* 3 cột bằng nhau */
+    grid-template-rows: 1fr 1fr !important; /* 2 hàng */
+    gap: 2px !important;
+    height: 400px !important;
+    max-height: 500px !important;
+    background: #000 !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    position: relative !important;
+}
+/* Ảnh đầu tiên chiếm 2x2 */
+.post-media-grid.grid-5 .media-item:nth-child(1) {
+    grid-column: 1 / 2 !important; /* Cột đầu tiên */
+    grid-row: 1 / 3 !important;    /* 2 hàng */
+    border-top-left-radius: 8px !important;
+    border-bottom-left-radius: 8px !important;
+}
+
+/* Các ảnh còn lại */
+.post-media-grid.grid-5 .media-item:nth-child(2) {
+    grid-column: 2 / 3 !important;
+    grid-row: 1 / 2 !important;
+    border-top-right-radius: 8px !important;
+}
+
+
+.post-media-grid.grid-5 .media-item:nth-child(3) {
+    grid-column: 3 / 4 !important;
+    grid-row: 1 / 2 !important;
+    border-top-right-radius: 8px !important;
+}
+
+.post-media-grid.grid-5 .media-item:nth-child(4) {
+    grid-column: 2 / 3 !important; /* Cột 2 */
+    grid-row: 2 / 3 !important;    /* Hàng 2 */
+}
+
+.post-media-grid.grid-5 .media-item:nth-child(5) {
+    grid-column: 3 / 4 !important; /* Cột 3 */
+    grid-row: 2 / 3 !important;    /* Hàng 2 */
+    border-bottom-right-radius: 8px !important;
+}
+
+/* Đảm bảo media item fill đúng không gian */
+.post-media-grid.grid-5 .media-item {
+    position: relative !important;
+    overflow: hidden !important;
+    background: #000 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important; /* Quan trọng: cho phép item co lại */
+}
+.post-media-grid.grid-5 .media-item img,
+.post-media-grid.grid-5 .media-item video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
+    min-height: 0 !important;
+}
 
 /* Định vị các ô - Giống composer */
 .post-media-grid.grid-6-fixed .media-item:first-child {
@@ -826,7 +889,44 @@
 .post-media-grid .media-item:hover::after {
     opacity: 1 !important;
 }
-
+/* Responsive cho 5 ảnh */
+@media (max-width: 768px) {
+    .post-media-grid.grid-5 {
+        height: 300px !important;
+        grid-template-columns: 1fr 1fr !important; /* 2 cột cho mobile */
+        grid-template-rows: 2fr 1fr 1fr !important; /* 3 hàng */
+    }
+    
+    .post-media-grid.grid-5 .media-item:first-child {
+        grid-column: 1 / 3 !important; /* Chiếm cả 2 cột */
+        grid-row: 1 / 2 !important;    /* Chỉ hàng 1 */
+        border-radius: 8px 8px 0 0 !important;
+    }
+    
+    .post-media-grid.grid-5 .media-item:nth-child(2) {
+        grid-column: 1 / 2 !important;
+        grid-row: 2 / 3 !important;
+        border-radius: 0 !important;
+    }
+    
+    .post-media-grid.grid-5 .media-item:nth-child(3) {
+        grid-column: 2 / 3 !important;
+        grid-row: 2 / 3 !important;
+        border-radius: 0 !important;
+    }
+    
+    .post-media-grid.grid-5 .media-item:nth-child(4) {
+        grid-column: 1 / 2 !important;
+        grid-row: 3 / 4 !important;
+        border-bottom-left-radius: 8px !important;
+    }
+    
+    .post-media-grid.grid-5 .media-item:nth-child(5) {
+        grid-column: 2 / 3 !important;
+        grid-row: 3 / 4 !important;
+        border-bottom-right-radius: 8px !important;
+    }
+}
 /* RESPONSIVE - Giống composer */
 @media (max-width: 768px) {
     .post-media-grid.grid-1 {
@@ -3117,4 +3217,46 @@
 /* Ẩn nút quản lý cho bài của admin */
 .post-by-admin .admin-manage-btn {
     display: none !important;
+}
+/* Thông báo bài viết đã xóa */
+.shared-post.deleted-original {
+    opacity: 0.9;
+    border-left: 4px solid #ff9800;
+    background: linear-gradient(90deg, rgba(255, 248, 225, 0.1) 0%, transparent 100%);
+}
+
+.shared-box.deleted-content {
+    background: #fff8e1;
+    border-radius: 12px;
+    padding: 20px;
+    text-align: center;
+    margin: 10px 0;
+    border: 1px dashed #ffcc80;
+}
+
+.deleted-message {
+    color: #666;
+}
+
+.deleted-message h3 {
+    color: #ff9800;
+    margin: 10px 0 5px 0;
+    font-size: 18px;
+}
+
+.deleted-message p {
+    color: #999;
+    margin-bottom: 15px;
+}
+
+.original-caption {
+    margin-top: 15px;
+    padding: 10px;
+    background: white;
+    border-radius: 8px;
+    border-left: 3px solid #4caf50;
+    font-style: italic;
+    color: #555;
+    text-align: left;
+    font-size: 14px;
 }

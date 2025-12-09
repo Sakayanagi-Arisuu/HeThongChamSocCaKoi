@@ -392,21 +392,6 @@ CREATE TABLE IF NOT EXISTS FeedingEvent (
   INDEX (PlanID),
   INDEX (ScheduledAt)
 );
-
--- ===================================
--- Ví dụ mẫu để test nhanh UI sau này (có thể xoá sau)
--- ===================================
-INSERT INTO FeedingPlan (
-  PondID, Objective, FeedRatePct, DailyFeedGrams, FishCount, AvgWeight, ProteinPct, WaterTemp, Note
-) VALUES (
-  1, 'growth', 2.0, 175.00, 25, 0.35, 35.0, 26.5, 'AI đề xuất chia 3 cữ/ngày (sáng 40%, trưa 30%, chiều 30%)'
-);
-
-INSERT INTO FeedingEvent (PlanID, FeedIndex, ScheduledAt, AmountExpected)
-VALUES
-  (1, 1, NOW() + INTERVAL 8 HOUR, 70.00),
-  (1, 2, NOW() + INTERVAL 13 HOUR, 52.50),
-  (1, 3, NOW() + INTERVAL 17 HOUR, 52.50);
 -- ===================================
 -- FEEDING INSIGHT (AI / Rule-based học từ lịch sử)
 -- ===================================
@@ -492,6 +477,8 @@ CREATE TABLE IF NOT EXISTS CommunityPost (
   ADD COLUMN PinReason TEXT DEFAULT NULL AFTER UnpinnedAt,
   ADD FOREIGN KEY (PinnedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
   ADD INDEX idx_pinned (IsPinned, PinnedAt),
+  ADD COLUMN is_original_deleted TINYINT(1) DEFAULT 0 
+  COMMENT 'Đánh dấu bài gốc đã bị xóa (chỉ áp dụng cho bài chia sẻ)',
   ADD INDEX idx_pinned_by_admin (PinnedByAdminID);
 
 -- Media đính kèm bài viết (ảnh / video)
@@ -693,7 +680,7 @@ CREATE TABLE IF NOT EXISTS AdminActionLog (
     INDEX (TargetUserID),
     INDEX (CreatedAt)
 );
---CẬP NHẬT BẢNG AdminActionLog
+-- CẬP NHẬT BẢNG AdminActionLog
   ALTER TABLE AdminActionLog 
   MODIFY COLUMN ActionType ENUM(
       'delete_comment', 
@@ -738,7 +725,7 @@ CREATE TABLE IF NOT EXISTS CommunityPostReport (
     INDEX (PostID),
     INDEX (ReporterID)
 );
---Cảnh cáo người dùng
+-- Cảnh cáo người dùng
 CREATE TABLE IF NOT EXISTS UserWarning (
     WarningID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,

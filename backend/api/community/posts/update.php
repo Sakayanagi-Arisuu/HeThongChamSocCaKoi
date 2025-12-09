@@ -44,6 +44,76 @@ try {
 
     $isShare = !empty($post["OriginalPostID"]);
 
+    // 🆕 QUAN TRỌNG: KIỂM TRA BÀI VIẾT GỐC CÓ BỊ XÓA KHÔNG
+    $originalPostExists = true;
+    $originalPostDeleted = false;
+    $originalPostContent = null;
+    $originalPostUser = null;
+    $originalPostMedia = [];
+    
+    if ($isShare) {
+        $originalPostId = (int)$post["OriginalPostID"];
+        
+        if ($originalPostId > 0) {
+            // 1. KIỂM TRA XEM BÀI VIẾT GỐC CÓ BỊ XÓA KHÔNG
+            $checkStmt = $conn->prepare("
+                SELECT 
+                    cp.*,
+                    u.UserID,
+                    u.Username,
+                    u.FullName,
+                    u.AvatarURL
+                FROM CommunityPost cp
+                LEFT JOIN Users u ON cp.UserID = u.UserID
+                WHERE cp.PostID = ? 
+                AND cp.is_deleted = 0
+            ");
+            $checkStmt->bind_param("i", $originalPostId);
+            $checkStmt->execute();
+            $originalPostResult = $checkStmt->get_result();
+            
+            if ($originalPostRow = $originalPostResult->fetch_assoc()) {
+                // Bài viết gốc TỒN TẠI VÀ CHƯA BỊ XÓA
+                $originalPostDeleted = false;
+                $originalPostExists = true;
+                $originalPostContent = $originalPostRow["Content"];
+                $originalPostUser = [
+                    "user_id" => $originalPostRow["UserID"],
+                    "username" => $originalPostRow["Username"],
+                    "fullname" => $originalPostRow["FullName"],
+                    "avatar" => $originalPostRow["AvatarURL"]
+                ];
+                
+                // 2. Lấy media của bài gốc
+                $mediaStmt = $conn->prepare("
+                    SELECT MediaID, MediaType, FilePath 
+                    FROM CommunityPostMedia 
+                    WHERE PostID = ? 
+                    ORDER BY MediaID
+                ");
+                $mediaStmt->bind_param("i", $originalPostId);
+                $mediaStmt->execute();
+                $mediaResult = $mediaStmt->get_result();
+                while ($mediaRow = $mediaResult->fetch_assoc()) {
+                    $originalPostMedia[] = $mediaRow;
+                }
+                $mediaStmt->close();
+            } else {
+                // Bài viết gốc ĐÃ BỊ XÓA HOẶC KHÔNG TỒN TẠI
+                $originalPostExists = false;
+                $originalPostDeleted = true;
+                $originalPostContent = "⚠️ Bài viết gốc đã bị xóa hoặc không còn khả dụng";
+                $originalPostUser = null;
+                $originalPostMedia = [];
+            }
+            $checkStmt->close();
+        } else {
+            $originalPostExists = false;
+            $originalPostDeleted = true;
+            $originalPostContent = "⚠️ Bài viết gốc không tồn tại";
+        }
+    }
+
     // 🟦 Nếu là bài chia sẻ → chỉ cho sửa caption + privacy
     if ($isShare) {
         $conn->begin_transaction();
@@ -60,6 +130,17 @@ try {
         $st->execute();
         $updatedPost = $st->get_result()->fetch_assoc();
         
+        // Lấy thông tin user hiện tại
+        $userStmt = $conn->prepare("
+            SELECT u.UserID, u.Username, u.FullName, u.AvatarURL 
+            FROM Users u 
+            WHERE u.UserID = ?
+        ");
+        $userStmt->bind_param("i", $uid);
+        $userStmt->execute();
+        $userResult = $userStmt->get_result();
+        $currentUser = $userResult->fetch_assoc();
+        
         echo json_encode([
             "success" => true, 
             "message" => "Đã cập nhật bài chia sẻ.",
@@ -67,7 +148,20 @@ try {
                 "PostID" => $updatedPost["PostID"],
                 "Content" => $updatedPost["Content"],
                 "Privacy" => $updatedPost["Privacy"],
-                "UpdatedAt" => $updatedPost["UpdatedAt"]
+                "UpdatedAt" => $updatedPost["UpdatedAt"],
+                "OriginalPostID" => $updatedPost["OriginalPostID"],
+                "IsSharedPost" => true
+            ],
+            "user" => $currentUser,
+            // 🆕 THÔNG TIN CHI TIẾT VỀ BÀI GỐC
+            "original_post" => [
+                "exists" => $originalPostExists,
+                "deleted" => $originalPostDeleted,
+                "post_id" => $originalPostId,
+                "content" => $originalPostContent,
+                "user" => $originalPostUser,
+                "media" => $originalPostMedia,
+                "warning" => !$originalPostExists ? "Bài viết gốc không còn khả dụng" : null
             ]
         ], JSON_UNESCAPED_UNICODE);
         exit;
@@ -86,13 +180,9 @@ try {
     if (!empty($_POST["remove_media"])) {
         $remove = json_decode($_POST["remove_media"], true);
         if (is_array($remove) && !empty($remove)) {
-            // Lưu các ID đã xóa để trả về
             $removedMediaIds = array_map('intval', $remove);
             
-            // Tạo placeholders cho câu lệnh SQL
             $placeholders = implode(',', array_fill(0, count($remove), '?'));
-            
-            // Kiểm tra media có thuộc về bài viết này không
             $checkStmt = $conn->prepare("SELECT MediaID FROM CommunityPostMedia WHERE MediaID IN ($placeholders) AND PostID = ?");
             $checkParams = array_merge($remove, [$postId]);
             $checkStmt->bind_param(str_repeat('i', count($remove)) . 'i', ...$checkParams);
@@ -187,7 +277,9 @@ try {
             "Privacy" => $updatedPost["Privacy"],
             "CreatedAt" => $updatedPost["CreatedAt"],
             "UpdatedAt" => $updatedPost["UpdatedAt"],
-            "UserID" => $updatedPost["UserID"]
+            "UserID" => $updatedPost["UserID"],
+            "OriginalPostID" => $updatedPost["OriginalPostID"] ?? 0,
+            "IsSharedPost" => $isShare
         ],
         "user" => $user,
         "media" => $currentMedia,
@@ -195,6 +287,19 @@ try {
         "new_media" => $newMedia,
         "privacy" => $privacy
     ];
+
+    // 🆕 THÊM THÔNG TIN BÀI GỐC VÀO RESPONSE (nếu là bài chia sẻ)
+    if ($isShare) {
+        $response["original_post"] = [
+            "exists" => $originalPostExists,
+            "deleted" => $originalPostDeleted,
+            "post_id" => $originalPostId,
+            "content" => $originalPostContent,
+            "user" => $originalPostUser,
+            "media" => $originalPostMedia,
+            "warning" => !$originalPostExists ? "Bài viết gốc không còn khả dụng" : null
+        ];
+    }
 
     echo json_encode($response, JSON_UNESCAPED_UNICODE);
 
