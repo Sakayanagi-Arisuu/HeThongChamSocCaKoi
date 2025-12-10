@@ -81,13 +81,60 @@ if ($action === "treatment") {
     $diseaseList = implode(", ", $diseases);
 
     $prompt = <<<PROMPT
-Tôi vừa kiểm tra cá Koi và phát hiện các dấu hiệu bệnh sau: {$diseaseList}.
+Cá Koi bị: {$diseaseList}
 
-Hãy đóng vai một chuyên gia cá Koi giàu kinh nghiệm và tạo một phác đồ điều trị đầy đủ.
+Hãy đóng vai là 1 chuyên gia về Koi và viết **phác đồ điều trị HTML** cho cá Koi theo **đúng cấu trúc bên dưới**.   
+Yêu cầu:
+- Chỉ dùng các thẻ: <div>, <h3>, <h4>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <button>, <span>, <br>.
+- Chỉ dùng thuộc tính: class, style.
+- KHÔNG dùng <script>, <table>, <iframe>, <img>, hoặc thuộc tính sự kiện (onclick,...).
+- **QUAN TRỌNG**: Thứ tự h4 phải là: "Chẩn đoán" → "Nguyên nhân" → "Cách điều trị chi tiết" → "Lưu ý quan trọng".
+- Giới hạn tổng nội dung ~350 từ, nội dung chuyên môn và cụ thể.
+- Giữ đúng format mẫu, điền nội dung thực tế.
 
-Trả lời bằng HTML đơn giản (không dùng markdown).
-⚠️ Không được sử dụng bảng (<table>, <tr>, <td>).  
+Cấu trúc HTML MẪU PHẢI TRẢ VỀ:
+
+<div class="treatment-summary">
+  <h4>Tóm tắt điều trị:</h4>
+  <ul>
+    <li>Bước 1: Cách ly cá...</li>
+    <li>Bước 2: Xử lý nước...</li>
+    <li>Bước 3: Dùng thuốc...</li>
+    <li>Bước 4: Theo dõi...</li>
+  </ul>
+  <button class="btn-show-details">
+    <span class="material-icons-round">expand_more</span>
+    Xem chi tiết phác đồ đầy đủ
+  </button>
+</div>
+
+<div class="treatment-details" style="display:none">
+  <div class="treatment-content">
+    <h4>Chẩn đoán</h4>
+    <p>Mô tả chi tiết tình trạng bệnh hiện tại của cá...</p>
+
+    <h4>Nguyên nhân</h4>
+    <p>Phân tích nguyên nhân gây bệnh (môi trường, dinh dưỡng, vi khuẩn...)...</p>
+
+    <h4>Cách điều trị chi tiết</h4>
+    <ul>
+      <li><strong>Thuốc:</strong> Tên thuốc, liều lượng cụ thể, cách dùng</li>
+      <li><strong>Thời gian:</strong> X ngày điều trị, tần suất</li>
+      <li><strong>Chăm sóc:</strong> Hướng dẫn cụ thể</li>
+    </ul>
+
+    <h4>Lưu ý quan trọng</h4>
+    <ul>
+      <li>Điều gì cần tránh tuyệt đối</li>
+      <li>Dấu hiệu xấu cần liên hệ bác sĩ thú y ngay</li>
+      <li>Theo dõi hàng ngày những gì</li>
+    </ul>
+  </div>
+</div>
+
+Chỉ trả về HTML đúng cấu trúc trên, không thêm văn bản bên ngoài.
 PROMPT;
+
 
 }
 
