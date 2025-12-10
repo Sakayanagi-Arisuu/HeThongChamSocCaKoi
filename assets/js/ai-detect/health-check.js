@@ -281,6 +281,24 @@ function renderResults(data) {
         const severityClass = severity.toLowerCase().replace(/\s+/g, "-");
         const confidence = det.confidence ? Math.round(det.confidence * 100) : 0;
         
+        // Determine suspicion level based on confidence
+        let suspicionLevel = "Không rõ";
+        let suspicionClass = "low";
+        
+        if (confidence >= 85) {
+            suspicionLevel = "Rất cao";
+            suspicionClass = "very-high";
+        } else if (confidence >= 65) {
+            suspicionLevel = "Cao";
+            suspicionClass = "high";
+        } else if (confidence >= 40) {
+            suspicionLevel = "Trung bình";
+            suspicionClass = "medium";
+        } else {
+            suspicionLevel = "Thấp";
+            suspicionClass = "low";
+        }
+        
         // Parse description to separate desc and advice
         let desc = "";
         let advice = "";
@@ -299,7 +317,10 @@ function renderResults(data) {
                     <span class="material-icons-round warning-icon">warning</span>
                     <h3 class="det-name">${escapeHTML(det.display_name || "Không rõ")}</h3>
                 </div>
-                <span class="det-conf">${confidence}%</span>
+                <div class="det-suspicion ${suspicionClass}">
+                    <span class="material-icons-round">priority_high</span>
+                    Nghi ngờ ${suspicionLevel}
+                </div>
             </div>
             
             <!-- Mô tả ngắn ngay dưới tên -->
@@ -324,7 +345,7 @@ function renderResults(data) {
                 </div>` : ''}
                 
                 <div class="disclaimer-box">
-                    <span class="material-icons-round">warning</span>
+                    <span class="material-icons-round">info</span>
                     <div>
                         <strong>LƯU Ý QUAN TRỌNG:</strong>
                         <div style="margin-top:8px;">
@@ -351,13 +372,6 @@ function renderResults(data) {
                 </div>
                 <span class="det-conf">Tốt</span>
             </div>
-            <div class="severity-bar-container">
-                <span class="severity-label">Tình trạng sức khỏe</span>
-                <span class="severity-value healthy">Rất tốt</span>
-            </div>
-            <div class="severity-bar healthy">
-                <div class="severity-fill"></div>
-            </div>
             <div class="det-summary-text">
                 AI không phát hiện dấu hiệu bệnh tật nào trên cơ thể cá. Cá có vẻ khỏe mạnh và không có vết thương hoặc bất thường nào đáng lo ngại.
             </div>
@@ -366,7 +380,7 @@ function renderResults(data) {
                 Xem chi tiết & Lưu ý quan trọng
             </button>
             <div class="accordion-content" id="det-healthy">
-                <div class="disclaimer-box healthy">
+                <div class="disclaimer-box">
                     <span class="material-icons-round">info</span>
                     <div>
                         <strong>LƯU Ý QUAN TRỌNG:</strong>
