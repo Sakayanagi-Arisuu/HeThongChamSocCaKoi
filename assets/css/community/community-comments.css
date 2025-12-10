@@ -170,20 +170,30 @@
 
 /* ===== COMMENT INPUT + SEND BUTTON (Facebook style) ===== */
 .comment-form {
-  position: relative;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 36px !important;
+  position: relative !important;
   margin-top: 6px;
+  align-items: center;
 }
 
 .comment-form input[name="comment"] {
-  width: 100%;
+  flex: 1;
   box-sizing: border-box;
   border-radius: 999px;
   border: 1px solid #ddd;
-  padding: 8px 40px 8px 14px;
+  padding: 8px 45px 8px 14px; /* Tăng padding phải để chừa chỗ nút */
   font-size: 14px;
+  min-height: 36px;
 }
 
 .comment-form input[name="comment"]:focus {
+  height: 36px !important;
+  line-height: 20px !important;
+  padding: 8px 45px 8px 12px !important;
+  box-sizing: border-box !important;
   outline: none;
   border-color: #1976d2;
   box-shadow: 0 0 0 1px rgba(25,118,210,0.1);
@@ -191,25 +201,32 @@
 
 /* Nút mũi tên nằm bên phải input */
 .comment-send-btn {
+  position: absolute !important;
+  right: 8px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
   width: 28px;
   height: 28px;
   border-radius: 50%;
   border: none;
   background: transparent;
   color: #bcc0c4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   cursor: default;
   pointer-events: none;
+  z-index: 10; /* Đảm bảo nút nằm trên input */
 }
-
 .comment-send-btn .material-icons {
-  font-size: 20px;
+  font-size: 20px !important;
+  line-height: 1 !important;
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 /* Có chữ => active: nền xanh, icon trắng, bấm được */
@@ -293,16 +310,28 @@
 }
 
 .cmt-react-picker .cmt-react-emoji {
-  background: transparent !important;
-  border: none !important;
-  padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
 }
 
 .cmt-react-picker .cmt-react-emoji img {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  box-shadow: none !important;
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 50% !important;
+    border: 3px solid white !important;
+    box-shadow: 
+        0 4px 20px rgba(0,0,0,0.25),
+        0 2px 8px rgba(255,255,255,0.15) inset !important;
+    transform-origin: center bottom !important;
+    transition: 
+        transform 0.3s cubic-bezier(.34,1.56,.64,1),
+        filter 0.2s ease !important;
+    display: block !important;
+    position: relative !important;
+    z-index: 999999 !important;
 }
 
 /* Comment con thụt vào */
@@ -380,24 +409,34 @@
 }
 
 .reply-box {
+  align-items: center !important;
+  justify-content: center !important;
+  height: 36px !important;
+  position: relative !important;
   margin-left: 45px;
   margin-top: 6px;
-  display: none;
+  display: none ;
   position: relative;
-  width: 100%;
+  width: calc(100% - 45px);
 }
+
 .reply-input {
-    min-height: 36px;
-    line-height: 1.5;
-    font-size: 14px;
-    padding: 8px 40px 8px 8px !important;
-    background: #f0f2f5;
-    border-radius: 20px;
-    outline: none;
-    cursor: text;
-    white-space: nowrap !important; 
-    word-wrap: normal !important;    
-    overflow-wrap: normal !important;
+  height: 36px !important;
+  line-height: 20px !important;
+  padding: 8px 45px 8px 12px !important;
+  box-sizing: border-box !important;
+  font-size: 14px;
+  padding: 8px 45px 8px 12px !important; /* Đồng nhất padding */
+  background: #f0f2f5;
+  border-radius: 20px;
+  outline: none;
+  cursor: text;
+  white-space: pre-wrap !important;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid transparent;
 }
 
 /* Khi người dùng gõ nhiều chữ, cho phép xuống dòng */
@@ -436,25 +475,33 @@
 }
 
 .reply-send-btn {
+  position: absolute !important;
+  right: 8px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
   width: 28px;
   height: 28px;
   border-radius: 50%;
   border: none;
   background: transparent;
   color: #bcc0c4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   cursor: default;
   pointer-events: none;
+  z-index: 10; /* Đảm bảo nút nằm trên input */
 }
 
 .reply-send-btn .material-icons {
-  font-size: 20px;
+  font-size: 20px !important;
+  line-height: 1 !important;
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 .reply-input:not(:empty) + .reply-send-btn {
@@ -922,7 +969,22 @@
     align-items: center;
     gap: 6px;
 }
-
+@media (max-width: 768px) {
+  .comment-form input[name="comment"] {
+    padding: 8px 42px 8px 12px;
+  }
+  
+  .reply-input {
+    padding: 8px 42px 8px 10px !important;
+  }
+  
+  .comment-send-btn,
+  .reply-send-btn {
+    right: 6px;
+    width: 26px;
+    height: 26px;
+  }
+}
 /* Responsive */
 @media (max-width: 768px) {
   .comment-bubble {
@@ -2611,4 +2673,286 @@ textarea.comment-edit-input:focus {
 @keyframes fadeOut {
     from { opacity: 1; }
     to { opacity: 0; }
+}
+/* ===========================
+   COMMENT IMAGE UPLOAD STYLES
+   Giống Facebook - 1 ảnh duy nhất
+=========================== */
+
+/* Nút thêm ảnh */
+.comment-add-image-btn {
+    background: none;
+    border: none;
+    color: #65676b;
+    cursor: pointer;
+    padding: 8px;
+    margin-right: 5px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    width: 36px;
+    height: 36px;
+}
+
+.comment-add-image-btn:hover {
+    background: #f0f2f5;
+    color: #1877f2;
+}
+
+.comment-add-image-btn:active {
+    transform: scale(0.95);
+}
+
+/* Nút trong reply box */
+.reply-add-image-btn {
+    margin-left: 5px;
+    margin-right: 5px;
+}
+
+/* Image preview container */
+.image-preview-container {
+    margin-top: 10px;
+    margin-bottom: 10px;
+    border: 1px solid #e4e6eb;
+    border-radius: 8px;
+    padding: 8px;
+    background: #f7f8fa;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Image preview */
+.image-preview {
+    position: relative;
+    width: 80px;
+    height: 80px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid #ddd;
+}
+
+.image-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Nút xóa ảnh preview */
+.remove-image-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    background: rgba(0, 0, 0, 0.7);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: background 0.2s;
+}
+
+.remove-image-btn:hover {
+    background: rgba(0, 0, 0, 0.9);
+    transform: scale(1.1);
+}
+
+/* File name */
+.image-file-name {
+    font-size: 12px;
+    color: #65676b;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Chỉ hiển thị 1 ảnh trong comment */
+.comment-image-container {
+    margin-top: 8px;
+    margin-bottom: 5px;
+    max-width: 300px; /* Giống Facebook */
+}
+
+.comment-image {
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #ced0d4;
+    cursor: pointer;
+    transition: transform 0.2s;
+    max-height: 400px; /* Giới hạn chiều cao */
+}
+
+.comment-image:hover {
+    transform: scale(1.01);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+
+.comment-image img {
+    width: 100%;
+    height: auto;
+    max-height: 400px;
+    object-fit: contain;
+    display: block;
+}
+
+/* Cho reply image nhỏ hơn */
+.reply-level .comment-image-container {
+    max-width: 200px;
+}
+
+.reply-level .comment-image {
+    max-height: 200px;
+}
+
+/* Loading khi upload */
+.image-upload-loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #65676b;
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.image-upload-loading .spinner {
+    width: 16px;
+    height: 16px;
+    border: 2px solid #f3f3f3;
+    border-top: 2px solid #1877f2;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+/* Thông báo lỗi */
+.image-upload-error {
+    color: #f44336;
+    font-size: 12px;
+    margin-top: 5px;
+    padding: 4px 8px;
+    background: #ffebee;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+/* Ẩn input file mặc định */
+.comment-image-input {
+    display: none !important;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .comment-image-container {
+        max-width: 250px;
+    }
+    
+    .reply-level .comment-image-container {
+        max-width: 150px;
+    }
+}
+/* ===== COMMENT IMAGE STYLES ===== */
+.comment-image-container {
+    margin-top: 8px;
+}
+
+.comment-image {
+    max-width: 300px;
+    max-height: 300px;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+}
+
+.comment-image:hover {
+    transform: scale(1.02);
+}
+
+.comment-image img {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 8px;
+}
+
+/* Modal xem ảnh comment */
+.comment-image-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.comment-image-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.9);
+}
+
+.comment-image-modal .comment-image-container {
+    position: relative;
+    z-index: 10000;
+    max-width: 90%;
+    max-height: 90%;
+}
+
+.comment-full-image {
+    max-width: 100%;
+    max-height: 90vh;
+    border-radius: 8px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+.comment-image-close {
+    position: absolute;
+    top: -40px;
+    right: 0;
+    background: none;
+    border: none;
+    color: white;
+    font-size: 30px;
+    cursor: pointer;
+    padding: 5px;
+}
+
+.comment-image-close:hover {
+    color: #ff9800;
+}
+
+/* Responsive cho ảnh comment */
+@media (max-width: 768px) {
+    .comment-image {
+        max-width: 250px;
+        max-height: 250px;
+    }
+}
+
+@media (max-width: 480px) {
+    .comment-image {
+        max-width: 200px;
+        max-height: 200px;
+    }
 }

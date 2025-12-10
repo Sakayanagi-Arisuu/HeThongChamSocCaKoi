@@ -173,18 +173,18 @@ function chooseCommentReaction(commentId, type) {
 function showReplyBox(commentId, postId) {
     const box = document.getElementById(`reply-box-${commentId}`);
     if (!box) return;
-
+    
     box.style.display = "block";
     const input = box.querySelector(".reply-input");
     if (!input) return;
-
+    
     // Lấy thông tin người dùng từ comment gốc
     const commentElement = document.getElementById(`comment-${commentId}`);
     if (!commentElement) {
         console.error("Không tìm thấy comment element:", commentId);
         return;
     }
-
+    
     // 🟢 LẤY TÊN TỪ DATA ATTRIBUTE MỚI
     const targetUserId = commentElement.dataset.userId;
     const targetUsername = commentElement.dataset.username;
@@ -195,7 +195,7 @@ function showReplyBox(commentId, postId) {
         username: targetUsername, 
         displayName: targetDisplayName 
     });
-
+    
     // 🟢 TÊN HIỂN THỊ CUỐI CÙNG
     let displayNameForTag = targetUsername || targetDisplayName || "Người dùng";
     
@@ -204,13 +204,13 @@ function showReplyBox(commentId, postId) {
         displayNameForTag.includes("New User")) {
         displayNameForTag = targetUsername || "Người dùng";
     }
-
+    
     console.log("🟡 Final tag name:", displayNameForTag);
-
+    
     // Kiểm tra xem có phải là reply cho chính mình không
     const isReplyingToSelf = (window.CURRENT_USER_ID && parseInt(targetUserId) === parseInt(window.CURRENT_USER_ID)) ||
                              (window.CURRENT_USERNAME && targetUsername === window.CURRENT_USERNAME);
-
+    
     // Xóa toàn bộ nội dung cũ
     input.innerHTML = '';
     input.textContent = '';
@@ -224,6 +224,95 @@ function showReplyBox(commentId, postId) {
     } else if (isReplyingToSelf) {
         console.log("✅ Reply chính mình");
     }
+    
+    // =============================================
+    // 🟢 PHẦN THÊM VÀO: UPLOAD ẢNH
+    // =============================================
+    
+    // 1. THÊM INPUT FILE ẨN
+    let fileInput = box.querySelector('.comment-image-input');
+    if (!fileInput) {
+        fileInput = document.createElement('input');
+        fileInput.type = 'file';
+        fileInput.accept = 'image/*';
+        fileInput.className = 'comment-image-input';
+        fileInput.id = `image-input-${commentId}`;
+        fileInput.style.display = 'none';
+        box.appendChild(fileInput);
+    }
+    
+    // 2. THÊM NÚT CHỌN ẢNH
+    let imageBtn = box.querySelector('.comment-add-image-btn');
+    if (!imageBtn) {
+        imageBtn = document.createElement('button');
+        imageBtn.type = 'button';
+        imageBtn.className = 'comment-add-image-btn reply-add-image-btn';
+        imageBtn.innerHTML = '<span class="material-icons" style="font-size:20px;">image</span>';
+        imageBtn.title = 'Thêm ảnh';
+        imageBtn.onclick = () => fileInput.click();
+        
+        // Chèn nút trước nút gửi
+        const sendBtn = box.querySelector('.reply-send-btn');
+        if (sendBtn) {
+            sendBtn.parentNode.insertBefore(imageBtn, sendBtn);
+        }
+    }
+    
+    // 3. THÊM PREVIEW CONTAINER
+    let previewContainer = box.querySelector('.image-preview-container');
+    if (!previewContainer) {
+        previewContainer = document.createElement('div');
+        previewContainer.className = 'image-preview-container';
+        previewContainer.style.display = 'none';
+        
+        // Chèn sau input box
+        const inputContainer = input.parentNode;
+        if (inputContainer) {
+            inputContainer.parentNode.insertBefore(previewContainer, inputContainer.nextSibling);
+        }
+    }
+    
+    // 4. XỬ LÝ KHI CHỌN ẢNH
+    fileInput.onchange = function(e) {
+        if (e.target.files && e.target.files[0]) {
+            const file = e.target.files[0];
+            
+            // Kiểm tra kích thước (5MB)
+            if (file.size > 5 * 1024 * 1024) {
+                alert('Kích thước ảnh tối đa 5MB');
+                fileInput.value = '';
+                return;
+            }
+            
+            // Kiểm tra loại file
+            const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+            if (!allowedTypes.includes(file.type)) {
+                alert('Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)');
+                fileInput.value = '';
+                return;
+            }
+            
+            // Hiển thị preview
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                previewContainer.innerHTML = `
+                    <div class="image-preview">
+                        <img src="${e.target.result}" alt="Preview">
+                        <button type="button" class="remove-image-btn" onclick="removeImagePreview(${commentId})">
+                            <span style="font-size:14px;font-weight:bold;">×</span>
+                        </button>
+                    </div>
+                    <div class="image-file-name" title="${file.name}">${file.name.length > 20 ? file.name.substring(0, 20) + '...' : file.name}</div>
+                `;
+                previewContainer.style.display = 'flex';
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+    
+    // =============================================
+    // PHẦN CŨ GIỮ NGUYÊN
+    // =============================================
     
     // Focus
     input.focus();
@@ -251,8 +340,29 @@ function showReplyBox(commentId, postId) {
         window.loadReplies(commentId);
     }
 }
+// =============================================
+// 🟢 HÀM MỚI: XÓA PREVIEW ẢNH
+// =============================================
+function removeImagePreview(commentId) {
+    const box = document.getElementById(`reply-box-${commentId}`);
+    if (!box) return;
+    
+    const previewContainer = box.querySelector('.image-preview-container');
+    const fileInput = box.querySelector('.comment-image-input');
+    
+    if (previewContainer) {
+        previewContainer.style.display = 'none';
+        previewContainer.innerHTML = '';
+    }
+    
+    if (fileInput) {
+        fileInput.value = '';
+    }
+}
 async function submitReply(postId, parentId) {
     const input = document.getElementById(`reply-input-${parentId}`);
+    const fileInput = document.querySelector(`#reply-box-${parentId} .comment-image-input`);
+    
     if (!input) return;
     
     console.log("🟡 Input HTML:", JSON.stringify(input.innerHTML));
@@ -310,29 +420,45 @@ async function submitReply(postId, parentId) {
     
     console.log("🟡 Final content to send:", JSON.stringify(finalContent));
     
-    if (!finalContent.trim()) {
-        alert('Vui lòng nhập nội dung');
+    // =============================================
+    // 🟢 THAY ĐỔI: Kiểm tra có nội dung HOẶC ảnh
+    // =============================================
+    if (!finalContent.trim() && (!fileInput || !fileInput.files.length)) {
+        alert('Vui lòng nhập nội dung hoặc chọn ảnh');
         return;
+    }
+    
+    // =============================================
+    // 🟢 THAY ĐỔI: Tạo FormData để gửi ảnh
+    // =============================================
+    const formData = new FormData();
+    formData.append('post_id', postId);
+    formData.append('parent_id', parentId);
+    formData.append('content', finalContent);
+    
+    if (mentionTag) {
+        formData.append('mentioned_user_id', mentionTag.getAttribute('data-user-id'));
+        formData.append('mentioned_username', mentionTag.getAttribute('data-username'));
+    }
+    
+    // Thêm ảnh nếu có
+    if (fileInput && fileInput.files.length > 0) {
+        formData.append('image', fileInput.files[0]);
     }
     
     // Gửi đi
     try {
-        const formData = new URLSearchParams();
-        formData.append('post_id', postId);
-        formData.append('parent_id', parentId);
-        formData.append('content', finalContent);
-        
-        if (mentionTag) {
-            formData.append('mentioned_user_id', mentionTag.getAttribute('data-user-id'));
-            formData.append('mentioned_username', mentionTag.getAttribute('data-username'));
+        // Hiển thị loading
+        const sendBtn = document.querySelector(`#reply-box-${parentId} .reply-send-btn`);
+        const originalHTML = sendBtn ? sendBtn.innerHTML : '';
+        if (sendBtn) {
+            sendBtn.innerHTML = '<span class="material-icons" style="animation: spin 1s linear infinite;">refresh</span>';
+            sendBtn.disabled = true;
         }
 
         const res = await fetch(`${BASE_URL}/backend/api/community/comments/reply.php`, {
             method: "POST",
-            headers: { 
-                "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" 
-            },
-            body: formData
+            body: formData // 🟢 KHÔNG cần headers với FormData
         });
 
         const data = await res.json();
@@ -344,6 +470,10 @@ async function submitReply(postId, parentId) {
 
         // Reset
         input.innerHTML = '';
+        input.textContent = '';
+        
+        // 🟢 XÓA ẢNH PREVIEW
+        removeImagePreview(parentId);
         
         // Tải replies
         await loadReplies(parentId);
@@ -353,6 +483,13 @@ async function submitReply(postId, parentId) {
     } catch (err) {
         console.error("Lỗi gửi reply:", err);
         alert("Lỗi: " + err.message);
+    } finally {
+        // Khôi phục nút gửi
+        const sendBtn = document.querySelector(`#reply-box-${parentId} .reply-send-btn`);
+        if (sendBtn) {
+            sendBtn.innerHTML = originalHTML || '<span class="material-icons">send</span>';
+            sendBtn.disabled = false;
+        }
     }
 }
 async function sendReplyWithContent(postId, parentId, content, mentionedUserId, mentionedUsername) {
@@ -551,10 +688,40 @@ function insertReplyTag(div, fullName, username) {
     sel.removeAllRanges();
     sel.addRange(range);
 }
-
-/* =======================
-   4. AVATAR (KIỂU A)
-======================= */
+function buildCommentImageURL(imagePath) {
+    console.log("🔍 buildCommentImageURL input:", imagePath);
+    
+    if (!imagePath || imagePath.trim() === '' || 
+        imagePath === "undefined" || imagePath === "null") {
+        console.log("🔍 No image path");
+        return null;
+    }
+    
+    // Nếu đã là URL đầy đủ (http:// hoặc https://)
+    if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
+        console.log("🔍 Already full URL");
+        return imagePath;
+    }
+    
+    // Nếu bắt đầu bằng /uploads/comments/ (từ database)
+    if (imagePath.startsWith('uploads/comments/')) {
+        // Đảm bảo có dấu / ở đầu
+        const finalPath = imagePath.startsWith('/') ? imagePath : '/' + imagePath;
+        console.log("🔍 Uploads path, adding base URL:", finalPath);
+        return BASE_URL + finalPath;
+    }
+    
+    // Nếu là đường dẫn tương đối khác
+    if (imagePath.includes('/')) {
+        const finalPath = imagePath.startsWith('/') ? imagePath : '/' + imagePath;
+        console.log("🔍 Other path:", finalPath);
+        return BASE_URL + finalPath;
+    }
+    
+    // Nếu chỉ là tên file -> thêm đường dẫn mặc định
+    console.log("🔍 Filename only, using default path");
+    return `${BASE_URL}/uploads/comments/${imagePath}`;
+}
 function buildAvatarURL(u) {
     if (!u || !u.AvatarURL || u.AvatarURL.trim() === "") return null;
 
@@ -631,6 +798,25 @@ function renderReplyItem(r) {
     contentHTML = cleanCommentContent(contentHTML);
     
     console.log("🔍 Cleaned content:", contentHTML);
+    
+    // =============================================
+    // 🟢 THÊM VÀO: HIỂN THỊ ẢNH NẾU CÓ
+    // =============================================
+    let imageHTML = '';
+    if (r.ImageURL && r.HasImage) {
+        const imageUrl = buildCommentImageURL(r.ImageURL);
+        imageHTML = `
+            <div class="comment-image-container">
+                <div class="comment-image" onclick="openImageModal('${imageUrl}')">
+                    <img src="${imageUrl}" 
+                         alt="Ảnh đính kèm"
+                         loading="lazy"
+                         ${r.ImageWidth ? `width="${r.ImageWidth}"` : ''}
+                         ${r.ImageHeight ? `height="${r.ImageHeight}"` : ''}>
+                </div>
+            </div>
+        `;
+    }
 
     const iconMap = {
         like: `${BASE_URL}/assets/images/like.png`,
@@ -767,6 +953,9 @@ function renderReplyItem(r) {
                     ${nameWithBadge} <!-- ĐÃ THÊM BADGE VÀO ĐÂY -->
                 </div>
                 <div class="comment-text">${contentHTML}</div>
+                
+                <!-- 🟢 THÊM PHẦN HIỂN THỊ ẢNH -->
+                ${imageHTML}
             </div>
             
             ${replyMenuHtml}
@@ -817,7 +1006,7 @@ function renderReplyItem(r) {
 
             <div class="reply-box" id="reply-box-${r.CommentID}" style="display:none; margin-left:45px;">
                 <div class="reply-input" id="reply-input-${r.CommentID}" contenteditable="true"></div>
-                <button class="reply-send-btn" onclick="if(window.submitReply)window.submitReply(${r.PostID}, ${r.CommentID})">
+                <button class="reply-send-btn" onclick="handleReplySend(${r.PostID}, ${r.CommentID})">
                     <span class="material-icons">send</span>
                 </button>
             </div>
@@ -1300,34 +1489,22 @@ async function deleteComment(commentId, event) {
         console.error("❌ Lỗi xóa comment:", err);
     }
 }
-// Cập nhật số lượng comment trong giao diện
-function updateCommentCountUI(commentElement) {
-    // Tìm post chứa comment
-    const postElement = commentElement.closest('.community-post');
+function updateCommentCount(postId, increment = 1) {
+    const postElement = document.querySelector(`[data-post-id="${postId}"]`);
     if (!postElement) return;
     
-    // Tìm phần tử hiển thị số comment
     const commentCountElement = postElement.querySelector('.comment-count');
-    if (!commentCountElement) return;
-    
-    // Lấy số lượng hiện tại
-    const currentText = commentCountElement.textContent;
-    const match = currentText.match(/\d+/);
-    
-    if (match) {
-        const currentCount = parseInt(match[0]);
-        if (currentCount > 1) {
-            commentCountElement.textContent = `${currentCount - 1} bình luận`;
-        } else if (currentCount === 1) {
-            // Nếu xóa comment cuối cùng
-            commentCountElement.textContent = '0 bình luận';
-            
-            // Ẩn phần comment nếu đang mở
-            const commentsWrapper = postElement.querySelector('.comments-wrapper');
-            if (commentsWrapper && commentsWrapper.style.display !== 'none') {
-                commentsWrapper.querySelector('.comment-list').innerHTML = 
-                    '<p class="comment-loading">Chưa có bình luận nào</p>';
-            }
+    if (commentCountElement) {
+        const currentText = commentCountElement.textContent;
+        const match = currentText.match(/\d+/);
+        
+        if (match) {
+            const currentCount = parseInt(match[0]);
+            const newCount = currentCount + increment;
+            commentCountElement.textContent = `${newCount} bình luận`;
+        } else {
+            // Nếu chưa có số, thêm mới
+            commentCountElement.textContent = `${increment} bình luận`;
         }
     }
 }
@@ -1901,6 +2078,26 @@ function renderCommentItem(c, postId) {
     
     console.log("🔍 Cleaned comment content:", contentHTML);
 
+    // =============================================
+    // 🟢 THÊM PHẦN HIỂN THỊ ẢNH CHO COMMENT
+    // =============================================
+    let imageHTML = '';
+    if (c.ImageURL && c.HasImage) {
+        const imageUrl = buildCommentImageURL(c.ImageURL);
+        imageHTML = `
+            <div class="comment-image-container">
+                <div class="comment-image" onclick="openCommentImageModal('${imageUrl}')">
+                    <img src="${imageUrl}" 
+                         alt="Ảnh đính kèm"
+                         loading="lazy"
+                         ${c.ImageWidth ? `width="${c.ImageWidth}"` : ''}
+                         ${c.ImageHeight ? `height="${c.ImageHeight}"` : ''}>
+                </div>
+            </div>
+        `;
+        console.log("🖼️ Added image to comment:", imageUrl);
+    }
+
     const iconMap = {
         like: `${BASE_URL}/assets/images/like.png`,
         love: `${BASE_URL}/assets/images/love.png`,
@@ -1908,7 +2105,7 @@ function renderCommentItem(c, postId) {
         haha: `${BASE_URL}/assets/images/haha.png`,
         wow: `${BASE_URL}/assets/images/wow.png`,
         sad: `${BASE_URL}/assets/images/sad.png`,
-        angry: `${BASE_URL}/assets/images/angry.png`
+        angry: `${BASE_URL}/assets/images/angry.png`,
     };
 
     // Hiển thị reaction icons
@@ -1969,7 +2166,7 @@ function renderCommentItem(c, postId) {
             </div>
         `;
     }
-    // 3. USER THƯỜNG XEM COMMENT NGƯỜI KHÁC: Không có menu hoặc chỉ có Ẩn/Báo cáo
+    // 3. USER THƯỜNG XEM COMMENT NGƯỜI KHÁC: Ẩn + Báo cáo
     else if (!isOwnComment) {
         commentMenuHtml = `
             <div class="comment-menu">
@@ -2018,7 +2215,9 @@ function renderCommentItem(c, postId) {
          data-fullname="${name}"
          data-is-banned="${isCommentBanned ? 1 : 0}"
          data-ban-reason="${escapeHtml(banReason)}"
-         data-ban-duration="${banDuration}">
+         data-ban-duration="${banDuration}"
+         data-has-image="${c.HasImage ? 1 : 0}"
+         data-image-url="${c.ImageURL || ''}">
         
         <div class="comment-avatar" onclick="if(window.openUserProfile)window.openUserProfile('${username}')">
             ${avatarUrl ? `
@@ -2036,6 +2235,9 @@ function renderCommentItem(c, postId) {
                     ${nameWithBadge} <!-- ĐÃ THÊM BADGE VÀO ĐÂY -->
                 </div>
                 <div class="comment-text">${contentHTML}</div>
+                
+                <!-- 🟢 THÊM PHẦN HIỂN THỊ ẢNH CHO COMMENT -->
+                ${imageHTML}
             </div>
             
             ${commentMenuHtml}
@@ -2086,7 +2288,7 @@ function renderCommentItem(c, postId) {
 
             <div class="reply-box" id="reply-box-${c.CommentID}" style="display:none; margin-left:45px;">
                 <div class="reply-input" id="reply-input-${c.CommentID}" contenteditable="true"></div>
-                <button class="reply-send-btn" onclick="if(window.submitReply)window.submitReply(${c.PostID}, ${c.CommentID})">
+                <button class="reply-send-btn" onclick="handleReplySend(${c.PostID}, ${c.CommentID})">
                     <span class="material-icons">send</span>
                 </button>
             </div>
@@ -2530,6 +2732,150 @@ async function submitCommentWithBanCheck(e, postId) {
     
     // Gọi hàm submitComment gốc
     submitComment(e, postId);
+}
+async function submitCommentWithImage(e, postId) {
+    e.preventDefault();
+    
+    const form = e.target;
+    const input = form.querySelector('input[name="comment"]');
+    const fileInput = document.getElementById(`comment-image-input-${postId}`);
+    
+    if (!input) return;
+    
+    const content = input.value.trim();
+    
+    // 🟢 KIỂM TRA: CÓ NỘI DUNG HOẶC CÓ ẢNH
+    const hasContent = content !== "";
+    const hasImage = fileInput && fileInput.files && fileInput.files.length > 0;
+    
+    if (!hasContent && !hasImage) {
+        alert('Vui lòng nhập nội dung hoặc chọn ảnh');
+        return;
+    }
+    
+    // Tạo FormData để gửi ảnh
+    const formData = new FormData();
+    formData.append('post_id', postId);
+    formData.append('content', content);
+    
+    // Thêm ảnh nếu có
+    if (hasImage) {
+        formData.append('image', fileInput.files[0]);
+    }
+    
+    // Hiển thị loading
+    const sendBtn = form.querySelector('.comment-send-btn');
+    const originalHTML = sendBtn ? sendBtn.innerHTML : '';
+    if (sendBtn) {
+        sendBtn.innerHTML = '<span class="material-icons" style="animation: spin 1s linear infinite;">refresh</span>';
+        sendBtn.disabled = true;
+    }
+    
+    try {
+        // 🟢 SỬ DỤNG CÙNG FILE create.php
+        const res = await fetch(`${BASE_URL}/backend/api/community/comments/create.php`, {
+            method: "POST",
+            body: formData // KHÔNG cần headers với FormData
+        });
+        
+        const data = await res.json();
+        
+        if (!data.success) {
+            throw new Error(data.error || "Không thể gửi bình luận");
+        }
+        
+        // Reset form
+        input.value = '';
+        
+        // Xóa preview ảnh
+        removeCommentImagePreview(postId);
+        
+        // Reset file input
+        if (fileInput) {
+            fileInput.value = '';
+        }
+        
+        // 🟢 THÊM COMMENT MỚI VÀO DANH SÁCH
+        addNewCommentToList(postId, data.comment);
+        
+        // Cập nhật số lượng comment
+        updateCommentCount(postId, 1);
+        
+        console.log("✅ Comment đã được gửi thành công", data.comment);
+        
+    } catch (err) {
+        console.error("Lỗi gửi comment:", err);
+        alert("Lỗi: " + err.message);
+    } finally {
+        // Khôi phục nút gửi
+        if (sendBtn) {
+            sendBtn.innerHTML = originalHTML || '<span class="material-icons">send</span>';
+            sendBtn.disabled = false;
+        }
+    }
+}
+function addNewCommentToList(postId, commentData) {
+    const commentList = document.getElementById(`comment-list-${postId}`);
+    if (!commentList) return;
+    
+    // Tạo HTML cho comment mới
+    const commentHtml = renderCommentItem(commentData, postId);
+    
+    // Thêm vào đầu danh sách
+    commentList.insertAdjacentHTML('afterbegin', commentHtml);
+}
+function removeCommentImagePreview(postId) {
+    const previewContainer = document.getElementById(`comment-preview-${postId}`);
+    const fileInput = document.getElementById(`comment-image-input-${postId}`);
+    
+    if (previewContainer) {
+        previewContainer.innerHTML = '';
+        previewContainer.style.display = 'none';
+    }
+    
+    if (fileInput) {
+        fileInput.value = '';
+    }
+    
+    // Vô hiệu hóa nút gửi nếu không có nội dung
+    const input = document.querySelector(`#comments-${postId} input[name="comment"]`);
+    const sendBtn = document.querySelector(`#comments-${postId} .comment-send-btn`);
+    
+    if (sendBtn && (!input || input.value.trim() === '')) {
+        sendBtn.classList.remove('active');
+    }
+}
+
+// =============================================
+// 🟢 HÀM MỞ MODAL XEM ẢNH COMMENT
+// =============================================
+function openCommentImageModal(imageUrl) {
+    // Xóa modal cũ nếu có
+    const oldModal = document.getElementById('comment-image-modal');
+    if (oldModal) oldModal.remove();
+    
+    // Tạo modal mới
+    const modal = document.createElement('div');
+    modal.id = 'comment-image-modal';
+    modal.className = 'comment-image-modal';
+    modal.innerHTML = `
+        <div class="comment-image-overlay" onclick="closeCommentImageModal()"></div>
+        <div class="comment-image-container">
+            <button class="comment-image-close" onclick="closeCommentImageModal()">×</button>
+            <img src="${imageUrl}" alt="Ảnh bình luận" class="comment-full-image">
+        </div>
+    `;
+    
+    document.body.appendChild(modal);
+    document.body.style.overflow = 'hidden';
+}
+
+function closeCommentImageModal() {
+    const modal = document.getElementById('comment-image-modal');
+    if (modal) {
+        modal.remove();
+        document.body.style.overflow = '';
+    }
 }
 /* =======================
    ADMIN: CẤM BÌNH LUẬN USER - VỚI BANNER NOTIFICATION

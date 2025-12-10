@@ -30,7 +30,9 @@ try {
             c.ParentCommentID,
             c.Content,
             c.CreatedAt,
-
+            c.ImageURL,               -- 🟢 THÊM: Đường dẫn ảnh
+            c.HasImage,              -- 🟢 THÊM: Cờ có ảnh
+            
             u.UserID,
             u.FullName,
             u.Username,
@@ -206,6 +208,10 @@ try {
             "CreatedAt" => $row["CreatedAt"],
             "ReplyCount" => (int)$row["ReplyCount"],
             
+            // 🟢 THÊM THÔNG TIN ẢNH
+            "ImageURL" => $row["ImageURL"] ?? "",
+            "HasImage" => (int)$row["HasImage"],
+            
             // 🟢 THÔNG TIN CẤM - QUAN TRỌNG
             "is_comment_banned" => $isCommentBanned,
             "ban_reason" => $row["BanReason"] ?? "",
@@ -261,6 +267,8 @@ try {
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
+    error_log("[ERROR] list.php: " . $e->getMessage());
+    error_log("[ERROR] Stack trace: " . $e->getTraceAsString());
     fail("Lỗi hệ thống: " . $e->getMessage(), 500);
 }
 ?>

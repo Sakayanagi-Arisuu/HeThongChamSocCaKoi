@@ -60,17 +60,15 @@ try {
     
     $orderByClause = $hasIsPinned ? "ORDER BY p.IsPinned DESC, p.PinnedAt DESC, p.CreatedAt DESC" : "ORDER BY p.CreatedAt DESC";
     
-    // 🟢 THÊM CÁC TRƯỜNG original_* VÀ is_original_deleted VÀO SELECT
-    $selectFields = "p.*,
-                    u.FullName, u.Username, u.AvatarURL, u.Role,
-                    p.original_user_id, p.original_username, p.original_fullname,
-                    p.original_content, p.original_avatar, p.original_role,
-                    p.original_created_at, p.is_original_deleted";
-    
     if ($scope === 'user' && !empty($_GET['username'])) {
         // Trang cá nhân
         $targetUsername = $_GET['username'];
-        $sql = "SELECT $selectFields,
+        $sql = "SELECT p.*,
+                       u.FullName, u.Username, u.AvatarURL, u.Role,
+                       -- 🟢 THÊM CÁC CỘT ORIGINAL_*
+                       p.original_content, p.original_created_at,
+                       p.original_user_id, p.original_username, 
+                       p.original_fullname, p.original_avatar, p.original_role,
                        (SELECT 1 FROM CommunityFollow f 
                         WHERE f.FollowerID = ? AND f.FollowingID = u.UserID LIMIT 1) AS IsFollowing
                 FROM CommunityPost p
@@ -96,7 +94,12 @@ try {
     } 
     elseif ($scope === 'following') {
         // Bài từ người đang theo dõi
-        $sql = "SELECT $selectFields,
+        $sql = "SELECT p.*,
+                       u.FullName, u.Username, u.AvatarURL, u.Role,
+                       -- 🟢 THÊM CÁC CỘT ORIGINAL_*
+                       p.original_content, p.original_created_at,
+                       p.original_user_id, p.original_username, 
+                       p.original_fullname, p.original_avatar, p.original_role,
                        1 AS IsFollowing
                 FROM CommunityPost p
                 JOIN Users u ON p.UserID = u.UserID
@@ -114,7 +117,12 @@ try {
     } 
     else {
         // Feed bình thường
-        $sql = "SELECT $selectFields,
+        $sql = "SELECT p.*,
+                       u.FullName, u.Username, u.AvatarURL, u.Role,
+                       -- 🟢 THÊM CÁC CỘT ORIGINAL_*
+                       p.original_content, p.original_created_at,
+                       p.original_user_id, p.original_username, 
+                       p.original_fullname, p.original_avatar, p.original_role,
                        (SELECT 1 FROM CommunityFollow f 
                         WHERE f.FollowerID = ? AND f.FollowingID = u.UserID LIMIT 1) AS IsFollowing
                 FROM CommunityPost p
@@ -147,7 +155,7 @@ try {
     $stmtReactUser = null;
     $stmtCommentCount = null;
     $stmtOriginal = null;
-    $stmtCheckOriginalExists = null;
+    $stmtOriginalDeleted = null;
 
     // Chuẩn bị các statement phụ
     try {
@@ -176,9 +184,9 @@ try {
             WHERE PostID = ? AND Status = 'active'
         ");
         
-        // 🟢 TRUY VẤN BÀI GỐC (nếu chưa bị xóa)
+        // Query bài gốc
         $stmtOriginal = $conn->prepare("
-            SELECT p.*,
+            SELECT p.PostID, p.Content, p.CreatedAt, p.Status, p.Privacy, p.is_original_deleted,
                    u.FullName, u.Username, u.AvatarURL, u.Role
             FROM CommunityPost p
             JOIN Users u ON p.UserID = u.UserID
@@ -187,15 +195,14 @@ try {
               AND (p.Privacy IN ('public', 'followers') OR p.UserID = ?)
         ");
         
-        // 🟢 KIỂM TRA BÀI GỐC CÒN TỒN TẠI KHÔNG
-        $stmtCheckOriginalExists = $conn->prepare("
-            SELECT COUNT(*) as exists_count 
+        // Kiểm tra trạng thái bài gốc
+        $stmtOriginalDeleted = $conn->prepare("
+            SELECT is_original_deleted 
             FROM CommunityPost 
-            WHERE PostID = ? 
-            AND (Status IS NULL OR Status IN ('active', 'public', 'approved'))
+            WHERE PostID = ?
         ");
         
-        if (!$stmtMedia || !$stmtReactSummary || !$stmtReactUser || !$stmtCommentCount || !$stmtOriginal || !$stmtCheckOriginalExists) {
+        if (!$stmtMedia || !$stmtReactSummary || !$stmtReactUser || !$stmtCommentCount || !$stmtOriginal || !$stmtOriginalDeleted) {
             fail('Lỗi chuẩn bị các truy vấn phụ', 500);
         }
     } catch (Exception $e) {
@@ -290,27 +297,28 @@ try {
 
             /* --- ORIGINAL POST (SHARE) --- */
             $originalPost = null;
-            $isOriginalDeleted = false;
+            $isOriginalDeleted = $post['is_original_deleted'] == 1;
 
             if (!empty($post['OriginalPostID'])) {
                 $originalPostId = (int)$post['OriginalPostID'];
-                
-                // 🟢 KIỂM TRA TRẠNG THÁI is_original_deleted CỦA BÀI CHIA SẺ
-                $isOriginalDeleted = (int)($post['is_original_deleted'] ?? 0) === 1;
-                
-                // 🟢 NẾU CHƯA BỊ ĐÁNH DẤU XÓA, KIỂM TRA BÀI GỐC CÒN TỒN TẠI KHÔNG
-                if (!$isOriginalDeleted) {
-                    $stmtCheckOriginalExists->bind_param("i", $originalPostId);
-                    $stmtCheckOriginalExists->execute();
-                    $checkResult = $stmtCheckOriginalExists->get_result();
-                    $existsRow = $checkResult->fetch_assoc();
-                    $stmtCheckOriginalExists->reset();
-                    
-                    $isOriginalDeleted = (int)($existsRow['exists_count'] ?? 0) === 0;
-                }
 
-                // 🟢 CHỈ LẤY THÔNG TIN BÀI GỐC NẾU CHƯA BỊ XÓA
-                if (!$isOriginalDeleted) {
+                // 🟢 NẾU BÀI GỐC ĐÃ BỊ XÓA, SỬ DỤNG THÔNG TIN ĐÃ LƯU
+                if ($isOriginalDeleted) {
+                    $originalPost = [
+                        'PostID' => $originalPostId,
+                        'Content' => $post['original_content'] ?? null,
+                        'CreatedAt' => $post['original_created_at'] ?? null,
+                        'is_original_deleted' => 1,
+                        'original_info' => [
+                            'user_id' => $post['original_user_id'] ?? null,
+                            'username' => $post['original_username'] ?? null,
+                            'fullname' => $post['original_fullname'] ?? null,
+                            'avatar' => $post['original_avatar'] ?? null,
+                            'role' => $post['original_role'] ?? null
+                        ]
+                    ];
+                } else {
+                    // 🟢 BÀI GỐC CHƯA BỊ XÓA, LẤY THÔNG TIN TRỰC TIẾP
                     $stmtOriginal->bind_param("ii", $originalPostId, $currentUserId);
                     $stmtOriginal->execute();
                     $originalResult = $stmtOriginal->get_result();
@@ -357,27 +365,10 @@ try {
                             'total'   => $originalTotalReact,
                             'user'    => $originalUserReact
                         ];
-                        $original['is_original_deleted'] = 0;
 
                         $originalPost = $original;
                     }
                     $stmtOriginal->reset();
-                } else {
-                    // 🟢 BÀI GỐC ĐÃ BỊ XÓA, LẤY THÔNG TIN ĐÃ LƯU TỪ BÀI CHIA SẺ
-                    $originalPost = [
-                        'PostID' => $originalPostId,
-                        'Content' => $post['original_content'] ?? null,
-                        'is_original_deleted' => 1,
-                        'message' => 'Bài viết gốc đã bị xóa',
-                        'original_info' => [
-                            'user_id' => $post['original_user_id'] ?? null,
-                            'fullname' => $post['original_fullname'] ?? 'Người dùng',
-                            'username' => $post['original_username'] ?? 'unknown',
-                            'avatar' => $post['original_avatar'] ?? null,
-                            'role' => $post['original_role'] ?? null,
-                            'created_at' => $post['original_created_at'] ?? null
-                        ]
-                    ];
                 }
             }
 
@@ -395,6 +386,15 @@ try {
                 'IsPinned'         => isset($post['IsPinned']) ? (int)$post['IsPinned'] : 0,
                 'isOwner'          => ($currentUserId === (int)$post['UserID']),
                 'isFollowing'      => !empty($post['IsFollowing']),
+                // 🟢 THÊM CÁC TRƯỜNG ORIGINAL VÀO OUTPUT
+                'is_original_deleted' => $isOriginalDeleted,
+                'original_content' => $post['original_content'] ?? null,
+                'original_created_at' => $post['original_created_at'] ?? null,
+                'original_user_id' => $post['original_user_id'] ?? null,
+                'original_username' => $post['original_username'] ?? null,
+                'original_fullname' => $post['original_fullname'] ?? null,
+                'original_avatar' => $post['original_avatar'] ?? null,
+                'original_role' => $post['original_role'] ?? null,
                 'user'             => $userInfo,
                 'media'            => $media,
                 'reactions'        => [
@@ -405,16 +405,7 @@ try {
                 'comments'         => [
                     'total' => $totalComment,
                     'items' => []
-                ],
-                // 🟢 THÊM THÔNG TIN GỐC ĐÃ LƯU
-                'original_user_id' => $post['original_user_id'] ?? null,
-                'original_username' => $post['original_username'] ?? null,
-                'original_fullname' => $post['original_fullname'] ?? null,
-                'original_content' => $post['original_content'] ?? null,
-                'original_avatar' => $post['original_avatar'] ?? null,
-                'original_role' => $post['original_role'] ?? null,
-                'original_created_at' => $post['original_created_at'] ?? null,
-                'is_original_deleted' => $isOriginalDeleted
+                ]
             ];
 
             $output[] = $outputItem;
@@ -431,7 +422,7 @@ try {
     if ($stmtReactUser) $stmtReactUser->close();
     if ($stmtCommentCount) $stmtCommentCount->close();
     if ($stmtOriginal) $stmtOriginal->close();
-    if ($stmtCheckOriginalExists) $stmtCheckOriginalExists->close();
+    if ($stmtOriginalDeleted) $stmtOriginalDeleted->close();
 
     echo json_encode([
         'posts'   => $output,

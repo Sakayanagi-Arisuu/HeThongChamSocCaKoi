@@ -479,6 +479,13 @@ CREATE TABLE IF NOT EXISTS CommunityPost (
   ADD INDEX idx_pinned (IsPinned, PinnedAt),
   ADD COLUMN is_original_deleted TINYINT(1) DEFAULT 0 
   COMMENT 'Đánh dấu bài gốc đã bị xóa (chỉ áp dụng cho bài chia sẻ)',
+  ADD COLUMN original_content TEXT NULL AFTER is_original_deleted,
+  ADD COLUMN original_created_at DATETIME NULL AFTER original_content,
+  ADD COLUMN original_user_id INT NULL AFTER original_created_at,
+  ADD COLUMN original_username VARCHAR(100) NULL AFTER original_user_id,
+  ADD COLUMN original_fullname VARCHAR(255) NULL AFTER original_username,
+  ADD COLUMN original_avatar VARCHAR(500) NULL AFTER original_fullname,
+  ADD COLUMN original_role VARCHAR(50) NULL AFTER original_avatar,
   ADD INDEX idx_pinned_by_admin (PinnedByAdminID);
 
 -- Media đính kèm bài viết (ảnh / video)
@@ -525,6 +532,10 @@ CREATE TABLE IF NOT EXISTS CommunityComment (
   INDEX (UserID),
   INDEX (ParentCommentID)
 );
+
+ALTER TABLE CommunityComment 
+ADD COLUMN ImageURL VARCHAR(500) DEFAULT NULL AFTER Content,
+ADD COLUMN HasImage TINYINT(1) DEFAULT 0 AFTER ImageURL;
 
 -- Reaction cho bình luận (giống facebook, có thể dùng sau)
 CREATE TABLE IF NOT EXISTS CommunityCommentReaction (

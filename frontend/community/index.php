@@ -57,13 +57,13 @@ error_log("User Info - Avatar: " . $current_avatar . ", Role: " . $current_role)
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Icons&display=swap" rel="stylesheet">
 
 <!-- Styles -->
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-water-effects.css">
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-main.css">
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/ban-checker.css">
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-notifications.css">
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-post-create.css">
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-post-edit.css">
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-comments.css">
-
 <!-- FACEBOOK REACTION POPUP -->
 <div id="fb-reaction-popup" class="fb-popup">
   <div class="fb-popup-box">
@@ -90,7 +90,7 @@ error_log("User Info - Avatar: " . $current_avatar . ", Role: " . $current_role)
         <button class="feed-tab-btn" data-scope="following">Đang theo dõi</button>
       </div>
     </div>
-    <div class="community-header-right">
+     <div class="community-header-right">
       <button id="community-notify-btn" class="notify-btn" type="button">
         <span class="material-icons">notifications</span>
         <span id="community-notify-badge" class="notify-badge" hidden>0</span>
@@ -135,8 +135,6 @@ error_log("User Info - Avatar: " . $current_avatar . ", Role: " . $current_role)
       <div class="composer-bottom" style="display: flex; justify-content: center; margin-top: 12px;">
         <button type="button" class="composer-action-btn" onclick="openPostModal()"
                 style="display: flex; align-items: center; gap: 8px; padding: 8px 16px; border: none; background: none; color: #65676b; cursor: pointer; border-radius: 6px; font-weight: 500;">
-          <span class="material-icons" style="color: #45bd62;">image</span>
-          <span>Ảnh/video</span>
         </button>
       </div>
     </div>
@@ -252,8 +250,106 @@ error_log("User Info - Avatar: " . $current_avatar . ", Role: " . $current_role)
     <!-- JS render -->
   </section>
 </div>
+<!-- Hiệu ứng nước -->
+<div class="water-bg">
+  <div class="water-wave"></div>
+  <div class="water-wave"></div>
+  <div class="water-wave"></div>
+</div>
 
+<div class="bubbles-container">
+  <div class="bubble"></div>
+  <div class="bubble"></div>
+  <div class="bubble"></div>
+  <div class="bubble"></div>
+  <div class="bubble"></div>
+  <div class="bubble"></div>
+  <div class="bubble"></div>
+  <div class="bubble"></div>
+  <div class="bubble"></div>
+</div>
+
+<div class="water-light"></div>
+
+<div class="koi-fish"></div>
+<div class="koi-fish blue"></div>
+<div class="koi-fish orange"></div>
 <div id="reaction-tooltip"></div>
+
+<script>
+// Thêm hiệu ứng gợn nước khi click
+document.addEventListener('click', function(e) {
+  if (e.target.matches('.community-post button, .feed-tab-btn, .post-action-btn, .follow-btn, .modal-action-btn, .post-submit-btn, .comment-submit-btn')) {
+    const btn = e.target;
+    const rect = btn.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    
+    const ripple = document.createElement('div');
+    ripple.classList.add('water-ripple');
+    ripple.style.left = x + 'px';
+    ripple.style.top = y + 'px';
+    btn.appendChild(ripple);
+    
+    setTimeout(() => ripple.remove(), 1000);
+  }
+});
+
+// Tạo thêm hiệu ứng cá Koi bơi random
+function createRandomKoi() {
+  const colors = ['', 'blue', 'orange'];
+  const koi = document.createElement('div');
+  koi.className = 'koi-fish ' + colors[Math.floor(Math.random() * colors.length)];
+  koi.style.left = Math.random() * 100 + 'vw';
+  koi.style.top = Math.random() * 100 + 'vh';
+  koi.style.animationDuration = (40 + Math.random() * 40) + 's';
+  koi.style.animationDelay = '-' + Math.random() * 60 + 's';
+  document.querySelector('.community-wrapper').appendChild(koi);
+  
+  setTimeout(() => koi.remove(), 60000);
+}
+
+// Tạo cá Koi mỗi 10 giây
+setInterval(createRandomKoi, 10000);
+
+// Tạo bong bóng mới mỗi 2 giây
+function createBubble() {
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.style.left = Math.random() * 100 + '%';
+  bubble.style.width = bubble.style.height = (20 + Math.random() * 40) + 'px';
+  bubble.style.animationDuration = (15 + Math.random() * 15) + 's';
+  bubble.style.animationDelay = Math.random() * 10 + 's';
+  document.querySelector('.bubbles-container').appendChild(bubble);
+  
+  setTimeout(() => bubble.remove(), 30000);
+}
+
+// Tạo một số bong bóng ban đầu
+for (let i = 0; i < 5; i++) {
+  setTimeout(createBubble, i * 500);
+}
+
+// Tạo một số cá Koi ban đầu
+for (let i = 0; i < 3; i++) {
+  setTimeout(createRandomKoi, i * 1000);
+}
+
+setInterval(createBubble, 2000);
+
+// Kiểm tra CSS đã load chưa
+setTimeout(function() {
+  const koiFish = document.querySelector('.koi-fish');
+  const waterWave = document.querySelector('.water-wave');
+  const bubble = document.querySelector('.bubble');
+  
+  if (koiFish || waterWave || bubble) {
+    console.log('✅ CSS water-effects đã được load');
+  } else {
+    console.log('⚠️ Không tìm thấy CSS water-effects');
+  }
+}, 1000);
+</script>
 
 <script>
   function goToUserProfileWithBack(username) {

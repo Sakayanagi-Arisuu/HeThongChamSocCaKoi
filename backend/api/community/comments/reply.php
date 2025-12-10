@@ -24,7 +24,57 @@ try {
 
     if ($postId <= 0) fail("Thiếu post_id");
     if ($parentId <= 0) fail("Thiếu parent_id");
-    if ($content === "") fail("Nội dung trống");
+    if ($content === "" && empty($_FILES['image']['name'])) fail("Nội dung trống hoặc chưa chọn ảnh");
+
+    // 🟢 XỬ LÝ UPLOAD ẢNH NẾU CÓ
+    $imageURL = '';
+    $hasImage = 0;
+    $imageFileName = '';
+    $imageWidth = 0;
+    $imageHeight = 0;
+    
+    if (isset($_FILES['image']) && $_FILES['image']['error'] === 0) {
+        $allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+        $fileType = $_FILES['image']['type'];
+        
+        if (!in_array($fileType, $allowedTypes)) {
+            fail("Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)");
+        }
+        
+        // Kiểm tra kích thước file (tối đa 5MB)
+        $maxSize = 5 * 1024 * 1024; // 5MB
+        if ($_FILES['image']['size'] > $maxSize) {
+            fail("Kích thước ảnh tối đa 5MB");
+        }
+        
+        // Tạo tên file an toàn
+        $originalName = $_FILES['image']['name'];
+        $extension = pathinfo($originalName, PATHINFO_EXTENSION);
+        $safeFileName = time() . '_' . $uid . '_' . uniqid() . '.' . $extension;
+        
+        // Đường dẫn upload
+        $uploadDir = '../../../../uploads/comments/';
+        if (!file_exists($uploadDir)) {
+            mkdir($uploadDir, 0777, true);
+        }
+        
+        $uploadPath = $uploadDir . $safeFileName;
+        
+        if (move_uploaded_file($_FILES['image']['tmp_name'], $uploadPath)) {
+            $imageURL = '/uploads/comments/' . $safeFileName;
+            $imageFileName = $originalName;
+            $hasImage = 1;
+            
+            // Lấy kích thước ảnh
+            $imageInfo = getimagesize($uploadPath);
+            if ($imageInfo) {
+                $imageWidth = $imageInfo[0];
+                $imageHeight = $imageInfo[1];
+            }
+        } else {
+            fail("Không thể upload ảnh");
+        }
+    }
 
     // 1. Lấy thông tin comment cha
     $sql = "SELECT c.CommentID, c.UserID, u.Username, u.FullName 
@@ -63,13 +113,28 @@ try {
         ];
     }
     
-    // 3. Thêm comment mới
+    // 3. Thêm comment mới (CÓ ẢNH)
     $ins = $conn->prepare("
-        INSERT INTO CommunityComment (PostID, UserID, ParentCommentID, Content)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO CommunityComment 
+        (PostID, UserID, ParentCommentID, Content, ImageURL, HasImage, ImageFileName, ImageWidth, ImageHeight)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
-    $ins->bind_param("iiis", $postId, $uid, $parentId, $processedContent);
-    $ins->execute();
+    $ins->bind_param("iiissisii", 
+        $postId, 
+        $uid, 
+        $parentId, 
+        $processedContent, 
+        $imageURL, 
+        $hasImage, 
+        $imageFileName,
+        $imageWidth,
+        $imageHeight
+    );
+    
+    if (!$ins->execute()) {
+        fail("Không thể thêm comment: " . $conn->error);
+    }
+    
     $newId = $ins->insert_id;
     
     // 4. Cập nhật số comment trong post
@@ -131,15 +196,20 @@ try {
     $usr->execute();
     $u = $usr->get_result()->fetch_assoc();
     
-    // 7. Lấy thời gian tạo
-    $timeSql = $conn->prepare("SELECT CreatedAt FROM CommunityComment WHERE CommentID = ?");
-    $timeSql->bind_param("i", $newId);
-    $timeSql->execute();
-    $rowTime = $timeSql->get_result()->fetch_assoc();
-    $createdAt = $rowTime['CreatedAt'] ?? date("Y-m-d H:i:s");
+    // 7. Lấy thông tin đầy đủ của comment mới
+    $commentSql = $conn->prepare("
+        SELECT CreatedAt, ImageURL, HasImage, ImageFileName, ImageWidth, ImageHeight
+        FROM CommunityComment 
+        WHERE CommentID = ?
+    ");
+    $commentSql->bind_param("i", $newId);
+    $commentSql->execute();
+    $commentRow = $commentSql->get_result()->fetch_assoc();
     
-    // 8. Trả kết quả
-    echo json_encode([
+    $createdAt = $commentRow['CreatedAt'] ?? date("Y-m-d H:i:s");
+    
+    // 8. Trả kết quả với thông tin ảnh
+    $response = [
         "success" => true,
         "comment" => [
             "CommentID" => $newId,
@@ -147,6 +217,11 @@ try {
             "ParentCommentID" => $parentId,
             "Content" => $processedContent,
             "CreatedAt" => $createdAt,
+            "ImageURL" => $commentRow['ImageURL'] ?? '',
+            "HasImage" => (int)($commentRow['HasImage'] ?? 0),
+            "ImageFileName" => $commentRow['ImageFileName'] ?? '',
+            "ImageWidth" => (int)($commentRow['ImageWidth'] ?? 0),
+            "ImageHeight" => (int)($commentRow['ImageHeight'] ?? 0),
             "user" => [
                 "UserID" => (int)$u['UserID'],
                 "FullName" => $u['FullName'],
@@ -162,9 +237,12 @@ try {
             "ReplyCount" => 0,
             "mentioned_user" => $taggedUsers[0] ?? null
         ]
-    ], JSON_UNESCAPED_UNICODE);
+    ];
+    
+    echo json_encode($response, JSON_UNESCAPED_UNICODE);
     
 } catch (Throwable $e) {
     error_log("Reply error: " . $e->getMessage());
     fail("Lỗi hệ thống: " . $e->getMessage(), 500);
 }
+?>

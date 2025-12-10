@@ -2556,6 +2556,16 @@ async function loadComments(postId, mode = "hot") {
 
         renderCommentsForPost(postId, list, mode);
         wrap.dataset.loaded = "1";
+        
+        // 🟢 QUAN TRỌNG: Thay thế form comment cũ bằng form mới
+        const oldForm = wrap.querySelector('.comment-form');
+        if (oldForm) {
+            oldForm.remove();
+        }
+        
+        // Thêm form comment mới với nút upload ảnh
+        wrap.insertAdjacentHTML('beforeend', renderCommentForm(postId));
+        
     } catch (err) {
         listEl.innerHTML = `<p class="comment-error">${escapeHtml(err.message)}</p>`;
     }
@@ -5236,6 +5246,95 @@ function addReportButtons() {
             }
         }
     });
+}
+// =============================================
+// 🟢 HÀM RENDER FORM COMMENT VỚI UPLOAD ẢNH
+// =============================================
+function renderCommentForm(postId) {
+    return `
+    <form class="comment-form" onsubmit="submitCommentWithImage(event, ${postId})">
+        <div class="comment-input-wrapper">
+            <input type="text" name="comment" placeholder="Viết bình luận..." autocomplete="off">
+            
+            <button type="button" class="comment-add-image-btn" 
+                    onclick="document.getElementById('comment-image-input-${postId}').click()"
+                    title="Thêm ảnh">
+                <span class="material-icons" style="font-size:20px;">image</span>
+            </button>
+            
+            <input type="file" 
+                   id="comment-image-input-${postId}" 
+                   class="comment-image-input" 
+                   accept="image/*" 
+                   style="display:none;"
+                   onchange="handleCommentImageUpload(${postId}, this)">
+        </div>
+        
+        <div class="image-preview-container" id="comment-preview-${postId}" style="display:none; margin-top:8px;"></div>
+        
+        <button type="submit" class="comment-send-btn">
+            <span class="material-icons">send</span>
+        </button>
+    </form>`;
+}
+
+// =============================================
+// 🟢 HÀM XỬ LÝ UPLOAD ẢNH COMMENT
+// =============================================
+// =============================================
+// 🟢 HÀM XỬ LÝ UPLOAD ẢNH CHO COMMENT
+// =============================================
+function handleCommentImageUpload(postId, input) {
+    console.log('🟡 Uploading image for comment:', postId);
+    
+    if (input.files && input.files[0]) {
+        const file = input.files[0];
+        
+        // Kiểm tra kích thước (5MB)
+        if (file.size > 5 * 1024 * 1024) {
+            alert('Kích thước ảnh tối đa 5MB');
+            input.value = '';
+            return;
+        }
+        
+        // Kiểm tra loại file
+        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+        if (!allowedTypes.includes(file.type)) {
+            alert('Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)');
+            input.value = '';
+            return;
+        }
+        
+        // Hiển thị preview
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const previewContainer = document.getElementById(`comment-preview-${postId}`);
+            if (previewContainer) {
+                previewContainer.innerHTML = `
+                    <div class="image-preview">
+                        <img src="${e.target.result}" alt="Preview">
+                        <button type="button" class="remove-image-btn" 
+                                onclick="removeCommentImagePreview(${postId})">
+                            <span style="font-size:14px;font-weight:bold;">×</span>
+                        </button>
+                    </div>
+                    <div class="image-file-name" title="${file.name}">
+                        ${file.name.length > 20 ? file.name.substring(0, 20) + '...' : file.name}
+                    </div>
+                `;
+                previewContainer.style.display = 'flex';
+                
+                // Kích hoạt nút gửi
+                const sendBtn = document.querySelector(`#comments-${postId} .comment-send-btn`);
+                if (sendBtn) {
+                    sendBtn.classList.add('active');
+                }
+            }
+        };
+        reader.readAsDataURL(file);
+        
+        console.log('✅ Image selected:', file.name);
+    }
 }
 // Hàm helper để kiểm tra ban trước khi đăng bài
 async function checkBanBeforePost() {
