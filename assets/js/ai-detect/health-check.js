@@ -420,12 +420,14 @@ function renderResults(data) {
     // Gemini + Chat
     html += `
     <div class="gemini-section">
+        ${count > 0 ? `
         <button class="btn-gemini" onclick="getGeminiAdvice()">
             <span class="material-icons-round">auto_awesome</span>
             Lập phác đồ điều trị
         </button>
 
         <div id="gemini-advice-box" class="gemini-result-box"></div>
+        ` : ''}
 
         <div class="chat-container">
             <div class="chat-header">
@@ -816,25 +818,53 @@ async function loadKoiList() {
 
 function selectFish(id, name, img) {
     currentFishId = id;
-
     closeModal("select-fish-modal");
 
+    // --- Cập nhật thông tin cá trên giao diện ---
     const card = document.getElementById("fish-context-card");
     const nameEl = document.getElementById("fish-name-display");
     const avatar = document.getElementById("fish-avatar");
     const hiddenInput = document.getElementById("current-fish-id");
-    const selectBtn = document.getElementById("btn-select-fish");
 
     if (card) card.style.display = "flex";
     if (nameEl) nameEl.textContent = name;
     if (avatar) avatar.src = img || "https://placehold.co/100";
     if (hiddenInput) hiddenInput.value = id;
-    if (selectBtn) selectBtn.style.display = "none";
 
-    const saveBtn = document.getElementById("save-result-btn");
-    if (saveBtn) saveBtn.style.display = "flex";
+    // --- RESET HOÀN TOÀN GIAO DIỆN CŨ ---
+    const resultSection = document.getElementById("result-section");
+    const emptyState = document.getElementById("empty-state");
+    const previewBox = document.getElementById("preview-box");
+    const dropZone = document.getElementById("drop-zone");
+    const tipsBox = document.getElementById("tips-box");
+    const fileInput = document.getElementById("image-input");
+    const diseaseWidget = document.getElementById("disease-widget");
+    const badge = document.getElementById("status-badge");
+    const submitBtn = document.getElementById("submit-btn");
 
-    showCustomModal("success", "Đã chọn cá", `Đang khám cho: ${name}`);
+    // Clear old results
+    if (resultSection) resultSection.innerHTML = "";
+    if (emptyState) emptyState.style.display = "block";
+
+    // Reset upload UI
+    if (previewBox) previewBox.style.display = "none";
+    if (dropZone) dropZone.style.display = "flex";
+    if (tipsBox) tipsBox.style.display = "block";
+    if (fileInput) fileInput.value = "";
+
+    // Reset status badge
+    if (badge) {
+        badge.className = "status-badge status-empty";
+        badge.textContent = "Chờ dữ liệu";
+    }
+
+    // Show default disease tips
+    if (diseaseWidget) diseaseWidget.style.display = "block";
+
+    // Disable analyze button (no image yet)
+    if (submitBtn) submitBtn.disabled = true;
+
+    showCustomModal("success", "Đã chọn cá", `Bạn đang khám cho: ${name}`);
 }
 
 function clearFishSelection() {
@@ -850,7 +880,40 @@ function clearFishSelection() {
     if (saveBtn) saveBtn.style.display = "none";
     if (selectBtn) selectBtn.style.display = "inline-flex";
 
-    showCustomModal("info", "Đã bỏ chọn", "Kết quả phân tích sẽ không được lưu vào hồ sơ cá nào.");
+    // --- RESET UI Y NHƯ CHỌN CÁ MỚI ---
+    const resultSection = document.getElementById("result-section");
+    const emptyState = document.getElementById("empty-state");
+    const previewBox = document.getElementById("preview-box");
+    const dropZone = document.getElementById("drop-zone");
+    const tipsBox = document.getElementById("tips-box");
+    const fileInput = document.getElementById("image-input");
+    const diseaseWidget = document.getElementById("disease-widget");
+    const badge = document.getElementById("status-badge");
+    const submitBtn = document.getElementById("submit-btn");
+
+    // Xóa kết quả cũ
+    if (resultSection) resultSection.innerHTML = "";
+    if (emptyState) emptyState.style.display = "block";
+
+    // Reset upload
+    if (previewBox) previewBox.style.display = "none";
+    if (dropZone) dropZone.style.display = "flex";
+    if (tipsBox) tipsBox.style.display = "block";
+    if (fileInput) fileInput.value = "";
+
+    // Reset badge
+    if (badge) {
+        badge.className = "status-badge status-empty";
+        badge.textContent = "Chờ dữ liệu";
+    }
+
+    // Reset widget
+    if (diseaseWidget) diseaseWidget.style.display = "block";
+
+    // Disable button
+    if (submitBtn) submitBtn.disabled = true;
+
+    showCustomModal("info", "Đã bỏ chọn cá", "Hệ thống đã quay về trạng thái ban đầu.");
 }
 
 function initFishSelection() {
