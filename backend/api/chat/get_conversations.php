@@ -4,26 +4,25 @@ require_once '../../../includes/db.php';
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-// 1. Kiểm tra đăng nhập
 if (!isset($_SESSION['userid'])) { 
     echo json_encode(['status' => 'error', 'message' => 'Unauthorized']); 
     exit; 
 }
 
-$userId = $_SESSION['userid'];
-$role   = isset($_SESSION['role']) ? $_SESSION['role'] : 'Customer';
+$userId = (int)$_SESSION['userid'];
+$role = isset($_SESSION['role']) ? $_SESSION['role'] : 'Customer';
 
-// 2. Chuẩn bị câu SQL dựa trên Role (Bảo mật: Prepared Statement)
-// Nếu là Shop: Lấy danh sách Khách hàng đã chat
+// Query linh động theo Role
 if ($role === 'Shop' || $role === 'Admin') {
-    $sql = "SELECT c.*, u.FullName AS PartnerName, u.AvatarURL AS PartnerAvatar, u.UserID AS PartnerID
+    $sql = "SELECT c.ConversationID, c.CustomerID AS PartnerID, c.LastMessage, c.LastMessageAt, c.UnreadCountShop AS UnreadCount,
+            u.FullName AS PartnerName, u.AvatarURL AS PartnerAvatar
             FROM Conversations c
             JOIN Users u ON c.CustomerID = u.UserID
             WHERE c.ShopID = ?
             ORDER BY c.LastMessageAt DESC";
 } else {
-    // Nếu là Khách: Lấy danh sách Shop đã chat
-    $sql = "SELECT c.*, u.FullName AS PartnerName, u.AvatarURL AS PartnerAvatar, u.UserID AS PartnerID
+    $sql = "SELECT c.ConversationID, c.ShopID AS PartnerID, c.LastMessage, c.LastMessageAt, c.UnreadCountCus AS UnreadCount,
+            u.FullName AS PartnerName, u.AvatarURL AS PartnerAvatar
             FROM Conversations c
             JOIN Users u ON c.ShopID = u.UserID
             WHERE c.CustomerID = ?
@@ -32,20 +31,36 @@ if ($role === 'Shop' || $role === 'Admin') {
 
 try {
     $stmt = $conn->prepare($sql);
-    if (!$stmt) { throw new Exception("Prepare failed: " . $conn->error); }
-    
     $stmt->bind_param("i", $userId);
     $stmt->execute();
     $result = $stmt->get_result();
 
     $data = [];
+    $now = new DateTime();
+
     while ($row = $result->fetch_assoc()) {
         // Xử lý hiển thị thời gian
-        $row['TimeAgo'] = time_elapsed_string($row['LastMessageAt']);
-        // Xử lý avatar mặc định nếu null
-        if (empty($row['PartnerAvatar'])) {
-            $row['PartnerAvatar'] = '/HeThongChamSocCaKoi/assets/images/default-avatar.png';
+        $msgTime = new DateTime($row['LastMessageAt']);
+        $diff = $now->diff($msgTime);
+        
+        if ($diff->d > 0) $row['TimeAgo'] = $diff->d . ' ngày trước';
+        else if ($diff->h > 0) $row['TimeAgo'] = $diff->h . ' giờ trước';
+        else if ($diff->i > 0) $row['TimeAgo'] = $diff->i . ' phút trước';
+        else $row['TimeAgo'] = 'Vừa xong';
+
+        // --- FIX LỖI AVATAR 404 ---
+        // Nếu có Avatar nhưng đường dẫn không bắt đầu bằng 'http' (link ngoài) hoặc '/' (tuyệt đối)
+        if (!empty($row['PartnerAvatar'])) {
+            $avatar = $row['PartnerAvatar'];
+            if (strpos($avatar, 'http') !== 0 && $avatar[0] !== '/') {
+                // Thêm dấu / vào đầu để thành đường dẫn tuyệt đối từ root
+                $row['PartnerAvatar'] = '/' . $avatar;
+            }
+        } else {
+            // Fallback avatar mặc định
+            $row['PartnerAvatar'] = '/HeThongChamSocCaKoi/assets/images/\logo_koi6.png'; 
         }
+
         $data[] = $row;
     }
     
@@ -54,18 +69,5 @@ try {
 } catch (Exception $e) {
     http_response_code(500);
     echo json_encode(['error' => $e->getMessage()]);
-}
-
-// Helper function: Tính thời gian trôi qua
-function time_elapsed_string($datetime, $full = false) {
-    if (!$datetime) return '';
-    $now = new DateTime;
-    $ago = new DateTime($datetime);
-    $diff = $now->diff($ago);
-
-    if ($diff->d > 0) return $diff->d . ' ngày trước';
-    if ($diff->h > 0) return $diff->h . ' giờ trước';
-    if ($diff->i > 0) return $diff->i . ' phút trước';
-    return 'Vừa xong';
 }
 ?>

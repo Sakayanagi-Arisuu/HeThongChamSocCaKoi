@@ -5,30 +5,34 @@ session_start();
 header('Content-Type: application/json; charset=utf-8');
 
 if (!isset($_SESSION['userid']) || !isset($_GET['partner_id'])) { 
-    echo json_encode([]); exit; 
+    echo json_encode([]); 
+    exit; 
 }
 
-$userId = $_SESSION['userid'];
+$userId = (int)$_SESSION['userid'];
 $partnerId = (int)$_GET['partner_id'];
-$role = isset($_SESSION['role']) ? $_SESSION['role'] : 'Customer';
 
-// Xác định ShopID và CustomerID dựa trên role hiện tại
-if ($role === 'Shop' || $role === 'Admin') {
+// --- FIX LOGIC ROLE ---
+$role = isset($_SESSION['role']) ? $_SESSION['role'] : 'Customer';
+$isShopOrAdmin = (strcasecmp($role, 'Shop') === 0 || strcasecmp($role, 'Admin') === 0);
+
+if ($isShopOrAdmin) {
     $shopId = $userId;
     $cusId  = $partnerId;
+    $myUnreadCol = 'UnreadCountShop';
 } else {
     $shopId = $partnerId;
     $cusId  = $userId;
+    $myUnreadCol = 'UnreadCountCus';
 }
 
-// 1. Tìm ConversationID (Prepared Statement)
+// 1. Tìm ConversationID
 $stmt = $conn->prepare("SELECT ConversationID FROM Conversations WHERE ShopID = ? AND CustomerID = ? LIMIT 1");
 $stmt->bind_param("ii", $shopId, $cusId);
 $stmt->execute();
 $res = $stmt->get_result();
 
 if ($res->num_rows === 0) { 
-    // Chưa có hội thoại -> Trả về mảng rỗng
     echo json_encode([]); 
     exit; 
 }
@@ -36,26 +40,50 @@ if ($res->num_rows === 0) {
 $convId = $res->fetch_assoc()['ConversationID'];
 $stmt->close();
 
-// 2. Lấy danh sách tin nhắn
-$stmtMsg = $conn->prepare("SELECT * FROM Messages WHERE ConversationID = ? ORDER BY CreatedAt ASC");
+// 2. Reset Unread
+$conn->query("UPDATE Conversations SET $myUnreadCol = 0 WHERE ConversationID = $convId");
+
+// 3. Lấy tin nhắn (Kèm Attachment)
+$sql = "SELECT m.*, 
+        a.AttachmentID, a.FileName, a.FilePath, a.FileType 
+        FROM Messages m
+        LEFT JOIN Attachments a ON m.MessageID = a.MessageID
+        WHERE m.ConversationID = ? 
+        ORDER BY m.CreatedAt ASC, a.AttachmentID ASC";
+
+$stmtMsg = $conn->prepare($sql);
 $stmtMsg->bind_param("i", $convId);
 $stmtMsg->execute();
 $result = $stmtMsg->get_result();
 
 $messages = [];
+$tempMsgMap = [];
+
 while ($row = $result->fetch_assoc()) {
-    $row['is_me'] = ($row['SenderID'] == $userId);
-    $messages[] = $row;
-}
-$stmtMsg->close();
+    $msgId = $row['MessageID'];
+    
+    if (!isset($tempMsgMap[$msgId])) {
+        $tempMsgMap[$msgId] = [
+            'MessageID' => $row['MessageID'],
+            'SenderID' => $row['SenderID'],
+            'Content' => $row['Content'],
+            'CreatedAt' => $row['CreatedAt'],
+            'is_me' => ($row['SenderID'] == $userId),
+            'IsRecalled' => $row['IsRecalled'] ?? 0,
+            'MsgType' => $row['MsgType'],
+            'Attachments' => []
+        ];
+    }
 
-// 3. Đánh dấu đã đọc (Chạy ngầm, không cần chờ kết quả trả về cho client)
-// Nếu mình là Shop -> Xóa UnreadCount của Shop
-if ($role === 'Shop' || $role === 'Admin') {
-    $conn->query("UPDATE Conversations SET UnreadCountShop = 0 WHERE ConversationID = $convId");
-} else {
-    $conn->query("UPDATE Conversations SET UnreadCountCus = 0 WHERE ConversationID = $convId");
+    if ($row['AttachmentID']) {
+        $tempMsgMap[$msgId]['Attachments'][] = [
+            'id' => $row['AttachmentID'],
+            'name' => $row['FileName'],
+            'url' => $row['FilePath'],
+            'type' => $row['FileType']
+        ];
+    }
 }
 
-echo json_encode($messages);
+echo json_encode(array_values($tempMsgMap));
 ?>

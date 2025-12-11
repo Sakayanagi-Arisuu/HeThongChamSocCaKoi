@@ -7,7 +7,6 @@ if (!isset($_SESSION['username'])) {
 $page_title = "Cộng đồng Koi";
 include '../../includes/header.php';
 $active_menu = 'community';
-include '../../includes/navbar.php';
 ?>
 <!-- Fonts -->
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Icons&display=swap" rel="stylesheet">

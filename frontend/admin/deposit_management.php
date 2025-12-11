@@ -52,7 +52,6 @@ $result = $conn->query($sql);
 
 $page_title = "Quản lý Ký quỹ";
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 
 <!-- Import FontAwesome -->

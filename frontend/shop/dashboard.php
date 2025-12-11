@@ -6,16 +6,105 @@ require_once '../../includes/check_login.php';
 
 // Chỉ cho phép Shop truy cập
 if ($_SESSION['role'] !== 'Shop') {
+    // Nếu là request AJAX mà không có quyền -> trả lỗi JSON
+    if (isset($_GET['ajax'])) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Unauthorized']);
+        exit;
+    }
     header("Location: /HeThongChamSocCaKoi/index.php");
     exit;
 }
 
 $shopId = $_SESSION['userid'];
-$page_title = "Kênh Người Bán - Dashboard";
 
 // ====================================================
-// 1. THỐNG KÊ SỐ LIỆU TỔNG QUAN (CARD)
+// 1. XỬ LÝ DỮ LIỆU BIỂU ĐỒ (DÙNG CHUNG CHO CẢ LOAD TRANG VÀ AJAX)
 // ====================================================
+
+// Mặc định: 7 ngày gần nhất
+$default_start = date('Y-m-d', strtotime('-6 days'));
+$default_end = date('Y-m-d');
+
+// Lấy giá trị từ GET request
+// **Đã gõ lại các dòng này để loại bỏ ký tự trắng ẩn**
+$filter_start = isset($_GET['start_date']) && !empty($_GET['start_date']) ? $_GET['start_date'] : $default_start;
+$filter_end = isset($_GET['end_date']) && !empty($_GET['end_date']) ? $_GET['end_date'] : $default_end;
+
+// Đảm bảo ngày kết thúc không nhỏ hơn ngày bắt đầu
+if ($filter_start > $filter_end) {
+    $temp = $filter_start;
+    $filter_start = $filter_end;
+    $filter_end = $temp;
+}
+
+// Query dữ liệu biểu đồ
+$sqlChart = "
+    SELECT DATE(o.CompletedAt) as report_date, SUM(o.NetEarnings) as revenue
+    FROM Orders o
+    JOIN OrderDetail od ON o.OrderID = od.OrderID
+    JOIN Product p ON od.ProductID = p.ProductID
+    WHERE p.ShopID = ? 
+      AND o.Status = 'Completed' 
+      AND DATE(o.CompletedAt) BETWEEN ? AND ?
+    GROUP BY DATE(o.CompletedAt)
+    ORDER BY report_date ASC
+";
+
+$stmtC = $conn->prepare($sqlChart);
+$stmtC->bind_param("iss", $shopId, $filter_start, $filter_end);
+$stmtC->execute();
+$resultChart = $stmtC->get_result();
+
+$dbData = [];
+while ($row = $resultChart->fetch_assoc()) {
+    $dbData[$row['report_date']] = (float)$row['revenue'];
+}
+$stmtC->close();
+
+// Chuẩn bị dữ liệu đầy đủ cho các ngày (lấp đầy ngày trống bằng 0)
+$chartLabels = [];
+$chartData = [];
+
+$currentDate = new DateTime($filter_start);
+$endDateObj = new DateTime($filter_end);
+$endDateObj->modify('+1 day'); // Để vòng lặp bao gồm cả ngày cuối cùng
+
+$interval = DateInterval::createFromDateString('1 day');
+$period = new DatePeriod($currentDate, $interval, $endDateObj);
+
+// **Đã làm sạch hoàn toàn vòng lặp này để khắc phục lỗi line 77**
+foreach ($period as $dt) {
+    $dateKey = $dt->format("Y-m-d"); 
+    $displayDate = $dt->format("d/m"); 
+    
+    $chartLabels[] = $displayDate;
+    $chartData[] = isset($dbData[$dateKey]) ? $dbData[$dateKey] : 0;
+}
+
+$totalPeriodRevenue = array_sum($chartData);
+
+// ====================================================
+// 2. TRẢ VỀ JSON NẾU LÀ AJAX REQUEST (Không render HTML)
+// ====================================================
+if (isset($_GET['ajax']) && $_GET['ajax'] == 1) {
+    header('Content-Type: application/json');
+    echo json_encode([
+        'labels' => $chartLabels,
+        'data' => $chartData,
+        'totalRevenue' => $totalPeriodRevenue,
+        'formattedTotal' => number_format($totalPeriodRevenue, 0, ',', '.') . ' đ',
+        'startDate' => $filter_start,
+        'endDate' => $filter_end
+    ]);
+    exit; // Dừng thực thi PHP tại đây
+}
+
+// ====================================================
+// 3. NẾU KHÔNG PHẢI AJAX => LẤY DỮ LIỆU CARD & RENDER HTML
+// ====================================================
+
+$page_title = "Kênh Người Bán - Dashboard";
 
 // A. Tổng sản phẩm
 $stmtProd = $conn->prepare("SELECT COUNT(*) as total FROM Product WHERE ShopID = ?");
@@ -37,7 +126,7 @@ $stmtOrder->execute();
 $orderPendingCount = $stmtOrder->get_result()->fetch_assoc()['total'];
 $stmtOrder->close();
 
-// C. Số dư ví
+// C. Số dư ví (Giữ lại cho các tính năng khác, không dùng cho card "Doanh thu" nữa)
 $stmtWallet = $conn->prepare("SELECT AccountBalance FROM Users WHERE UserID = ?");
 $stmtWallet->bind_param("i", $shopId);
 $stmtWallet->execute();
@@ -51,42 +140,27 @@ $stmtVoucher->execute();
 $voucherCount = $stmtVoucher->get_result()->fetch_assoc()['total'];
 $stmtVoucher->close();
 
-// ====================================================
-// 2. CHUẨN BỊ DỮ LIỆU BIỂU ĐỒ (7 NGÀY GẦN NHẤT)
-// ====================================================
-
-$chartLabels = []; // Chứa ngày (vd: "29/11", "30/11")
-$chartData   = []; // Chứa doanh thu tương ứng
-
-// Lấy ngày hiện tại lùi về 6 ngày trước
-for ($i = 6; $i >= 0; $i--) {
-    $date = date('Y-m-d', strtotime("-$i days"));
-    $displayDate = date('d/m', strtotime("-$i days"));
-    
-    // Query tính tổng NetEarnings của đơn hàng HOÀN THÀNH trong ngày đó
-    // Lưu ý: Cần join để chắc chắn đơn thuộc Shop này
-    $sqlChart = "
-        SELECT SUM(o.NetEarnings) as revenue
-        FROM Orders o
-        JOIN OrderDetail od ON o.OrderID = od.OrderID
+// E. Tổng doanh thu tích lũy (Tổng doanh thu bán hàng - Gross Sales, không tính phí và ký quỹ)
+// Truy vấn tổng TotalAmount (giá trị đơn hàng) của các đơn hàng đã hoàn thành có sản phẩm của Shop này.
+$sqlCumulativeRevenue = "
+    SELECT COALESCE(SUM(o.TotalAmount), 0) as total_gross_revenue
+    FROM Orders o
+    WHERE o.OrderID IN (
+        SELECT DISTINCT od.OrderID
+        FROM OrderDetail od
         JOIN Product p ON od.ProductID = p.ProductID
-        WHERE p.ShopID = ? 
-          AND o.Status = 'Completed' 
-          AND DATE(o.CompletedAt) = ?
-    ";
-    
-    $stmtC = $conn->prepare($sqlChart);
-    $stmtC->bind_param("is", $shopId, $date);
-    $stmtC->execute();
-    $rev = $stmtC->get_result()->fetch_assoc()['revenue'] ?? 0;
-    $stmtC->close();
+        WHERE p.ShopID = ?
+    )
+    AND o.Status = 'Completed'
+";
+$stmtCumulativeRevenue = $conn->prepare($sqlCumulativeRevenue);
+$stmtCumulativeRevenue->bind_param("i", $shopId);
+$stmtCumulativeRevenue->execute();
+$totalCumulativeRevenue = $stmtCumulativeRevenue->get_result()->fetch_assoc()['total_gross_revenue'] ?? 0;
+$stmtCumulativeRevenue->close();
 
-    $chartLabels[] = $displayDate;
-    $chartData[]   = (float)$rev;
-}
 
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 
 <!-- Thư viện Chart.js -->
@@ -106,15 +180,10 @@ include '../../includes/navbar.php';
 
     /* Banner */
     .welcome-banner {
-        background: white;
-        padding: 25px;
-        border-radius: 12px;
-        margin-bottom: 25px;
+        background: white; padding: 25px; border-radius: 12px; margin-bottom: 25px;
         border-left: 5px solid var(--primary-blue);
         box-shadow: 0 2px 10px rgba(0,0,0,0.03);
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
+        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
     }
     .welcome-text h1 { margin: 0; font-size: 1.5rem; color: var(--text-dark); }
     .welcome-text p { margin: 5px 0 0; color: var(--text-gray); }
@@ -141,14 +210,29 @@ include '../../includes/navbar.php';
     .card-value { font-size: 1.8rem; font-weight: 700; color: var(--text-dark); margin-top: 5px; }
     .card-link { font-size: 0.85rem; color: var(--primary-blue); font-weight: 600; margin-top: auto; }
 
-    /* Chart Section */
+    /* Chart Section & Filter */
     .chart-section {
         background: white; border-radius: 12px; padding: 25px;
         border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(0,0,0,0.03);
         margin-bottom: 30px;
     }
-    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-    .chart-header h3 { margin: 0; color: var(--text-dark); font-size: 1.2rem; }
+    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
+    .chart-info h3 { margin: 0; color: var(--text-dark); font-size: 1.2rem; }
+    .chart-info span { font-size: 0.9rem; color: var(--text-gray); }
+
+    /* Filter Form Styles */
+    .filter-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .filter-group { display: flex; align-items: center; gap: 5px; }
+    .form-control-sm { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; }
+    .btn-filter { background: var(--primary-blue); color: white; border: none; padding: 6px 15px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: 0.2s; }
+    .btn-filter:hover { background: #0284c7; }
+    .btn-filter:disabled { opacity: 0.7; cursor: not-allowed; }
+    
+    .quick-filters a {
+        padding: 5px 10px; font-size: 0.85rem; background: #f1f5f9; color: var(--text-dark);
+        text-decoration: none; border-radius: 5px; margin-right: 5px; transition: 0.2s; cursor: pointer;
+    }
+    .quick-filters a:hover, .quick-filters a.active { background: #e0f2fe; color: #0284c7; font-weight: 600; }
 
     /* Quick Actions */
     .quick-actions h3 { color: var(--text-dark); font-size: 1.2rem; margin-bottom: 15px; }
@@ -162,6 +246,9 @@ include '../../includes/navbar.php';
 
     @media (max-width: 768px) {
         .dashboard-grid { grid-template-columns: 1fr; }
+        .chart-header { flex-direction: column; align-items: flex-start; }
+        .filter-form { width: 100%; }
+        .form-control-sm { width: 100%; }
     }
 </style>
 
@@ -171,9 +258,9 @@ include '../../includes/navbar.php';
     <div class="welcome-banner">
         <div class="welcome-text">
             <h1>👋 Xin chào, Shop <?= htmlspecialchars($_SESSION['username']) ?>!</h1>
-            <p>Đây là tổng quan tình hình kinh doanh của bạn hôm nay.</p>
+            <p>Quản lý hiệu quả, kinh doanh phát đạt.</p>
         </div>
-        <div class="date-badge">📅 <?= date('d/m/Y') ?></div>
+        <div class="date-badge">📅 Hôm nay: <?= date('d/m/Y') ?></div>
     </div>
 
     <!-- 4 Cards Thống kê -->
@@ -189,11 +276,12 @@ include '../../includes/navbar.php';
             <div class="card-link">Xử lý ngay &rarr;</div>
         </a>
 
+        <!-- CARD DOANH THU TÍCH LŨY (Tổng doanh thu bán hàng) -->
         <a href="wallet.php" class="dash-card card-wallet">
             <div class="card-top">
                 <div>
-                    <div class="card-title">Doanh thu khả dụng</div>
-                    <div class="card-value"><?= number_format($walletBalance, 0, ',', '.') ?> <span style="font-size:1rem">đ</span></div>
+                    <div class="card-title">Doanh thu tích lũy</div>
+                    <div class="card-value"><?= number_format($totalCumulativeRevenue, 0, ',', '.') ?> <span style="font-size:1rem">đ</span></div>
                 </div>
                 <div class="card-icon">💰</div>
             </div>
@@ -223,12 +311,40 @@ include '../../includes/navbar.php';
         </a>
     </div>
 
-    <!-- BIỂU ĐỒ DOANH THU (CHART) -->
+    <!-- BIỂU ĐỒ DOANH THU CÓ BỘ LỌC -->
     <div class="chart-section">
         <div class="chart-header">
-            <h3>📈 Biểu đồ doanh thu (7 ngày gần nhất)</h3>
-            <small style="color:var(--text-gray)">Đơn vị: VNĐ</small>
+            <div class="chart-info">
+                <h3>📈 Biểu đồ doanh thu</h3>
+                <span>Tổng thu giai đoạn: <strong id="totalRevenueDisplay" style="color:var(--primary-blue)"><?= number_format($totalPeriodRevenue, 0, ',', '.') ?> đ</strong></span>
+            </div>
+
+            <!-- Form Lọc AJAX -->
+            <div style="display: flex; flex-direction: column; gap: 5px; align-items: flex-end;">
+                <div class="quick-filters">
+                    <?php 
+                        $today = date('Y-m-d');
+                        $last7 = date('Y-m-d', strtotime('-6 days'));
+                        $last30 = date('Y-m-d', strtotime('-29 days'));
+                        $startMonth = date('Y-m-01');
+                    ?>
+                    <!-- Dùng onclick để gọi JS thay vì href -->
+                    <a onclick="loadChartData('<?= $last7 ?>', '<?= $today ?>', this)" class="<?= ($filter_start == $last7) ? 'active' : '' ?>">7 ngày</a>
+                    <a onclick="loadChartData('<?= $last30 ?>', '<?= $today ?>', this)" class="<?= ($filter_start == $last30) ? 'active' : '' ?>">30 ngày</a>
+                    <a onclick="loadChartData('<?= $startMonth ?>', '<?= $today ?>', this)" class="<?= ($filter_start == $startMonth) ? 'active' : '' ?>">Tháng này</a>
+                </div>
+                
+                <form id="filterForm" class="filter-form">
+                    <div class="filter-group">
+                        <input type="date" id="inputStart" name="start_date" class="form-control-sm" value="<?= $filter_start ?>" required>
+                        <span>-</span>
+                        <input type="date" id="inputEnd" name="end_date" class="form-control-sm" value="<?= $filter_end ?>" required>
+                    </div>
+                    <button type="submit" id="btnFilter" class="btn-filter">Lọc</button>
+                </form>
+            </div>
         </div>
+        
         <div style="position: relative; height: 350px; width: 100%">
             <canvas id="revenueChart"></canvas>
         </div>
@@ -255,28 +371,30 @@ include '../../includes/navbar.php';
 
 </div>
 
-<!-- Script vẽ biểu đồ -->
+<!-- Script vẽ biểu đồ và xử lý AJAX -->
 <script>
     const ctx = document.getElementById('revenueChart').getContext('2d');
     
-    // Dữ liệu từ PHP
-    const labels = <?= json_encode($chartLabels) ?>;
-    const data   = <?= json_encode($chartData) ?>;
+    // Dữ liệu ban đầu từ PHP
+    let initialLabels = <?= json_encode($chartLabels) ?>;
+    let initialData   = <?= json_encode($chartData) ?>;
 
-    new Chart(ctx, {
-        type: 'line', // Có thể đổi thành 'bar' nếu thích biểu đồ cột
+    // Khởi tạo Chart
+    let revenueChart = new Chart(ctx, {
+        type: 'line', 
         data: {
-            labels: labels,
+            labels: initialLabels,
             datasets: [{
-                label: 'Doanh thu thực nhận (Sau khi trừ phí)',
-                data: data,
+                label: 'Doanh thu (VNĐ)',
+                data: initialData,
                 borderColor: '#0ea5e9',
                 backgroundColor: 'rgba(14, 165, 233, 0.1)',
                 borderWidth: 3,
                 pointBackgroundColor: '#fff',
                 pointBorderColor: '#0ea5e9',
-                pointRadius: 5,
-                tension: 0.4, // Làm mềm đường cong
+                pointRadius: 4,
+                pointHoverRadius: 6,
+                tension: 0.3,
                 fill: true
             }]
         },
@@ -313,6 +431,66 @@ include '../../includes/navbar.php';
                 }
             }
         }
+    });
+
+    // === HÀM GỌI AJAX CẬP NHẬT BIỂU ĐỒ ===
+    function loadChartData(start, end, btnElement = null) {
+        // Hiệu ứng loading nút bấm (nếu có)
+        const btnFilter = document.getElementById('btnFilter');
+        btnFilter.textContent = '...';
+        btnFilter.disabled = true;
+
+        // Cập nhật giá trị vào ô input nếu gọi từ nút quick filter
+        document.getElementById('inputStart').value = start;
+        document.getElementById('inputEnd').value = end;
+
+        // Gọi AJAX về chính file này với tham số ajax=1
+        fetch(`dashboard.php?ajax=1&start_date=${start}&end_date=${end}`)
+            .then(response => {
+                if (!response.ok) throw new Error('Network response was not ok');
+                return response.json();
+            })
+            .then(data => {
+                // 1. Cập nhật dữ liệu biểu đồ
+                revenueChart.data.labels = data.labels;
+                revenueChart.data.datasets[0].data = data.data;
+                revenueChart.update();
+
+                // 2. Cập nhật số tổng tiền
+                document.getElementById('totalRevenueDisplay').innerText = data.formattedTotal;
+
+                // 3. Cập nhật trạng thái Active cho các nút Quick Filter
+                if (btnElement) {
+                    document.querySelectorAll('.quick-filters a').forEach(a => a.classList.remove('active'));
+                    btnElement.classList.add('active');
+                } else {
+                    // Nếu gọi từ form custom, xóa active khỏi các nút quick
+                    document.querySelectorAll('.quick-filters a').forEach(a => a.classList.remove('active'));
+                }
+
+                // 4. Cập nhật URL (Optional - để reload trang vẫn giữ nguyên filter)
+                const url = new URL(window.location);
+                url.searchParams.set('start_date', start);
+                url.searchParams.set('end_date', end);
+                window.history.pushState({}, '', url);
+            })
+            .catch(error => {
+                console.error('Lỗi khi tải dữ liệu:', error);
+                // Thay alert() bằng modal custom nếu có, hoặc log lỗi
+                // alert('Có lỗi xảy ra khi tải dữ liệu biểu đồ.'); 
+            })
+            .finally(() => {
+                btnFilter.textContent = 'Lọc';
+                btnFilter.disabled = false;
+            });
+    }
+
+    // Xử lý sự kiện submit form (để không reload trang)
+    document.getElementById('filterForm').addEventListener('submit', function(e) {
+        e.preventDefault(); // Chặn reload
+        const start = document.getElementById('inputStart').value;
+        const end = document.getElementById('inputEnd').value;
+        loadChartData(start, end);
     });
 </script>
 

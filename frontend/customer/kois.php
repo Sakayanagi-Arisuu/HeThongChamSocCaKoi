@@ -9,7 +9,6 @@ if (!isset($_SESSION['username']))
 }
 $page_title = "Quản Lý Cá Koi";
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 
 <!-- LIBRARY -->

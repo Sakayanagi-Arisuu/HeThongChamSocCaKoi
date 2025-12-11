@@ -47,7 +47,6 @@ $result = $conn->query($sql);
 <?php 
 $page_title = "Admin - Xử lý tranh chấp";
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 
 <style>

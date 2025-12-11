@@ -34,7 +34,6 @@ $transactions = $stmtTrans->get_result();
 <?php 
 $page_title = "Ví của Shop";
 include '../../includes/header.php';
-include '../../includes/navbar.php'; 
 ?>
 
 <style>

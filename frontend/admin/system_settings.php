@@ -31,7 +31,6 @@ while ($row = $result->fetch_assoc()) {
 
 $page_title = "Cấu hình hệ thống";
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 
 <!-- Import FontAwesome -->

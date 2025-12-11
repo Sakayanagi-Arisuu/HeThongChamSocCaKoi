@@ -5,7 +5,7 @@ require_once '../../../includes/db.php';
 require_once '../../../includes/check_login.php';
 
 $orderId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-$userId  = $_SESSION['userid'];
+$userId = $_SESSION['userid'];
 
 // 1. Lấy thông tin đơn hàng
 $sql = "SELECT * FROM Orders WHERE OrderID = ? AND UserID = ?";
@@ -54,11 +54,10 @@ if (
 
 $page_title = "Chi tiết đơn hàng #" . $orderId;
 include '../../../includes/header.php';
-include '../../../includes/navbar.php';
 ?>
 
 <style>
-    /* === Order Detail Styles === */
+    /* === Order Detail Styles (Đã loại bỏ Chat CSS) === */
     .order-detail-container { max-width: 900px; margin: 30px auto; padding: 0 15px; }
     .card { background: #fff; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); padding: 25px; margin-bottom: 20px; }
     .header-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 15px; margin-bottom: 20px; }
@@ -110,47 +109,6 @@ include '../../../includes/navbar.php';
     .close-modal { position: absolute; right: 20px; top: 15px; cursor: pointer; font-size: 24px; }
     .form-group { margin-bottom: 15px; }
     .form-group input, .form-group textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; }
-
-    /* === Chat Widget CSS === */
-    #chat-widget { position: fixed; bottom: 20px; right: 20px; z-index: 9999; font-family: sans-serif; }
-    
-    /* Nút mở chat tròn */
-    .chat-toggle-btn {
-        width: 60px; height: 60px; border-radius: 50%; background: #0ea5e9; color: white;
-        display: flex; align-items: center; justify-content: center; cursor: pointer;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.15); transition: transform 0.2s;
-    }
-    .chat-toggle-btn:hover { transform: scale(1.1); }
-
-    /* Khung Chat Chính */
-    .chat-window {
-        display: none; width: 350px; height: 450px; background: white;
-        border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.2);
-        flex-direction: column; overflow: hidden;
-        position: absolute; bottom: 70px; right: 0; border: 1px solid #e2e8f0;
-    }
-
-    /* Header */
-    .chat-header { background: #0ea5e9; color: white; padding: 12px; font-weight: bold; display: flex; justify-content: space-between; }
-    
-    /* Danh sách hội thoại (Inbox) */
-    .chat-inbox { flex: 1; overflow-y: auto; display: none; }
-    .chat-inbox.active { display: block; }
-    .conv-item { padding: 10px; border-bottom: 1px solid #f1f5f9; cursor: pointer; display: flex; align-items: center; gap: 10px; }
-    .conv-item:hover { background: #f8fafc; }
-    .conv-avatar { width: 40px; height: 40px; border-radius: 50%; background-color: #ddd; object-fit: cover; }
-    .unread-badge { background: red; color: white; font-size: 10px; padding: 2px 6px; border-radius: 10px; margin-left: auto; }
-
-    /* Nội dung tin nhắn */
-    .chat-messages { flex: 1; overflow-y: auto; padding: 10px; background: #f8fafc; display: flex; flex-direction: column; gap: 8px; }
-    .msg { max-width: 80%; padding: 8px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; }
-    .msg.me { align-self: flex-end; background: #0ea5e9; color: white; border-bottom-right-radius: 2px; }
-    .msg.them { align-self: flex-start; background: #e2e8f0; color: #334155; border-bottom-left-radius: 2px; }
-
-    /* Input Area */
-    .chat-input-area { padding: 10px; border-top: 1px solid #e2e8f0; display: flex; gap: 5px; }
-    .chat-input-area input { flex: 1; padding: 8px; border: 1px solid #cbd5e1; border-radius: 20px; outline: none; }
-    .chat-input-area button { background: #0ea5e9; color: white; border: none; padding: 0 15px; border-radius: 20px; cursor: pointer; }
 </style>
 
 <div class="order-detail-container">
@@ -170,9 +128,9 @@ include '../../../includes/navbar.php';
             
             <?php 
                 $statusLabel = $order['Status'];
-                if ($order['Status'] == 'Dispute')     $statusLabel = 'ĐANG KHIẾU NẠI';
+                if ($order['Status'] == 'Dispute')      $statusLabel = 'ĐANG KHIẾU NẠI';
                 if ($order['Status'] == 'AdminReview') $statusLabel = 'CHỜ ADMIN PHÁN QUYẾT';
-                if ($order['Status'] == 'Refunded')    $statusLabel = 'ĐÃ HOÀN TIỀN';
+                if ($order['Status'] == 'Refunded')     $statusLabel = 'ĐÃ HOÀN TIỀN';
             ?>
             <span class="status-badge status-<?= $order['Status'] ?>">
                 <?= $statusLabel ?>
@@ -181,7 +139,7 @@ include '../../../includes/navbar.php';
 
         <h3>Sản phẩm</h3>
         <?php foreach ($items as $item): 
-             $img = $item['ImageURL']
+            $img = $item['ImageURL']
                 ? (str_starts_with($item['ImageURL'], '/') ? $item['ImageURL'] : '/' . ltrim($item['ImageURL'], '/'))
                 : '/HeThongChamSocCaKoi/assets/images/default_product.png';
         ?>
@@ -245,7 +203,7 @@ include '../../../includes/navbar.php';
         <?php if (
             $order['Status'] == 'Dispute' ||
             $order['Status'] == 'AdminReview' ||
-            ($order['DisputeReason'] && ($order['Status'] == 'Refunded' || $order['Status'] == 'Completed'))
+            ($order['DisputeReason'] && ($order['Status'] == 'Completed' || $order['Status'] == 'Refunded'))
         ): ?>
             
             <div class="dispute-timeline">
@@ -352,43 +310,11 @@ include '../../../includes/navbar.php';
 </div>
 
 <!-- ============================================== -->
-<!-- 💬 CHAT WIDGET INTEGRATION (Đã nhúng) -->
+<!-- Nhúng Chat Widget từ file include riêng -->
 <!-- ============================================== -->
-<div id="chat-widget">
-    <!-- Nút mở -->
-    <div class="chat-toggle-btn" onclick="toggleChatWindow()">
-        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-    </div>
+<?php include_once '../../../includes/chat_widget_include.php'; ?>
 
-    <!-- Khung chat -->
-    <div class="chat-window" id="chat-window">
-        <div class="chat-header">
-            <span id="chat-title">Tin nhắn</span>
-            <span onclick="toggleChatWindow()" style="cursor:pointer;">&times;</span>
-        </div>
-
-        <!-- 1. Danh sách Inbox -->
-        <div class="chat-inbox active" id="chat-inbox">
-            <!-- JS sẽ load list vào đây -->
-            <div style="padding:20px; text-align:center; color:#999;">Đang tải...</div>
-        </div>
-
-        <!-- 2. Khung chat chi tiết (Mặc định ẩn) -->
-        <div class="chat-detail" id="chat-detail" style="display:none; flex-direction:column; height:100%;">
-            <div style="padding:5px; background:#f1f5f9; cursor:pointer; font-size:12px; border-bottom:1px solid #ddd;" onclick="backToInbox()">
-                &larr; Quay lại danh sách
-            </div>
-            <div class="chat-messages" id="chat-messages"></div>
-            <div class="chat-input-area">
-                <input type="text" id="chat-input" placeholder="Nhập tin nhắn..." onkeypress="if(event.key==='Enter') sendMsg()">
-                <button onclick="sendMsg()">Gửi</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Script cho Order & Chat -->
-<script src="/HeThongChamSocCaKoi/assets/js/chat/chat_widget.js?v=<?= time() ?>"></script>
+<!-- Script cho Order (Đã loại bỏ Chat Logic UI) -->
 <script>
     // --- Logic Order ---
     async function confirmReceipt(orderId) {
@@ -451,33 +377,6 @@ include '../../../includes/navbar.php';
             document.getElementById('disputeModal').style.display = "none";
         }
     }
-
-    // --- Logic Chat Widget UI ---
-    function toggleChatWindow() {
-        const w = document.getElementById('chat-window');
-        if (w.style.display === 'flex') {
-            w.style.display = 'none';
-        } else {
-            w.style.display = 'flex';
-            // Gọi hàm loadConversations từ chat_widget.js (nếu file đó có hàm này)
-            if (typeof loadConversations === 'function') {
-                loadConversations(); 
-            }
-        }
-    }
-
-    function backToInbox() {
-        document.getElementById('chat-detail').style.display = 'none';
-        document.getElementById('chat-inbox').classList.add('active');
-        if (typeof currentPartnerId !== 'undefined') currentPartnerId = 0; // Reset partner
-    }
-    
-    // Tự động load inbox khi trang web sẵn sàng (nhưng vẫn ẩn window)
-    document.addEventListener('DOMContentLoaded', () => {
-        if (typeof loadConversations === 'function') {
-            loadConversations();
-        }
-    });
 </script>
 
 <?php include '../../../includes/footer.php'; ?>

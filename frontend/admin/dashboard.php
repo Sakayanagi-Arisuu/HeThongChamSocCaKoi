@@ -13,73 +13,53 @@ if ($_SESSION['role'] !== 'Admin') {
 $page_title = "Admin Dashboard - KoiCare System";
 
 // ====================================================
-// XỬ LÝ BỘ LỌC (FILTER)
+// XỬ LÝ DỮ LIỆU (Dùng chung cho cả Load trang & AJAX)
 // ====================================================
 $range = $_GET['range'] ?? '7days'; // Mặc định 7 ngày
 $shopId = $_GET['shop_id'] ?? 'all';
 
-// Xác định số ngày cần lặp cho biểu đồ
+// 1. Xác định số ngày cần lấy dữ liệu
 $daysToShow = 7;
 if ($range == '30days') $daysToShow = 30;
-if ($range == 'this_month') $daysToShow = date('d'); // Số ngày từ đầu tháng đến nay
+if ($range == '90days') $daysToShow = 90;
+if ($range == '365days') $daysToShow = 365;
+if ($range == 'this_month') $daysToShow = date('d');
 
-// Query phụ cho filter Shop (Áp dụng cho bảng ShopTransactions)
+// 2. Query phụ cho filter Shop
 $shopFilterSql = "";
 if ($shopId !== 'all') {
     $shopFilterSql = " AND UserID = " . intval($shopId);
 }
 
-// ====================================================
-// 1. THỐNG KÊ KPI (Key Performance Indicators)
-// ====================================================
-
-// A. Tổng doanh thu hệ thống (Phí sàn + Phí phạt)
-// Áp dụng filter Shop nếu có
+// 3. Tính toán KPI (Revenue & GMV) phụ thuộc vào Filter
+// A. Tổng doanh thu (Phí sàn)
 $sqlRevTotal = "SELECT SUM(Amount) as total FROM ShopTransactions WHERE Type = 'fee' $shopFilterSql";
 $stmtRevenue = $conn->query($sqlRevTotal);
 $totalRevenue = $stmtRevenue->fetch_assoc()['total'] ?? 0;
 
-// B. Tổng giá trị giao dịch (GMV - Gross Merchandise Value)
-// Lưu ý: GMV tính trên đơn hàng Orders. Nếu lọc theo Shop thì logic sẽ phức tạp hơn (cần join).
-// Ở đây để đơn giản và hiệu năng, ta giữ GMV là toàn sàn nếu không chọn Shop.
+// B. Tổng GMV
 if ($shopId !== 'all') {
-    $totalGMV = 0; // Hoặc logic tính tổng đơn của Shop đó nếu cần
+    $totalGMV = 0;
 } else {
     $stmtGMV = $conn->query("SELECT SUM(TotalAmount) as total FROM Orders WHERE Status = 'Completed'");
     $totalGMV = $stmtGMV->fetch_assoc()['total'] ?? 0;
 }
 
-// C. Tổng số người dùng (Shop + Customer)
-// Filter Shop không ảnh hưởng số lượng user toàn sàn
-$stmtUsers = $conn->query("SELECT COUNT(*) as total FROM Users WHERE Role != 'Admin'");
-$totalUsers = $stmtUsers->fetch_assoc()['total'] ?? 0;
-
-// D. Số lượng khiếu nại đang chờ xử lý
-$stmtDispute = $conn->query("SELECT COUNT(*) as total FROM Orders WHERE Status = 'AdminReview'");
-$pendingDisputes = $stmtDispute->fetch_assoc()['total'] ?? 0;
-
-// ====================================================
-// 2. DỮ LIỆU BIỂU ĐỒ (Theo bộ lọc thời gian)
-// ====================================================
+// 4. Dữ liệu Biểu đồ
 $chartLabels = [];
-$dataRevenue = []; // Phí sàn thu được (gồm cả phạt)
-$dataGMV     = []; // Tổng giá trị đơn hàng thành công
-
-// Lấy danh sách Shop để nạp vào Select Box
-$shops = $conn->query("SELECT UserID, FullName FROM Users WHERE Role = 'Shop'");
+$dataRevenue = [];
+$dataGMV     = [];
 
 for ($i = $daysToShow - 1; $i >= 0; $i--) {
     $date = date('Y-m-d', strtotime("-$i days"));
     $displayDate = date('d/m', strtotime("-$i days"));
     
-    // 1. Lấy Doanh thu sàn (Phí + Phạt) theo ngày từ ShopTransactions
-    // Có áp dụng Shop Filter
+    // Doanh thu sàn theo ngày
     $sqlRev = "SELECT SUM(Amount) as revenue FROM ShopTransactions WHERE Type = 'fee' AND DATE(CreatedAt) = '$date' $shopFilterSql";
     $resRev = $conn->query($sqlRev)->fetch_assoc();
     $dailyRev = $resRev['revenue'] ?? 0;
 
-    // 2. Lấy GMV (Tổng giá trị đơn hoàn thành) theo ngày từ Orders
-    // Chỉ hiển thị khi xem toàn sàn (ShopID = all)
+    // GMV theo ngày (chỉ tính khi xem All shops)
     if ($shopId == 'all') {
         $sqlGMV = "SELECT SUM(TotalAmount) as gmv FROM Orders WHERE Status = 'Completed' AND DATE(CompletedAt) = '$date'";
         $resGMV = $conn->query($sqlGMV)->fetch_assoc();
@@ -93,8 +73,38 @@ for ($i = $daysToShow - 1; $i >= 0; $i--) {
     $dataGMV[]     = (float)$dailyGMV;
 }
 
+// ====================================================
+// XỬ LÝ AJAX REQUEST (Trả về JSON rồi kết thúc)
+// ====================================================
+if (isset($_GET['ajax']) && $_GET['ajax'] == '1') {
+    header('Content-Type: application/json');
+    echo json_encode([
+        'labels' => $chartLabels,
+        'revenue' => $dataRevenue,
+        'gmv' => $dataGMV,
+        // Trả về HTML cho KPI để update giao diện
+        'kpi_revenue' => number_format($totalRevenue, 0, ',', '.') . ' <span style="font-size:1rem; color:#9ca3af;">đ</span>',
+        'kpi_gmv' => number_format($totalGMV, 0, ',', '.') . ' <span style="font-size:1rem; color:#9ca3af;">đ</span>',
+        'show_gmv' => ($shopId == 'all') // Cờ để JS biết có hiện cột GMV hay không
+    ]);
+    exit; // Dừng chạy code tại đây để không load HTML
+}
+
+// ====================================================
+// PHẦN DƯỚI NÀY CHỈ CHẠY KHI LOAD TRANG HTML
+// ====================================================
+
+// Các KPI không ảnh hưởng bởi filter (User, Disputes)
+$stmtUsers = $conn->query("SELECT COUNT(*) as total FROM Users WHERE Role != 'Admin'");
+$totalUsers = $stmtUsers->fetch_assoc()['total'] ?? 0;
+
+$stmtDispute = $conn->query("SELECT COUNT(*) as total FROM Orders WHERE Status = 'AdminReview'");
+$pendingDisputes = $stmtDispute->fetch_assoc()['total'] ?? 0;
+
+// Lấy danh sách Shop cho Select Box
+$shops = $conn->query("SELECT UserID, FullName FROM Users WHERE Role = 'Shop'");
+
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 
 <!-- Import Chart.js & Icon Library -->
@@ -107,7 +117,7 @@ include '../../includes/navbar.php';
         --admin-card: #ffffff;
         --text-primary: #111827;
         --text-secondary: #6b7280;
-        --accent-color: #4f46e5; /* Indigo */
+        --accent-color: #4f46e5;
         --success-color: #10b981;
         --warning-color: #f59e0b;
         --danger-color: #ef4444;
@@ -123,30 +133,29 @@ include '../../includes/navbar.php';
 
     /* Header Section */
     .admin-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
         margin-bottom: 30px;
-        flex-wrap: wrap;
-        gap: 15px;
     }
     .admin-header h1 { margin: 0; font-size: 1.8rem; color: var(--text-primary); }
     .admin-header p { margin: 5px 0 0; color: var(--text-secondary); }
     
-    .filter-form {
+    /* Form Filter Style */
+    .filter-group {
         display: flex;
         gap: 10px;
+        align-items: center;
     }
     .filter-select {
-        padding: 8px 12px;
+        padding: 6px 12px;
         border: 1px solid #e5e7eb;
-        border-radius: 8px;
+        border-radius: 6px;
         background: white;
         color: var(--text-secondary);
         font-weight: 500;
         cursor: pointer;
-        font-size: 0.9rem;
+        font-size: 0.85rem;
+        outline: none;
     }
+    .filter-select:focus { border-color: var(--accent-color); }
 
     /* KPI Grid */
     .kpi-grid {
@@ -200,8 +209,20 @@ include '../../includes/navbar.php';
         box-shadow: 0 1px 3px rgba(0,0,0,0.05);
         border: 1px solid #e5e7eb;
     }
-    .chart-header { display: flex; justify-content: space-between; margin-bottom: 20px; }
+    .chart-header { 
+        display: flex; 
+        justify-content: space-between; 
+        align-items: center; 
+        margin-bottom: 20px; 
+        flex-wrap: wrap;
+        gap: 15px;
+    }
+    .chart-title-group {
+        display: flex;
+        flex-direction: column;
+    }
     .chart-title { font-size: 1.1rem; font-weight: 700; color: var(--text-primary); }
+    .chart-subtitle { font-size: 0.85rem; color: var(--text-secondary); margin-top: 4px; }
 
     /* Quick Links & Tasks */
     .side-panel { display: flex; flex-direction: column; gap: 20px; }
@@ -234,10 +255,8 @@ include '../../includes/navbar.php';
         border-radius: 10px;
     }
 
-    /* Recent Activity / Pending Disputes */
+    /* Alert Box */
     .alert-box {
-        background: #fef2f2;
-        border: 1px solid #fecaca;
         padding: 15px;
         border-radius: 10px;
         margin-top: 15px;
@@ -245,47 +264,80 @@ include '../../includes/navbar.php';
     .alert-title { color: #991b1b; font-weight: 700; font-size: 0.9rem; margin-bottom: 5px; display: flex; align-items: center; gap: 8px; }
     .alert-desc { color: #7f1d1d; font-size: 0.85rem; }
 
+    /* Added Alert Box Styles for Feedback */
+    .alert-box-error {
+        background: #fef2f2; /* Red 50 */
+        border: 1px solid #fecaca; /* Red 200 */
+    }
+    .alert-box-error .alert-title {
+        color: #991b1b; /* Red 800 */
+    }
+    .alert-box-error .alert-desc {
+        color: #7f1d1d; /* Red 900 */
+    }
+    .alert-box-success {
+        background: #ecfdf5; /* Green 50 */
+        border: 1px solid #a7f3d0; /* Green 200 */
+    }
+    .alert-box-success .alert-title {
+        color: #065f46; /* Green 800 */
+    }
+    .alert-box-success .alert-desc {
+        color: #065f46; /* Green 800 */
+    }
+
+    /* New Action Button Style */
+    .action-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 10px 15px;
+        margin-top: 15px;
+        border: none;
+        border-radius: 8px;
+        background-color: var(--accent-color);
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.2s, transform 0.1s;
+        gap: 8px;
+        font-size: 0.9rem;
+    }
+    .action-btn:hover {
+        background-color: #4338ca; /* Indigo 700 */
+    }
+    .action-btn:active {
+        transform: scale(0.99);
+    }
+    .action-btn:disabled {
+        background-color: #9ca3af;
+        cursor: not-allowed;
+    }
+
     @media (max-width: 1024px) {
         .content-grid { grid-template-columns: 1fr; }
+        .chart-header { flex-direction: column; align-items: flex-start; }
+        .filter-group { width: 100%; justify-content: space-between; margin-top: 10px; }
+        .filter-select { flex: 1; }
     }
 </style>
 
 <div class="admin-wrapper">
-    <!-- Header with Filters -->
+    <!-- Header -->
     <div class="admin-header">
-        <div>
-            <h1>Tổng Quan Hệ Thống</h1>
-            <p>Chào mừng quản trị viên quay trở lại.</p>
-        </div>
-        
-        <!-- Form Bộ Lọc -->
-        <form method="GET" class="filter-form">
-            <!-- Filter Shop -->
-            <select name="shop_id" class="filter-select" onchange="this.form.submit()">
-                <option value="all">-- Tất cả Shop --</option>
-                <?php while($s = $shops->fetch_assoc()): ?>
-                    <option value="<?= $s['UserID'] ?>" <?= $shopId == $s['UserID'] ? 'selected' : '' ?>>
-                        <?= htmlspecialchars($s['FullName']) ?>
-                    </option>
-                <?php endwhile; ?>
-            </select>
-
-            <!-- Filter Thời gian -->
-            <select name="range" class="filter-select" onchange="this.form.submit()">
-                <option value="7days" <?= $range == '7days' ? 'selected' : '' ?>>7 ngày qua</option>
-                <option value="30days" <?= $range == '30days' ? 'selected' : '' ?>>30 ngày qua</option>
-                <option value="this_month" <?= $range == 'this_month' ? 'selected' : '' ?>>Tháng này</option>
-            </select>
-        </form>
+        <h1>Tổng Quan Hệ Thống</h1>
+        <p>Chào mừng quản trị viên quay trở lại.</p>
     </div>
 
     <!-- KPI Cards -->
     <div class="kpi-grid">
-        <!-- 1. Doanh thu hệ thống (Quan trọng nhất) -->
+        <!-- 1. Doanh thu hệ thống -->
         <div class="kpi-card">
             <div class="kpi-icon bg-indigo"><i class="fa-solid fa-coins"></i></div>
             <div class="kpi-title">Doanh Thu Hệ Thống (Phí)</div>
-            <div class="kpi-value"><?= number_format($totalRevenue, 0, ',', '.') ?> <span style="font-size:1rem; color:#9ca3af;">đ</span></div>
+            <!-- Thêm ID để AJAX update -->
+            <div class="kpi-value" id="kpiRevenue"><?= number_format($totalRevenue, 0, ',', '.') ?> <span style="font-size:1rem; color:#9ca3af;">đ</span></div>
             <div class="kpi-sub"><i class="fa-solid fa-arrow-trend-up"></i> Gồm phí sàn & phí phạt</div>
         </div>
 
@@ -293,7 +345,8 @@ include '../../includes/navbar.php';
         <div class="kpi-card">
             <div class="kpi-icon bg-green"><i class="fa-solid fa-cart-shopping"></i></div>
             <div class="kpi-title">Tổng Giá Trị Giao Dịch (GMV)</div>
-            <div class="kpi-value"><?= number_format($totalGMV, 0, ',', '.') ?> <span style="font-size:1rem; color:#9ca3af;">đ</span></div>
+            <!-- Thêm ID để AJAX update -->
+            <div class="kpi-value" id="kpiGMV"><?= number_format($totalGMV, 0, ',', '.') ?> <span style="font-size:1rem; color:#9ca3af;">đ</span></div>
             <div class="kpi-sub">Quy mô dòng tiền qua sàn</div>
         </div>
 
@@ -319,19 +372,43 @@ include '../../includes/navbar.php';
     <!-- Main Content -->
     <div class="content-grid">
         
-        <!-- Left: Chart -->
+        <!-- Left: Chart & Filters -->
         <div class="chart-box">
             <div class="chart-header">
-                <div class="chart-title">
-                    Biểu đồ tăng trưởng (<?= $range == 'this_month' ? 'Tháng này' : ($range == '30days' ? '30 ngày' : '7 ngày') ?>)
+                <div class="chart-title-group">
+                    <div class="chart-title">
+                        Biểu đồ tăng trưởng
+                    </div>
+                    <div class="chart-subtitle">
+                        <span style="color:#4f46e5; margin-right:10px;">● Phí thu được</span>
+                        <!-- GMV Legend: Ẩn/Hiện bằng JS sau này nếu cần, hiện tại fix cứng -->
+                        <span id="legendGMV" style="color:#10b981; margin-right:10px; display: <?= $shopId == 'all' ? 'inline' : 'none' ?>;">■ GMV</span>
+                    </div>
                 </div>
-                <div style="font-size:0.85rem; color:var(--text-secondary);">
-                    <span style="color:#4f46e5; margin-right:10px;">● Doanh thu sàn</span>
-                    <?php if($shopId == 'all'): ?>
-                    <span style="color:#e5e7eb; border:1px solid #ccc; width:10px; height:10px; display:inline-block; background:#10b981;"></span> GMV
-                    <?php endif; ?>
+
+                <!-- FORM BỘ LỌC AJAX -->
+                <div class="filter-group">
+                    <!-- Filter Shop -->
+                    <select id="filterShop" class="filter-select" onchange="updateDashboard()">
+                        <option value="all">-- Tất cả Shop --</option>
+                        <?php while($s = $shops->fetch_assoc()): ?>
+                            <option value="<?= $s['UserID'] ?>" <?= $shopId == $s['UserID'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($s['FullName']) ?>
+                            </option>
+                        <?php endwhile; ?>
+                    </select>
+
+                    <!-- Filter Thời gian -->
+                    <select id="filterRange" class="filter-select" onchange="updateDashboard()">
+                        <option value="7days" <?= $range == '7days' ? 'selected' : '' ?>>7 ngày qua</option>
+                        <option value="30days" <?= $range == '30days' ? 'selected' : '' ?>>30 ngày qua</option>
+                        <option value="90days" <?= $range == '90days' ? 'selected' : '' ?>>90 ngày qua</option>
+                        <option value="365days" <?= $range == '365days' ? 'selected' : '' ?>>1 năm qua</option>
+                        <option value="this_month" <?= $range == 'this_month' ? 'selected' : '' ?>>Tháng này</option>
+                    </select>
                 </div>
             </div>
+
             <div style="height: 350px; width: 100%;">
                 <canvas id="adminChart"></canvas>
             </div>
@@ -339,72 +416,61 @@ include '../../includes/navbar.php';
 
         <!-- Right: Menu & Tasks -->
         <div class="side-panel">
-            
-            <!-- Quick Menu -->
             <div class="menu-card">
                 <h3 style="margin-top:0; margin-bottom:15px; font-size:1.1rem; color:var(--text-primary);">Quản lý</h3>
-                
-                <a href="users_management.php" class="menu-item">
-                    <i class="fa-solid fa-user-gear" style="color:#0ea5e9;"></i> Quản lý người dùng
-                </a>
-                
-                <a href="posts_management.php" class="menu-item">
-                    <i class="fa-solid fa-newspaper" style="color:#8b5cf6;"></i> Quản lý bài viết (Forum)
-                </a>
-
+                <a href="users_management.php" class="menu-item"><i class="fa-solid fa-user-gear" style="color:#0ea5e9;"></i> Quản lý người dùng</a>
+                <a href="posts_management.php" class="menu-item"><i class="fa-solid fa-newspaper" style="color:#8b5cf6;"></i> Quản lý bài viết (Forum)</a>
                 <a href="disputes.php" class="menu-item" style="<?= $pendingDisputes > 0 ? 'background:#fef2f2; border:1px solid #fecaca;' : '' ?>">
                     <i class="fa-solid fa-scale-balanced" style="color:#ef4444;"></i> Xử lý khiếu nại
-                    <?php if($pendingDisputes > 0): ?>
-                        <span class="badge-count"><?= $pendingDisputes ?></span>
-                    <?php endif; ?>
+                    <?php if($pendingDisputes > 0): ?><span class="badge-count"><?= $pendingDisputes ?></span><?php endif; ?>
                 </a>
-
-                <!-- MENU MỚI THÊM VÀO -->
-                <a href="deposit_management.php" class="menu-item">
-                    <i class="fa-solid fa-money-bill-transfer" style="color:#10b981;"></i> Quản lý Ký quỹ
-                </a>
-
-                <a href="system_settings.php" class="menu-item">
-                    <i class="fa-solid fa-sliders" style="color:#64748b;"></i> Cấu hình hệ thống
-                </a>
+                <a href="deposit_management.php" class="menu-item"><i class="fa-solid fa-money-bill-transfer" style="color:#10b981;"></i> Quản lý Ký quỹ</a>
+                <a href="../shop/vouchers.php" class="menu-item"><i class="fa-solid fa-ticket" style="color:#db2777;"></i> Quản lý mã giảm giá</a>
+                <a href="system_settings.php" class="menu-item"><i class="fa-solid fa-sliders" style="color:#64748b;"></i> Cấu hình hệ thống</a>
             </div>
 
-            <!-- System Health / Alerts -->
             <div class="menu-card">
                 <h3 style="margin-top:0; margin-bottom:15px; font-size:1.1rem;">Trạng thái hệ thống</h3>
                 <div style="font-size:0.9rem; color:var(--text-secondary); line-height:1.6;">
                     <div><i class="fa-solid fa-server" style="color:#10b981; margin-right:8px;"></i> Database: <strong>Connected</strong></div>
                     <div><i class="fa-solid fa-shield-halved" style="color:#10b981; margin-right:8px;"></i> SSL: <strong>Secure</strong></div>
-                    <div><i class="fa-solid fa-clock" style="color:#6b7280; margin-right:8px;"></i> Last Backup: <strong>2 giờ trước</strong></div>
+                    <div><i class="fa-solid fa-clock" style="color:#6b7280; margin-right:8px;"></i> Backup: <strong>2 giờ trước</strong></div>
+                </div>
+                
+                <!-- Vị trí hiển thị kết quả Hủy đơn tự động -->
+                <div class="alert-box alert-box-success" id="autoCancelResult" style="display:none; margin-top: 15px;">
+                    <!-- Message here -->
                 </div>
 
+                <!-- Nút chạy Hủy đơn tự động -->
+                <button id="btnAutoCancel" onclick="triggerAutoCancel()" class="action-btn">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Chạy Hủy Đơn Quá Hạn (Test)
+                </button>
+
                 <?php if ($pendingDisputes > 0): ?>
-                    <div class="alert-box">
+                    <div class="alert-box alert-box-error" style="margin-top: 15px;">
                         <div class="alert-title"><i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo</div>
-                        <div class="alert-desc">Có <?= $pendingDisputes ?> vụ tranh chấp đang chờ Admin phán quyết. Hãy xử lý ngay để đảm bảo uy tín sàn.</div>
+                        <div class="alert-desc">Có <?= $pendingDisputes ?> vụ tranh chấp đang chờ Admin phán quyết.</div>
                     </div>
                 <?php endif; ?>
             </div>
-
         </div>
     </div>
 </div>
 
 <script>
     const ctx = document.getElementById('adminChart').getContext('2d');
-    const labels = <?= json_encode($chartLabels) ?>;
-    const dataRev = <?= json_encode($dataRevenue) ?>;
-    const dataGMV = <?= json_encode($dataGMV) ?>;
-
-    new Chart(ctx, {
-        type: 'bar', // Dạng cột hỗn hợp
+    
+    // Khởi tạo Chart
+    let adminChart = new Chart(ctx, {
+        type: 'bar', 
         data: {
-            labels: labels,
+            labels: <?= json_encode($chartLabels) ?>,
             datasets: [
                 {
                     label: 'Doanh thu Sàn (Phí)',
-                    data: dataRev,
-                    type: 'line', // Đường biểu diễn doanh thu thực
+                    data: <?= json_encode($dataRevenue) ?>,
+                    type: 'line', 
                     borderColor: '#4f46e5',
                     backgroundColor: 'rgba(79, 70, 229, 0.1)',
                     borderWidth: 3,
@@ -415,8 +481,8 @@ include '../../includes/navbar.php';
                 <?php if($shopId == 'all'): ?>
                 {
                     label: 'Tổng GMV (Giá trị đơn)',
-                    data: dataGMV,
-                    type: 'bar', // Cột biểu diễn quy mô
+                    data: <?= json_encode($dataGMV) ?>,
+                    type: 'bar', 
                     backgroundColor: '#10b981',
                     borderRadius: 4,
                     barPercentage: 0.5,
@@ -430,7 +496,7 @@ include '../../includes/navbar.php';
             maintainAspectRatio: false,
             interaction: { mode: 'index', intersect: false },
             plugins: {
-                legend: { display: false }, // Ẩn legend mặc định cho gọn
+                legend: { display: false }, 
                 tooltip: {
                     callbacks: {
                         label: function(context) {
@@ -452,21 +518,123 @@ include '../../includes/navbar.php';
                     title: { display: true, text: 'Doanh thu (VNĐ)' },
                     grid: { borderDash: [5, 5] }
                 },
-                <?php if($shopId == 'all'): ?>
                 y1: {
                     type: 'linear',
-                    display: true,
+                    display: <?= $shopId == 'all' ? 'true' : 'false' ?>, // Ẩn hiện trục Y bên phải
                     position: 'right',
                     title: { display: true, text: 'GMV (VNĐ)' },
-                    grid: { drawOnChartArea: false } // Ẩn lưới bên phải cho đỡ rối
+                    grid: { drawOnChartArea: false } 
                 },
-                <?php endif; ?>
                 x: {
                     grid: { display: false }
                 }
             }
         }
     });
+
+    // Hàm gọi AJAX cập nhật dữ liệu
+    function updateDashboard() {
+        const shopId = document.getElementById('filterShop').value;
+        const range = document.getElementById('filterRange').value;
+
+        // Hiệu ứng mờ nhẹ để báo đang load
+        document.querySelector('.chart-box').style.opacity = '0.7';
+
+        fetch(`?ajax=1&shop_id=${shopId}&range=${range}`)
+            .then(response => response.json())
+            .then(data => {
+                // 1. Update Chart Data
+                adminChart.data.labels = data.labels;
+                adminChart.data.datasets[0].data = data.revenue;
+
+                // Xử lý Dataset GMV (Thêm/Sửa/Xóa)
+                if (data.show_gmv) {
+                    // Nếu cần hiện GMV
+                    if (adminChart.data.datasets.length < 2) {
+                        // Nếu chưa có thì thêm vào
+                        adminChart.data.datasets.push({
+                            label: 'Tổng GMV (Giá trị đơn)',
+                            data: data.gmv,
+                            type: 'bar', 
+                            backgroundColor: '#10b981',
+                            borderRadius: 4,
+                            barPercentage: 0.5,
+                            yAxisID: 'y1'
+                        });
+                    } else {
+                        // Nếu đã có thì update data
+                        adminChart.data.datasets[1].data = data.gmv;
+                    }
+                    // Hiện trục Y1 và Legend
+                    adminChart.options.scales.y1.display = true;
+                    document.getElementById('legendGMV').style.display = 'inline';
+                } else {
+                    // Nếu ẩn GMV (khi chọn Shop cụ thể)
+                    if (adminChart.data.datasets.length > 1) {
+                        adminChart.data.datasets.pop(); // Xóa dataset GMV
+                    }
+                    // Ẩn trục Y1 và Legend
+                    adminChart.options.scales.y1.display = false;
+                    document.getElementById('legendGMV').style.display = 'none';
+                }
+
+                adminChart.update();
+
+                // 2. Update KPI Text
+                document.getElementById('kpiRevenue').innerHTML = data.kpi_revenue;
+                document.getElementById('kpiGMV').innerHTML = data.kpi_gmv;
+
+                // Hoàn tất
+                document.querySelector('.chart-box').style.opacity = '1';
+            })
+            .catch(error => {
+                console.error('Lỗi tải dữ liệu:', error);
+                document.querySelector('.chart-box').style.opacity = '1';
+            });
+    }
+
+    // Hàm gọi API tự động hủy đơn hàng
+    async function triggerAutoCancel() {
+        const btn = document.getElementById('btnAutoCancel');
+        const resultBox = document.getElementById('autoCancelResult');
+        
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý...';
+        resultBox.style.display = 'none';
+        resultBox.classList.remove('alert-box-success', 'alert-box-error');
+
+        try {
+            // Đường dẫn tương đối từ frontend/admin/dashboard.php đến backend/api/admin/auto_cancel_overdue.php
+            const response = await fetch('/HeThongChamSocCaKoi/backend/api/admin/auto_cancel_overdue.php', {
+                method: 'GET'
+            });
+
+            const data = await response.json();
+            
+            resultBox.style.display = 'block';
+
+            if (data.success) {
+                // Hiển thị thông báo thành công
+                resultBox.classList.add('alert-box-success');
+                resultBox.innerHTML = `<div class="alert-title"><i class="fa-solid fa-circle-check"></i> Hoàn tất</div>
+                                       <div class="alert-desc">Đã xử lý hủy tự động. Tổng cộng <strong>${data.processed}</strong> đơn hàng đã được hủy và hoàn tiền (nếu đã thanh toán).</div>`;
+            } else {
+                // Hiển thị thông báo lỗi
+                resultBox.classList.add('alert-box-error');
+                resultBox.innerHTML = `<div class="alert-title"><i class="fa-solid fa-circle-xmark"></i> Lỗi xử lý</div>
+                                       <div class="alert-desc">Lỗi hệ thống: ${data.error || 'Lỗi không xác định.'} Vui lòng kiểm tra log server.</div>`;
+            }
+        } catch (error) {
+            // Lỗi kết nối
+            resultBox.style.display = 'block';
+            resultBox.classList.add('alert-box-error');
+            resultBox.innerHTML = `<div class="alert-title"><i class="fa-solid fa-circle-xmark"></i> Lỗi kết nối</div>
+                                   <div class="alert-desc">Không thể kết nối đến máy chủ API: ${error.message}</div>`;
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-clock-rotate-left"></i> Chạy Hủy Đơn Quá Hạn (Test)';
+        }
+    }
 </script>
 
 <?php include '../../includes/footer.php'; ?>

@@ -452,7 +452,6 @@ $currentMethod = $order['PaymentMethod'] ?: 'vietqr';
 $page_title = "Xác nhận thanh toán - Đơn #" . $orderID;
 
 include '../../../includes/header.php';
-include '../../../includes/navbar.php';
 ?>
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/customer/shopping.css">
 <!-- [MỚI] Axios để gọi API hành chính -->

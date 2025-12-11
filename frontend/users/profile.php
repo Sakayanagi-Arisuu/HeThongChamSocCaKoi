@@ -2,7 +2,6 @@
 require_once '../../includes/check_login.php';
 $page_title = "Thông tin cá nhân";
 include "../../includes/header.php";
-include "../../includes/navbar.php";
 
 // Lấy avatar hiện tại (Google hoặc local) từ session
 $avatarUrl = $_SESSION['avatarurl'] ?? '/HeThongChamSocCaKoi/uploads/avatars/default.png';

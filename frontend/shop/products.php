@@ -1,5 +1,7 @@
 <?php
 // D:\Xampp\htdocs\HeThongChamSocCaKoi\frontend\shop\products.php
+session_start(); // Đảm bảo session được khởi động trước khi include check_login
+require_once '../../includes/db.php'; // Cần kết nối DB để tính toán thống kê
 require_once '../../includes/check_login.php';
 
 // Kiểm tra quyền
@@ -9,9 +11,85 @@ if (!in_array($role, ['Admin', 'Shop'], true)) {
     exit;
 }
 
+$shopId = $_SESSION['userid'];
+
+// ====================================================
+// LOGIC TÍNH TOÁN DOANH THU & TĂNG TRƯỞNG
+// ====================================================
+
+// --- 1. Thiết lập khoảng thời gian ---
+$current_month_start = date('Y-m-01');
+$current_month_end = date('Y-m-d 23:59:59');
+
+$previous_month_start = date('Y-m-01', strtotime('first day of last month'));
+$previous_month_end = date('Y-m-t 23:59:59', strtotime('last day of last month'));
+
+/**
+ * Hàm truy vấn Tổng doanh thu bán hàng (Gross Sales) trong một khoảng thời gian
+ * Tổng TotalAmount của các đơn hàng đã Hoàn thành có sản phẩm của Shop
+ */
+function getGrossRevenue($conn, $shopId, $startDate, $endDate) {
+    $sql = "
+        SELECT COALESCE(SUM(o.TotalAmount), 0) as revenue
+        FROM Orders o
+        WHERE o.OrderID IN (
+            SELECT DISTINCT od.OrderID
+            FROM OrderDetail od
+            JOIN Product p ON od.ProductID = p.ProductID
+            WHERE p.ShopID = ?
+        )
+        AND o.Status = 'Completed'
+        AND o.CompletedAt BETWEEN ? AND ?
+    ";
+    $stmt = $conn->prepare($sql);
+    $stmt->bind_param("iss", $shopId, $startDate, $endDate);
+    $stmt->execute();
+    $revenue = $stmt->get_result()->fetch_assoc()['revenue'] ?? 0;
+    $stmt->close();
+    return (float)$revenue;
+}
+
+// --- 2. Lấy Doanh thu ---
+$currentMonthRevenue = getGrossRevenue($conn, $shopId, $current_month_start, $current_month_end);
+$previousMonthRevenue = getGrossRevenue($conn, $shopId, $previous_month_start, $previous_month_end);
+
+// --- 3. Tính % Tăng trưởng ---
+$growthPercentage = 0;
+$growthDirection = '';
+$growthColor = 'bg-white/20'; // Default color
+
+if ($currentMonthRevenue > 0 && $previousMonthRevenue == 0) {
+    $growthPercentage = 100;
+    $growthDirection = 'tăng trưởng mạnh';
+    $growthColor = 'bg-emerald-500/30 text-emerald-100';
+    $growthIcon = 'trending-up';
+} elseif ($previousMonthRevenue > 0) {
+    $growthPercentage = (($currentMonthRevenue - $previousMonthRevenue) / $previousMonthRevenue) * 100;
+    
+    if ($growthPercentage > 0) {
+        $growthDirection = 'tăng';
+        $growthColor = 'bg-emerald-500/30 text-emerald-100';
+        $growthIcon = 'trending-up';
+    } elseif ($growthPercentage < 0) {
+        $growthDirection = 'giảm';
+        $growthColor = 'bg-rose-500/30 text-rose-100';
+        $growthIcon = 'trending-down';
+    } else {
+        $growthDirection = 'ổn định';
+        $growthColor = 'bg-slate-500/30 text-slate-100';
+        $growthIcon = 'minus';
+    }
+} else {
+    $growthDirection = 'chưa có dữ liệu';
+    $growthIcon = 'minus';
+}
+
+$formattedRevenue = number_format($currentMonthRevenue, 0, ',', '.');
+$formattedGrowth = number_format(abs($growthPercentage), 1, ',', '.');
+
+
 $page_title = "Quản lý sản phẩm - KoiCare Shop";
 include "../../includes/header.php";
-include "../../includes/navbar.php";
 ?>
 
 <!-- Tailwind & Lucide -->
@@ -30,10 +108,6 @@ include "../../includes/navbar.php";
                     <p class="text-slate-500 text-sm mt-1">Hệ thống quản trị kho hàng và sản phẩm KoiCare</p>
                 </div>
                 <div class="flex gap-2">
-                    <button class="bg-white p-2 rounded-lg shadow-sm border border-slate-200 text-slate-600 hover:text-sky-600 relative">
-                        <i data-lucide="bell" class="w-5 h-5"></i>
-                        <span class="absolute top-1.5 right-2 w-2 h-2 bg-rose-500 rounded-full border border-white"></span>
-                    </button>
                     <button class="bg-slate-800 text-white px-4 py-2 rounded-lg text-sm font-bold shadow-lg shadow-slate-900/20 hover:bg-slate-700 flex items-center gap-2">
                         <i data-lucide="file-text" class="w-4 h-4"></i> Xuất Báo Cáo
                     </button>
@@ -42,13 +116,16 @@ include "../../includes/navbar.php";
 
             <!-- Stats Cards -->
             <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <!-- Card Tổng Doanh Thu (Đã sửa theo logic Gross Sales) -->
                 <div class="col-span-1 md:col-span-2 bg-gradient-to-br from-sky-500 to-blue-600 rounded-2xl p-6 text-white shadow-lg shadow-sky-500/20 relative overflow-hidden flex items-center justify-between">
                     <div class="relative z-10">
                         <p class="text-sky-100 text-xs font-bold uppercase mb-1">Tổng Doanh Thu (Tháng này)</p>
-                        <h2 class="text-3xl font-bold">128.500.000 đ</h2>
-                        <div class="flex items-center gap-1 mt-2 text-xs bg-white/20 w-fit px-2 py-1 rounded-lg backdrop-blur-sm">
-                            <i data-lucide="trending-up" class="w-3 h-3"></i>
-                            <span>+12.5% so với tháng trước</span>
+                        <!-- Hiển thị Doanh thu Gross Sales -->
+                        <h2 class="text-3xl font-bold"><?= $formattedRevenue ?> đ</h2> 
+                        <!-- Hiển thị % Tăng trưởng -->
+                        <div class="flex items-center gap-1 mt-2 text-xs w-fit px-2 py-1 rounded-lg backdrop-blur-sm <?= $growthColor ?>">
+                            <i data-lucide="<?= $growthIcon ?>" class="w-3 h-3"></i>
+                            <span><?= $formattedGrowth ?>% <?= $growthDirection ?> so với tháng trước</span>
                         </div>
                     </div>
                     <div class="relative z-10 w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
@@ -127,7 +204,7 @@ include "../../includes/navbar.php";
                         </div>
 
                         <div>
-                            <label class="text-xs font-bold text-slate-500 mb-2 block uppercase">Danh mục</label>
+                            <label class="block text-xs font-bold text-slate-500 mb-2 block uppercase">Danh mục</label>
                             <select id="category-filter" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-sky-500 cursor-pointer hover:bg-slate-100 transition-colors">
                                 <option value="">Tất cả danh mục</option>
                             </select>
@@ -153,9 +230,9 @@ include "../../includes/navbar.php";
                         <span id="toolbar-result" class="text-sm text-slate-500 font-medium">Đang tải dữ liệu...</span>
                      </div>
                      <button onclick="openProductForm('add')" 
-                        class="bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-sky-500/30 flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap">
-                        <i data-lucide="plus" class="w-4 h-4"></i> <span>Thêm mới</span>
-                    </button>
+                         class="bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-sky-500/30 flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap">
+                         <i data-lucide="plus" class="w-4 h-4"></i> <span>Thêm mới</span>
+                     </button>
                 </div>
 
                 <!-- Grid -->
@@ -235,7 +312,7 @@ include "../../includes/navbar.php";
                     <!-- Ảnh đại diện -->
                     <div class="bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200 p-6 flex flex-col items-center justify-center text-center relative hover:bg-slate-100 transition-colors h-64">
                          <div class="primary-preview w-full h-full flex items-center justify-center overflow-hidden rounded-lg mb-2">
-                            <img id="primary-image-preview" src="/HeThongChamSocCaKoi/assets/images/default_product.png" class="max-h-full max-w-full object-contain">
+                             <img id="primary-image-preview" src="/HeThongChamSocCaKoi/assets/images/default_product.png" class="max-h-full max-w-full object-contain">
                          </div>
                          <label class="absolute inset-0 cursor-pointer flex flex-col items-center justify-end pb-4 opacity-0 hover:opacity-100 transition-opacity bg-slate-900/10 rounded-2xl">
                              <span class="bg-white px-3 py-1 rounded-full text-xs font-bold shadow-sm">Thay ảnh</span>

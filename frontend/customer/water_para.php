@@ -7,7 +7,6 @@ if (!isset($_SESSION['username'])) {
 $page_title = "Giám Sát Thông Minh (Expert)";
 include '../../includes/header.php';
 $active_menu = 'water';
-include '../../includes/navbar.php';
 ?>
 
 <!-- Libraries -->

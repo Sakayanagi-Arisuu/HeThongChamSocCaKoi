@@ -85,7 +85,6 @@ function isPositiveTransaction($type, $table) {
 }
 
 include '../../includes/header.php';
-include '../../includes/navbar.php'; 
 ?>
 
 <style>

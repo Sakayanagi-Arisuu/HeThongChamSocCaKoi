@@ -1,230 +1,483 @@
 /**
- * CHAT WIDGET LOGIC - PREMIUM REALTIME VERSION
- * Đường dẫn: /HeThongChamSocCaKoi/assets/js/chat/chat_widget.js
+ * CHAT WIDGET LOGIC - FIXED: DISPLAY & MODAL
+ * Path: /HeThongChamSocCaKoi/assets/js/chat/chat_widget.js
  */
 
-console.log("%c--- CHAT WIDGET LOADED (PREMIUM) ---", "background: #0ea5e9; color: white; padding: 4px; border-radius: 4px;");
+console.log("%c--- CHAT WIDGET LOADED (DISPLAY FIXED) ---", "background: #0891b2; color: white; padding: 4px;");
 
-let currentPartnerId = 0;
-let chatInterval = null;
-let isChatOpen = false;
-let lastMsgCount = 0; // Để check tin nhắn mới
-const BASE_URL = '/HeThongChamSocCaKoi/backend/api/chat';
+const CONFIG = {
+    BASE_URL: '/HeThongChamSocCaKoi/backend/api/chat',
+    DEFAULT_AVATAR: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTRhM2I4IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMTIiIGN5PSI4IiByPSI0Ij48L2NpcmNsZT48cGF0aCBkPSJNMjAgMjF2LTIgYSA0IDQgMCAwIDAtNC00SThhNCA0IDAgMCAwLTQtNHYyIj48L3BhdGg+PC9zdmc+',
+    SOUND_URL: 'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3',
+    MAX_FILE_SIZE: 50 * 1024 * 1024
+};
 
-// Ảnh mặc định
-const DEFAULT_AVATAR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTRhM2I4IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMTIiIGN5PSI4IiByPSI0Ij48L2NpcmNsZT48cGF0aCBkPSJNMjAgMjF2LTIgYSA0IDQgMCAwIDAtNC00SThhNCA0IDAgMCAwLTQtNHYyIj48L3BhdGg+PC9zdmc+';
+// ĐỔI TÊN state -> chatState ĐỂ TRÁNH TRÙNG LẶP
+let chatState = {
+    currentPartnerId: 0,
+    chatInterval: null,
+    inboxInterval: null,
+    isChatOpen: false,
+    lastMsgCount: 0,
+    selectedFiles: [],
+    fileCounter: 0,
+    activeMenuId: null,
+    pendingRecallMsgId: null // ID tin nhắn đang chờ xác nhận thu hồi
+};
 
-// Âm thanh thông báo (Ding nhẹ)
-const notiSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3');
+const notiSound = new Audio(CONFIG.SOUND_URL);
 
-// 1. Mở cửa sổ chat
-function openChatWith(partnerId, partnerName) {
+// --- TOAST NOTIFICATION SYSTEM ---
+window.showToast = (message, type = 'info') => {
+    let container = document.getElementById('chat-toast-container');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'chat-toast-container';
+        document.body.appendChild(container);
+    }
+
+    const toast = document.createElement('div');
+    toast.className = `chat-toast ${type}`;
+    
+    let icon = '';
+    if (type === 'success') icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    else if (type === 'error') icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+    else icon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>';
+
+    toast.innerHTML = `${icon} <span>${escapeHtml(message)}</span>`;
+    container.appendChild(toast);
+
+    requestAnimationFrame(() => {
+        toast.classList.add('show');
+    });
+
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => {
+            if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 300); 
+    }, 3000);
+};
+
+// --- HELPER FUNCTIONS ---
+const getFileIcon = (fileName) => {
+    if (!fileName) return '📎';
+    const ext = fileName.split('.').pop().toLowerCase();
+    const icons = {
+        pdf: '📄', doc: '📝', docx: '📝', xls: '📊', xlsx: '📊',
+        zip: '📦', rar: '📦', jpg: '🖼️', jpeg: '🖼️', png: '🖼️', gif: '🖼️', 
+        mp4: '🎬', mov: '🎬', avi: '🎬', mkv: '🎬',
+        mp3: '🎵', wav: '🎵', ogg: '🎵', m4a: '🎵'
+    };
+    return icons[ext] || '📎';
+};
+
+const escapeHtml = (unsafe) => {
+    if (typeof unsafe !== 'string') return "";
+    return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+};
+
+const formatTime = (dateString) => {
+    try {
+        const d = new Date(dateString);
+        return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    } catch { return ''; }
+};
+
+const playNotificationSound = () => {
+    try { notiSound.currentTime = 0; notiSound.play().catch(() => {}); } catch (e) {}
+};
+
+// --- FILE HANDLING ---
+window.handleFileSelection = (event) => {
+    const files = event.target.files;
+    if (!files.length) return;
+    Array.from(files).forEach(file => {
+        if (file.size > CONFIG.MAX_FILE_SIZE) {
+            showToast(`File ${file.name} quá lớn (Max 50MB).`, 'error');
+            return;
+        }
+        file.uniqueId = chatState.fileCounter++;
+        chatState.selectedFiles.push(file);
+    });
+    updateAttachmentsPreview();
+    event.target.value = null; 
+};
+
+window.removeFile = (fileId) => {
+    chatState.selectedFiles = chatState.selectedFiles.filter(f => f.uniqueId !== fileId);
+    updateAttachmentsPreview();
+};
+
+const updateAttachmentsPreview = () => {
+    const previewArea = document.getElementById('attachments-preview');
+    if (!previewArea) return;
+    if (chatState.selectedFiles.length === 0) {
+        previewArea.innerHTML = '';
+        previewArea.style.display = 'none';
+        return;
+    }
+    previewArea.style.display = 'flex';
+    previewArea.innerHTML = chatState.selectedFiles.map(file => `
+        <div class="attachment-tag">
+            <span>${getFileIcon(file.name)} ${escapeHtml(file.name)}</span>
+            <span class="remove-attachment" onclick="removeFile(${file.uniqueId})">&times;</span>
+        </div>
+    `).join('');
+};
+
+const renderAttachments = (attachments) => {
+    if (!attachments || !Array.isArray(attachments) || attachments.length === 0) return '';
+    const items = attachments.map(att => {
+        if (!att || !att.name) return '';
+        const title = escapeHtml(att.name);
+        const url = att.url;
+        const ext = att.name.split('.').pop().toLowerCase();
+        
+        const isImage = (att.type === 'image') || ['jpg','jpeg','png','gif','webp'].includes(ext);
+        if (isImage) return `<div class="msg-image-item" onclick="window.open('${url}', '_blank')"><img src="${url}" alt="${title}" loading="lazy"></div>`;
+        
+        const isVideo = ['mp4', 'webm', 'ogg', 'mov', 'mkv'].includes(ext);
+        if (isVideo) return `<div class="msg-video-item" style="max-width:100%; margin-top:4px;"><video controls preload="metadata"><source src="${url}" type="video/${ext === 'mov' ? 'mp4' : ext}"><source src="${url}" type="video/mp4"></video></div>`;
+
+        const isAudio = ['mp3', 'wav', 'mpeg', 'm4a'].includes(ext);
+        if (isAudio) return `<div class="msg-audio-item" style="margin-top:4px; width:100%; min-width:200px;"><audio controls><source src="${url}" type="audio/${ext === 'mp3' ? 'mpeg' : ext}"></audio></div>`;
+
+        return `<div class="msg-file-item" onclick="window.open('${url}', '_blank')"><div style="font-size:24px; line-height:1;">${getFileIcon(att.name)}</div><div style="flex:1; overflow:hidden;"><div style="font-weight:600; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${title}</div><div style="font-size:11px; opacity:0.8;">Nhấn để tải về</div></div></div>`;
+    }).join('');
+    return `<div class="file-attachment-container">${items}</div>`;
+};
+
+// --- MENU HANDLING (3 DOTS) ---
+window.toggleMsgMenu = (event, menuId) => {
+    event.stopPropagation();
+    const menu = document.getElementById(menuId);
+    if (!menu) return;
+
+    if (chatState.activeMenuId && chatState.activeMenuId !== menuId) {
+        const oldMenu = document.getElementById(chatState.activeMenuId);
+        if (oldMenu) oldMenu.classList.remove('show');
+    }
+
+    if (menu.classList.contains('show')) {
+        menu.classList.remove('show');
+        chatState.activeMenuId = null;
+    } else {
+        menu.classList.add('show');
+        chatState.activeMenuId = menuId;
+    }
+};
+
+document.addEventListener('click', (e) => {
+    if (chatState.activeMenuId) {
+        const menu = document.getElementById(chatState.activeMenuId);
+        if (menu && !menu.contains(e.target) && !e.target.closest('.msg-options-btn')) {
+            menu.classList.remove('show');
+            chatState.activeMenuId = null;
+        }
+    }
+});
+
+// --- CORE FUNCTIONS ---
+
+window.openGlobalChatWith = (partnerId, partnerName) => {
     const w = document.getElementById('chat-window');
-    if (!w) return;
-
-    w.style.display = 'flex';
-    isChatOpen = true;
-
     const inbox = document.getElementById('chat-inbox');
     const detail = document.getElementById('chat-detail');
-    
-    if (inbox) inbox.classList.remove('active');
-    if (detail) detail.style.display = 'flex';
+    if (!w || !inbox || !detail) return;
 
-    const titleEl = document.getElementById('chat-title');
-    if (titleEl) titleEl.innerText = partnerName;
+    w.classList.add('open');
+    chatState.isChatOpen = true;
+    inbox.classList.remove('active');
+    detail.style.display = 'flex';
+    document.getElementById('chat-title').innerText = partnerName;
 
-    currentPartnerId = partnerId;
-    lastMsgCount = 0; // Reset đếm tin
+    chatState.currentPartnerId = partnerId;
+    chatState.lastMsgCount = 0;
+    chatState.selectedFiles = [];
+    updateAttachmentsPreview();
+
+    document.getElementById('chat-messages').innerHTML = '';
     loadMessages();
-    startPolling();
-}
+    startChatPolling();
+    stopInboxPolling();
+};
 
-// 2. Toggle bật/tắt
-function toggleChatWindow() {
+window.toggleGlobalChat = () => {
     const w = document.getElementById('chat-window');
     if (!w) return;
-
-    if (w.style.display === 'flex') {
-        w.style.display = 'none';
-        isChatOpen = false;
-        stopPolling();
+    w.classList.toggle('open');
+    chatState.isChatOpen = w.classList.contains('open');
+    if (!chatState.isChatOpen) {
+        stopChatPolling();
+        stopInboxPolling();
+        chatState.currentPartnerId = 0;
     } else {
-        w.style.display = 'flex';
-        isChatOpen = true;
-        backToInbox();
+        if (chatState.currentPartnerId) {
+            startChatPolling();
+        } else {
+            loadConversations();
+            startInboxPolling();
+        }
     }
-}
+};
 
-// 3. Quay lại inbox
-function backToInbox() {
+window.navigateGlobalBackToInbox = () => {
+    stopChatPolling();
+    chatState.currentPartnerId = 0;
     document.getElementById('chat-detail').style.display = 'none';
-    const listArea = document.getElementById('chat-inbox');
-    if (listArea) {
-        listArea.classList.add('active');
-    }
-    
-    document.getElementById('chat-title').innerText = 'Tin nhắn';
-    currentPartnerId = 0;
-    lastMsgCount = 0;
+    document.getElementById('chat-inbox').classList.add('active');
+    document.getElementById('chat-title').innerText = 'Hỗ Trợ Khách Hàng';
     
     loadConversations();
-    stopPolling();
-}
+    startInboxPolling();
+};
 
-// 4. API: Tải danh sách hội thoại
-function loadConversations() {
-    const url = `${BASE_URL}/get_conversations.php?t=${new Date().getTime()}`;
+// --- NEW RECALL LOGIC WITH MODAL ---
+window.recallMessage = (msgId) => {
+    // Thay vì dùng confirm() mặc định, mở modal
+    chatState.pendingRecallMsgId = msgId;
+    const modal = document.getElementById('chat-confirm-modal');
+    if (modal) modal.classList.add('show');
     
-    fetch(url)
-        .then(res => res.ok ? res.json() : [])
-        .then(data => {
-            const listArea = document.getElementById('chat-inbox');
-            if (!listArea || !Array.isArray(data)) return;
+    // Đóng menu 3 chấm nếu đang mở
+    if (chatState.activeMenuId) {
+        const menu = document.getElementById(chatState.activeMenuId);
+        if(menu) menu.classList.remove('show');
+        chatState.activeMenuId = null;
+    }
+};
 
-            if (data.length === 0) {
-                listArea.innerHTML = '<div style="padding:40px 20px; text-align:center; color:#94a3b8;"><div style="font-size:40px; margin-bottom:10px;">💬</div>Chưa có cuộc trò chuyện nào.</div>';
+window.closeRecallModal = () => {
+    chatState.pendingRecallMsgId = null;
+    const modal = document.getElementById('chat-confirm-modal');
+    if (modal) modal.classList.remove('show');
+};
+
+window.executeRecall = () => {
+    const msgId = chatState.pendingRecallMsgId;
+    if (!msgId) return;
+
+    // Đóng modal trước khi gọi API
+    closeRecallModal();
+
+    const fd = new FormData();
+    fd.append('message_id', msgId);
+    fetch(`${CONFIG.BASE_URL}/recall_message.php`, { method: 'POST', body: fd })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                const msgEl = document.getElementById(`msg-${msgId}`);
+                if (msgEl) {
+                    msgEl.classList.add('recalled');
+                    const bubble = msgEl.querySelector('.chat-msg-bubble');
+                    if (bubble) bubble.innerHTML = '<div style="color:#94a3b8; font-style:italic; font-size:13px;"><i class="fas fa-ban mr-1"></i> Tin nhắn đã thu hồi</div>';
+                    
+                    const optBtn = msgEl.querySelector('.msg-options-wrapper');
+                    if(optBtn) optBtn.remove();
+                }
+                showToast('Thu hồi tin nhắn thành công', 'success');
+            } else {
+                showToast('Lỗi: ' + (data.error || 'Không thể thu hồi'), 'error');
+            }
+        })
+        .catch(err => {
+            showToast('Lỗi kết nối server', 'error');
+        });
+};
+
+// --- DATA FETCHING & POLLING ---
+
+window.loadConversations = () => {
+    const listArea = document.getElementById('chat-inbox');
+    if (!listArea || !chatState.isChatOpen) return;
+
+    fetch(`${CONFIG.BASE_URL}/get_conversations.php?t=${Date.now()}`)
+        .then(res => res.json())
+        .then(data => {
+            if (!Array.isArray(data) || data.length === 0) {
+                listArea.innerHTML = '<div style="padding:40px; text-align:center; color:#94a3b8; font-size:13px;">Chưa có tin nhắn nào.</div>';
                 return;
             }
-
+            const totalUnread = data.reduce((sum, item) => sum + (item.UnreadCount || 0), 0);
+            const badge = document.getElementById('unread-count-global');
+            if(badge) {
+                 badge.innerText = totalUnread > 9 ? '9+' : totalUnread;
+                 badge.style.display = totalUnread > 0 ? 'block' : 'none';
+            }
             listArea.innerHTML = data.map(item => {
-                const avatarSrc = item.PartnerAvatar && item.PartnerAvatar.trim() !== '' ? item.PartnerAvatar : DEFAULT_AVATAR;
-                // Style cho tin chưa đọc
-                const unreadStyle = (item.UnreadCount > 0) ? 'font-weight:700; color:#0f172a;' : 'color:#64748b;';
-                const bgStyle = (item.UnreadCount > 0) ? 'background:#f0f9ff; border-color:#bae6fd;' : '';
-
+                const isActive = item.UnreadCount > 0 ? 'is-unread' : '';
                 return `
-                <div class="conv-item" style="${bgStyle}" onclick="openChatWith(${item.PartnerID}, '${item.PartnerName}')">
-                    <img src="${avatarSrc}" class="conv-avatar" onerror="this.onerror=null; this.src='${DEFAULT_AVATAR}'">
-                    <div style="flex:1; overflow:hidden;">
-                        <div style="font-weight:700; font-size:14px; color:#334155;">${item.PartnerName}</div>
-                        <div style="font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${unreadStyle}">
-                            ${item.LastMessage || 'Đã gửi một ảnh'}
-                        </div>
+                <div class="conv-item ${isActive}" onclick="openGlobalChatWith(${item.PartnerID}, '${escapeHtml(item.PartnerName)}')">
+                    <img src="${item.PartnerAvatar}" class="conv-avatar" onerror="this.src='${CONFIG.DEFAULT_AVATAR}'">
+                    <div class="conv-info">
+                        <div class="conv-name">${escapeHtml(item.PartnerName)}</div>
+                        <div class="conv-message">${escapeHtml(item.LastMessage || 'File đính kèm')}</div>
                     </div>
-                    <div style="font-size:11px; color:#94a3b8; font-weight:500;">
-                        ${item.TimeAgo}
+                    <div class="conv-right">
+                        <div class="conv-time">${item.TimeAgo}</div>
+                        ${item.UnreadCount > 0 ? `<span style="background:#ef4444; color:white; font-size:10px; padding:2px 6px; border-radius:10px;">${item.UnreadCount}</span>` : ''}
                     </div>
-                </div>
-                `;
+                </div>`;
             }).join('');
         })
-        .catch(err => console.warn("Conv load err:", err));
-}
+        .catch(() => {});
+};
 
-// 5. API: Tải tin nhắn (Có hiệu ứng âm thanh)
-function loadMessages() {
-    if (!currentPartnerId || !isChatOpen) return;
+window.loadMessages = () => {
+    if (!chatState.currentPartnerId || !chatState.isChatOpen) return;
 
-    fetch(`${BASE_URL}/get_messages.php?partner_id=${currentPartnerId}&t=${new Date().getTime()}`)
-        .then(res => res.ok ? res.json() : [])
+    fetch(`${CONFIG.BASE_URL}/get_messages.php?partner_id=${chatState.currentPartnerId}&t=${Date.now()}`)
+        .then(res => res.json())
         .then(msgs => {
-            if (!Array.isArray(msgs)) return;
-
             const area = document.getElementById('chat-messages');
             if (!area) return;
 
-            // --- LOGIC REALTIME SOUND ---
-            // Nếu số lượng tin nhắn tăng lên VÀ tin nhắn cuối cùng không phải của tôi
-            if (msgs.length > lastMsgCount && lastMsgCount !== 0) {
+            if (msgs.length > chatState.lastMsgCount && chatState.lastMsgCount !== 0) {
                 const lastMsg = msgs[msgs.length - 1];
-                if (!lastMsg.is_me) {
-                    playNotificationSound();
-                }
+                if (!lastMsg.is_me) playNotificationSound();
             }
-            lastMsgCount = msgs.length; 
-            // -----------------------------
+            chatState.lastMsgCount = msgs.length;
 
             const isAtBottom = area.scrollHeight - area.scrollTop <= area.clientHeight + 150;
 
-            const html = msgs.map(m => `
-                <div class="msg ${m.is_me ? 'me' : 'them'}">
-                    <div>${escapeHtml(m.Content)}</div>
-                    <div class="msg-time">${formatTime(m.CreatedAt)}</div>
-                </div>
-            `).join('');
+            msgs.forEach(m => {
+                const msgId = `msg-${m.MessageID}`;
+                const existingEl = document.getElementById(msgId);
+                const isRecalled = m.IsRecalled == 1;
 
-            // Chỉ render lại nếu có thay đổi để tránh nháy
-            if (area.innerHTML !== html) {
-                area.innerHTML = html;
-                if (isAtBottom) scrollToBottom();
-            }
+                let contentHtml = '';
+                if (isRecalled) {
+                    contentHtml = `<div style="color:#94a3b8; font-style:italic; font-size:13px;"><i class="fas fa-ban mr-1"></i> Tin nhắn đã thu hồi</div>`;
+                } else {
+                    contentHtml = `${renderAttachments(m.Attachments)}${m.Content ? `<div>${escapeHtml(m.Content)}</div>` : ''}`;
+                }
+
+                // --- 3 DOTS MENU LOGIC ---
+                let optionsHtml = '';
+                if (m.is_me && !isRecalled) {
+                    const menuId = `menu-${m.MessageID}`;
+                    optionsHtml = `
+                        <div class="msg-options-wrapper">
+                            <div class="msg-options-btn" onclick="toggleMsgMenu(event, '${menuId}')">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
+                            </div>
+                            <div class="msg-options-menu" id="${menuId}">
+                                <div class="msg-option-item recall" onclick="recallMessage(${m.MessageID})">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>
+                                    Thu hồi
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                if (existingEl) {
+                    if (isRecalled && !existingEl.classList.contains('recalled')) {
+                        existingEl.classList.add('recalled');
+                        const bubble = existingEl.querySelector('.chat-msg-bubble');
+                        if (bubble) bubble.innerHTML = contentHtml;
+                        const opts = existingEl.querySelector('.msg-options-wrapper');
+                        if(opts) opts.remove();
+                    }
+                } else {
+                    const isMe = m.is_me;
+                    const msgDiv = document.createElement('div');
+                    msgDiv.id = msgId;
+                    msgDiv.className = `msg-container ${isMe ? 'me' : 'them'} ${isRecalled ? 'recalled' : ''}`;
+                    
+                    msgDiv.innerHTML = `
+                        <div class="msg-bubble-row">
+                            <div class="chat-msg-bubble">
+                                ${contentHtml}
+                            </div>
+                            ${optionsHtml}
+                        </div>
+                        <div class="msg-meta">
+                            <span class="msg-time-detail">${formatTime(m.CreatedAt)}</span>
+                        </div>
+                    `;
+                    area.appendChild(msgDiv);
+                }
+            });
+
+            if (isAtBottom) scrollToBottom();
         })
-        .catch(err => console.warn("Msg load err:", err));
-}
+        .catch(() => {});
+};
 
-// 6. API: Gửi tin nhắn (Optimistic UI - Hiện ngay lập tức)
-function sendMsg() {
+window.sendMsg = () => {
     const input = document.getElementById('chat-input');
     const txt = input.value.trim();
-    if (!txt || !currentPartnerId) return;
+    const files = chatState.selectedFiles;
 
-    // 1. Hiển thị ngay lập tức (Fake UI) để cảm giác mượt
+    if (!txt && files.length === 0) return;
+    if (!chatState.currentPartnerId) return;
+
     const area = document.getElementById('chat-messages');
-    const tempHtml = `
-        <div class="msg me" style="opacity:0.7">
-            <div>${escapeHtml(txt)}</div>
-            <div class="msg-time">Đang gửi...</div>
-        </div>
-    `;
-    area.insertAdjacentHTML('beforeend', tempHtml);
-    scrollToBottom();
+    const mockAtt = files.map(f => ({ type: 'image', name: f.name, url: URL.createObjectURL(f) })); 
     
-    // Clear input
+    const tempId = `temp-${Date.now()}`;
+    const tempDiv = document.createElement('div');
+    tempDiv.id = tempId;
+    tempDiv.className = "msg-container me pending";
+    tempDiv.innerHTML = `
+        <div class="msg-bubble-row">
+            <div class="chat-msg-bubble">
+                <div style="display:flex; align-items:center; margin-bottom:4px; font-size:12px; opacity:0.9;">
+                    <span class="sending-spinner"></span> Đang gửi...
+                </div>
+                ${renderAttachments(mockAtt)}
+                ${txt ? `<div>${escapeHtml(txt)}</div>` : ''}
+            </div>
+        </div>
+        <div class="msg-meta"><span class="msg-time-detail">Vừa xong</span></div>
+    `;
+    area.appendChild(tempDiv);
+    scrollToBottom();
+
     input.value = '';
-    input.focus();
+    chatState.selectedFiles = [];
+    updateAttachmentsPreview();
 
     const fd = new FormData();
-    fd.append('receiver_id', currentPartnerId);
+    fd.append('receiver_id', chatState.currentPartnerId);
     fd.append('content', txt);
+    files.forEach(f => fd.append('files[]', f));
 
-    fetch(`${BASE_URL}/send_message.php`, {
-        method: 'POST',
-        body: fd
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.success) {
-            loadMessages(); // Load lại để đồng bộ ID và thời gian thật
-        } else {
-            alert('Lỗi gửi tin: ' + (data.error || 'Unknown'));
-        }
-    })
-    .catch(err => console.error("Send Error:", err));
-}
+    fetch(`${CONFIG.BASE_URL}/send_message.php`, { method: 'POST', body: fd })
+        .then(res => res.json())
+        .then(data => {
+            const el = document.getElementById(tempId);
+            if(el) el.remove();
+            loadMessages();
+        })
+        .catch(() => {
+            const el = document.getElementById(tempId);
+            if(el) el.innerHTML = `<div class="chat-msg-bubble" style="background:#fee2e2; color:#b91c1c;">Lỗi gửi tin.</div>`;
+            showToast('Lỗi gửi tin nhắn', 'error');
+        });
+};
 
-// --- UTILS ---
+const startChatPolling = () => {
+    stopChatPolling();
+    chatState.chatInterval = setInterval(loadMessages, 1000); 
+};
+const stopChatPolling = () => {
+    if (chatState.chatInterval) clearInterval(chatState.chatInterval);
+    chatState.chatInterval = null;
+};
 
-function startPolling() {
-    if (chatInterval) clearInterval(chatInterval);
-    chatInterval = setInterval(loadMessages, 3000); // 3s poll
-}
+const startInboxPolling = () => {
+    stopInboxPolling();
+    chatState.inboxInterval = setInterval(loadConversations, 1000); 
+};
+const stopInboxPolling = () => {
+    if (chatState.inboxInterval) clearInterval(chatState.inboxInterval);
+    chatState.inboxInterval = null;
+};
 
-function stopPolling() {
-    if (chatInterval) clearInterval(chatInterval);
-    chatInterval = null;
-}
-
-function scrollToBottom() {
+const scrollToBottom = () => {
     const area = document.getElementById('chat-messages');
-    if (area) {
-        area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
-    }
-}
-
-function playNotificationSound() {
-    try {
-        notiSound.currentTime = 0;
-        notiSound.play().catch(e => console.log("Audio play blocked by browser policy"));
-    } catch (e) {}
-}
-
-function escapeHtml(text) {
-    if (!text) return "";
-    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
-}
-
-function formatTime(dateString) {
-    const d = new Date(dateString);
-    return d.getHours() + ':' + (d.getMinutes()<10?'0':'') + d.getMinutes();
-}
+    if (area) area.scrollTo({ top: area.scrollHeight, behavior: 'smooth' });
+};

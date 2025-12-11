@@ -11,7 +11,6 @@ if (!isset($_SESSION['username'])) {
 $page_title = "Tính muối & Điều trị (Expert System)";
 $active_menu = 'salt';
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Icons&display=swap" rel="stylesheet">

@@ -8,7 +8,6 @@ if (!isset($_SESSION['username'])) {
 $page_title   = "Tính thức ăn";
 $active_menu  = 'feeding';
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Material+Icons&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/customer/feeding.css?v=2">

@@ -3,7 +3,6 @@
 require_once '../../../includes/check_login.php';
 $page_title = "KoiCare Shop - Sản phẩm cho hồ Koi";
 include "../../../includes/header.php";
-include "../../../includes/navbar.php";
 ?>
 
 <!-- 1. Cài đặt Tailwind CSS & Lucide Icons qua CDN -->

@@ -18,7 +18,6 @@ if (!$u || $u['Role'] !== 'Admin') {
 
 $page_title = "Quản lý người dùng";
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/admin/users_management.css">

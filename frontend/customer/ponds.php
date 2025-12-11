@@ -8,7 +8,6 @@ if (!isset($_SESSION['username'])) {
 }
 $page_title = "Danh sách hồ cá Koi";
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 
 <!-- Load Fonts & Styles -->

@@ -67,7 +67,6 @@ $netEarnings = $order['NetEarnings'] ?? ($subTotalShop - $platformFee);
 
 $page_title = "Chi tiết đơn hàng #" . $orderId;
 include '../../includes/header.php';
-include '../../includes/navbar.php';
 ?>
 
 <style>

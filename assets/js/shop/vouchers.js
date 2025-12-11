@@ -1,528 +1,542 @@
 // D:\Xampp\htdocs\HeThongChamSocCaKoi\assets\js\shop\vouchers.js
-// Quản lý mã giảm giá cho Admin + Shop
-// Backend khớp với:
-//   - backend/api/shop/vouchers/list.php
-//   - backend/api/shop/vouchers/create.php
-//   - backend/api/shop/vouchers/update.php
-//   - backend/api/shop/vouchers/delete.php
-//   - backend/api/shop/vouchers/toggle_status.php
+// Quản lý mã giảm giá cho Admin + Shop (Giao diện Grid Card)
 
 const VOUCHER_API_BASE = "/HeThongChamSocCaKoi/backend/api/shop/vouchers";
 
 const voucherState = {
-  page: 1,
-  perPage: 10,
-  status: "all", // all | active | inactive
-  scope: "all", // all | system | shop
-  search: "",
-  sort: "CreatedAt|DESC" // CreatedAt|DESC, StartDate|ASC, EndDate|ASC, Code|ASC, Usage|DESC
+    page: 1,
+    perPage: 9, // Đặt lại 9 để vừa với grid
+    status: "", // "" | active | inactive
+    scope: "", // "" | system | shop
+    search: "",
+    sort: "CreatedAt|DESC"
 };
 
-let voucherCache = {};       // {VoucherID: row}
-let currentMode = "create";  // create | edit
+let voucherCache = {};
+let currentMode = "create"; // create | edit
 
-const currentRole = window.currentRole || window.role || "Customer";
+const currentRole = window.currentRole || "Customer";
 const currentUserId = Number(window.currentUserId || 0);
-
 
 /* =============== Toast fallback (nếu chưa có) =============== */
 function voucherToast(msg, type = "success") {
-  if (typeof window.toast === "function") {
-    window.toast(msg, type);
-    return;
-  }
-  let stack = document.getElementById("toast-stack");
-  if (!stack) {
-    stack = document.createElement("div");
-    stack.id = "toast-stack";
-    stack.className = "toast-stack";
-    document.body.appendChild(stack);
-  }
-  const item = document.createElement("div");
-  item.className = `toast ${type}`;
-  const icon = type === "success" ? "✅" : type === "error" ? "❌" : "⚠️";
-  item.innerHTML = `<span class="toast-icon">${icon}</span><span>${msg}</span>`;
-  stack.appendChild(item);
-  setTimeout(() => item.classList.add("hide"), 2600);
-  setTimeout(() => item.remove(), 3200);
+    let stack = document.getElementById("toast-stack");
+    if (!stack) {
+        stack = document.createElement("div");
+        stack.id = "toast-stack";
+        stack.className = "toast-stack";
+        document.body.appendChild(stack);
+    }
+    const item = document.createElement("div");
+    item.className = `toast ${type}`;
+    const icon = type === "success" ? "✅" : type === "error" ? "❌" : type === "warn" ? "⚠️" : "ℹ️";
+    item.innerHTML = `<span class="toast-icon">${icon}</span><span>${msg}</span>`;
+    stack.appendChild(item);
+    setTimeout(() => item.classList.add("hide"), 2600);
+    setTimeout(() => item.remove(), 3200);
 }
 
 /* =================== Helpers chung =================== */
 function debounce(fn, wait) {
-  let t;
-  return (...args) => {
-    clearTimeout(t);
-    t = setTimeout(() => fn(...args), wait);
-  };
+    let t;
+    return (...args) => {
+        clearTimeout(t);
+        t = setTimeout(() => fn(...args), wait);
+    };
 }
 
 function escapeHtml(s) {
-  return String(s || "").replace(/[&<>"']/g, (m) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  }[m]));
+    return String(s || "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    }[m]));
 }
 
 function formatCurrency(v) {
-  return Number(v || 0).toLocaleString("vi-VN");
+    // Chuyển về số và làm tròn 2 chữ số thập phân nếu cần
+    const num = parseFloat(v);
+    if (isNaN(num)) return "0";
+    
+    // Nếu là số nguyên thì không hiện .00
+    if (num % 1 === 0) {
+        return num.toLocaleString("vi-VN");
+    }
+    
+    // Hiện 2 số thập phân
+    return num.toLocaleString("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
-/**
- * Lọc ghi chú, bỏ các dòng system như [Tên hiển thị], [Mô tả],
- * đồng thời loại bỏ dòng trùng lặp. Trả về ghi chú "thật" của user.
- */
+
 function extractUserNote(noteStr) {
-  if (!noteStr) return "";
-  const lines = String(noteStr)
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
+    if (!noteStr) return "";
+    const lines = String(noteStr)
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
 
-  const cleaned = lines
-    .filter(
-      (line) =>
-        !line.startsWith("[Tên hiển thị]") &&
-        !line.startsWith("[Mô tả]")
-    )
-    .filter((line, idx, arr) => arr.indexOf(line) === idx);
+    const cleaned = lines
+        .filter(
+            (line) =>
+                !line.startsWith("[Tên hiển thị]") &&
+                !line.startsWith("[Mô tả]")
+        )
+        .filter((line, idx, arr) => arr.indexOf(line) === idx);
 
-  return cleaned.join("\n");
+    return cleaned.join("\n");
 }
 
 function toInputDateTime(v) {
-  if (!v) return "";
-  if (v instanceof Date) {
-    const pad = (n) => (n < 10 ? "0" + n : "" + n);
-    return (
-      v.getFullYear() + "-" +
-      pad(v.getMonth() + 1) + "-" +
-      pad(v.getDate()) + "T" +
-      pad(v.getHours()) + ":" +
-      pad(v.getMinutes())
-    );
-  }
-  const s = String(v).replace(" ", "T");
-  const [d, t = "00:00"] = s.split("T");
-  const hhmm = t.slice(0, 5);
-  return `${d}T${hhmm}`;
+    if (!v) return "";
+    if (v instanceof Date) {
+        const pad = (n) => (n < 10 ? "0" + n : "" + n);
+        return (
+            v.getFullYear() + "-" +
+            pad(v.getMonth() + 1) + "-" +
+            pad(v.getDate()) + "T" +
+            pad(v.getHours()) + ":" +
+            pad(v.getMinutes())
+        );
+    }
+    const s = String(v).replace(" ", "T");
+    const [d, t = "00:00"] = s.split("T");
+    const hhmm = t.slice(0, 5);
+    return `${d}T${hhmm}`;
 }
 
 // datetime-local -> "YYYY-MM-DD HH:MM:SS"
 function normalizeDateTimeInput(v) {
-  if (!v) return "";
-  const s = String(v);
-  if (s.includes("T")) {
-    let [d, t] = s.split("T");
-    if (!t) t = "00:00";
-    if (t.length === 5) t += ":00";
-    return `${d} ${t}`;
-  }
-  return s;
+    if (!v) return "";
+    const s = String(v);
+    if (s.includes("T")) {
+        let [d, t] = s.split("T");
+        if (!t) t = "00:00";
+        if (t.length === 5) t += ":00";
+        return `${d} ${t}`;
+    }
+    return s;
 }
 
 // Hiển thị dd/mm/yyyy HH:MM
 function formatDateTimeDisplay(str) {
-  if (!str) return "—";
-  const s = String(str).replace(" ", "T");
-  const d = new Date(s);
-  if (isNaN(d.getTime())) return str;
+    if (!str) return "—";
+    const s = String(str).replace(" ", "T");
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return str;
 
-  const pad = (n) => (n < 10 ? "0" + n : "" + n);
-  const day = pad(d.getDate());
-  const month = pad(d.getMonth() + 1);
-  const year = d.getFullYear();
-  const hour = pad(d.getHours());
-  const minute = pad(d.getMinutes());
+    const pad = (n) => (n < 10 ? "0" + n : "" + n);
+    const day = pad(d.getDate());
+    const month = pad(d.getMonth() + 1);
+    const year = d.getFullYear();
+    const hour = pad(d.getHours());
+    const minute = pad(d.getMinutes());
 
-  return `${day}/${month}/${year} ${hour}:${minute}`;
+    return `${day}/${month}/${year} ${hour}:${minute}`;
 }
+
+/**
+ * Kiểm tra xem voucher đã hết hạn chưa dựa trên EndDate
+ * @param {string} endDateStr Chuỗi ngày kết thúc YYYY-MM-DD HH:MM:SS
+ * @returns {boolean} True nếu đã hết hạn
+ */
+function isExpired(endDateStr) {
+    if (!endDateStr) return true;
+    const endDate = new Date(String(endDateStr).replace(' ', 'T'));
+    const now = new Date();
+    // Thêm 1 phút vào ngày kết thúc để đảm bảo không bị hết hạn sớm do lệch giây
+    endDate.setMinutes(endDate.getMinutes() + 1); 
+    return endDate < now;
+}
+
 
 /* =================== Khởi tạo =================== */
 document.addEventListener("DOMContentLoaded", () => {
-  bindTopToolbar();
-  bindSidebarFilters();
-  bindTableActions();
-  bindFormModal();
-  autoInitFormDefaults();
+    bindToolbar();
+    bindFormModal();
+    autoInitFormDefaults();
+    bindCardActions();
 
-  // Đồng bộ UI filter lần đầu
-  syncSidebarStatus(voucherState.status);
-  syncSidebarScope(voucherState.scope);
-
-  loadVouchers();
+    // Load lần đầu
+    loadVouchers();
 });
 
-/* =================== Toolbar phía trên =================== */
-function bindTopToolbar() {
-  const searchInput = document.getElementById("search-input");
-  const statusFilter = document.getElementById("status-filter");
-  const scopeFilter = document.getElementById("scope-filter");
-  const sortSelect = document.getElementById("sort-select");
-  const prevBtn = document.getElementById("prev-page");
-  const nextBtn = document.getElementById("next-page");
+/* =================== Toolbar + Pagination =================== */
+function bindToolbar() {
+    const searchInput = document.getElementById("search-input");
+    const statusFilter = document.getElementById("status-filter");
+    const scopeFilter = document.getElementById("scope-filter");
+    const sortSelect = document.getElementById("sort-select");
+    const prevBtn = document.getElementById("prev-page");
+    const nextBtn = document.getElementById("next-page");
 
-  if (searchInput) {
-    searchInput.addEventListener(
-      "input",
-      debounce((e) => {
-        voucherState.search = e.target.value.trim();
-        voucherState.page = 1;
-        loadVouchers();
-      }, 400)
-    );
-  }
+    // Load giá trị ban đầu vào select
+    statusFilter.value = voucherState.status;
+    scopeFilter.value = voucherState.scope;
+    sortSelect.value = voucherState.sort;
 
-  if (statusFilter) {
-    // Set mặc định theo state
-    statusFilter.value = voucherState.status === "all" ? "" : voucherState.status;
 
-    statusFilter.addEventListener("change", (e) => {
-      const v = e.target.value || "all";
-      voucherState.status = v;
-      syncSidebarStatus(v);
-      voucherState.page = 1;
-      loadVouchers();
-    });
-  }
-
-  if (scopeFilter) {
-    // Cho cả Admin & Shop chọn phạm vi, backend tự giới hạn cho Shop
-    scopeFilter.value = voucherState.scope === "all" ? "" : voucherState.scope;
-
-    scopeFilter.addEventListener("change", (e) => {
-      const v = e.target.value || "all";
-      voucherState.scope = v;
-      syncSidebarScope(v);
-      voucherState.page = 1;
-      loadVouchers();
-    });
-  }
-
-  if (sortSelect) {
-    if (voucherState.sort) {
-      sortSelect.value = voucherState.sort;
-    } else {
-      voucherState.sort = sortSelect.value || "CreatedAt|DESC";
+    if (searchInput) {
+        searchInput.addEventListener(
+            "input",
+            debounce((e) => {
+                voucherState.search = e.target.value.trim();
+                voucherState.page = 1;
+                loadVouchers();
+            }, 400)
+        );
     }
 
-    sortSelect.addEventListener("change", () => {
-      voucherState.sort = sortSelect.value || "CreatedAt|DESC";
-      voucherState.page = 1;
-      loadVouchers();
-    });
-  }
-
-  if (prevBtn) {
-    prevBtn.addEventListener("click", () => {
-      if (voucherState.page > 1) {
-        voucherState.page--;
-        loadVouchers();
-      }
-    });
-  }
-
-  if (nextBtn) {
-    nextBtn.addEventListener("click", () => {
-      voucherState.page++;
-      loadVouchers();
-    });
-  }
-}
-
-/* =================== Sidebar filter (pill) =================== */
-function bindSidebarFilters() {
-  const container = document.querySelector(".admin-filters");
-  if (!container) return;
-
-  const statusPills = container.querySelectorAll(".filter-pill[data-filter]");
-  const scopePills = container.querySelectorAll(".filter-pill[data-scope]");
-
-  // Status pills
-  statusPills.forEach((pill) => {
-    pill.addEventListener("click", () => {
-      const status = pill.dataset.filter || "all";
-      voucherState.status = status === "all" ? "all" : status;
-
-      syncSidebarStatus(voucherState.status);
-
-      const statusSelect = document.getElementById("status-filter");
-      if (statusSelect) {
-        statusSelect.value = status === "all" ? "" : status;
-      }
-
-      voucherState.page = 1;
-      loadVouchers();
-    });
-  });
-
-  // Scope pills
-  scopePills.forEach((pill) => {
-    pill.addEventListener("click", () => {
-      const scope = pill.dataset.scope || "all";
-      voucherState.scope = scope === "all" ? "all" : scope;
-
-      syncSidebarScope(voucherState.scope);
-
-      const scopeSelect = document.getElementById("scope-filter");
-      if (scopeSelect) {
-        scopeSelect.value = scope === "all" ? "" : scope;
-      }
-
-      voucherState.page = 1;
-      loadVouchers();
-    });
-  });
-
-  // Dọn class cũ is-scope-active (để tránh 2 nút cùng sáng)
-  scopePills.forEach((p) => p.classList.remove("is-scope-active"));
-}
-
-function syncSidebarStatus(status) {
-  const pills = document.querySelectorAll(".admin-filters .filter-pill[data-filter]");
-  pills.forEach((p) => {
-    const v = p.dataset.filter || "all";
-    if ((status === "all" && v === "all") || (status !== "all" && v === status)) {
-      p.classList.add("is-active");
-    } else {
-      p.classList.remove("is-active");
+    if (statusFilter) {
+        statusFilter.addEventListener("change", (e) => {
+            voucherState.status = e.target.value;
+            voucherState.page = 1;
+            loadVouchers();
+        });
     }
-  });
+
+    if (scopeFilter) {
+        scopeFilter.addEventListener("change", (e) => {
+            voucherState.scope = e.target.value;
+            voucherState.page = 1;
+            loadVouchers();
+        });
+    }
+
+    if (sortSelect) {
+        sortSelect.addEventListener("change", () => {
+            voucherState.sort = sortSelect.value;
+            voucherState.page = 1;
+            loadVouchers();
+        });
+    }
+
+    if (prevBtn) {
+        prevBtn.addEventListener("click", () => {
+            if (voucherState.page > 1) {
+                voucherState.page--;
+                loadVouchers();
+            }
+        });
+    }
+
+    if (nextBtn) {
+        nextBtn.addEventListener("click", () => {
+            voucherState.page++;
+            loadVouchers();
+        });
+    }
 }
 
-function syncSidebarScope(scope) {
-  const pills = document.querySelectorAll(".admin-filters .filter-pill[data-scope]");
-  pills.forEach((p) => {
-    const v = p.dataset.scope || "all";
-    const isActive =
-      (scope === "all" && v === "all") || (scope !== "all" && v === scope);
-    if (isActive) {
-      p.classList.add("is-active");
-      p.classList.remove("is-scope-active");
-    } else {
-      p.classList.remove("is-active", "is-scope-active");
-    }
-  });
-}
 
 /* =================== Load danh sách voucher =================== */
 async function loadVouchers() {
-  const tbody = document.getElementById("voucher-rows");
-  const emptyState = document.getElementById("voucher-empty");
-  const toolbarResult = document.getElementById("toolbar-result");
+    const grid = document.getElementById("voucher-rows");
+    const emptyState = document.getElementById("voucher-empty");
+    const toolbarResult = document.getElementById("toolbar-result");
 
-  if (tbody) {
-    tbody.innerHTML =
-      '<tr><td colspan="9" style="padding:10px;text-align:center;">Đang tải dữ liệu...</td></tr>';
-  }
-  if (emptyState) emptyState.style.display = "none";
-  if (toolbarResult) toolbarResult.textContent = "Đang tải dữ liệu...";
-
-  const params = new URLSearchParams();
-  params.set("page", voucherState.page);
-  params.set("per_page", voucherState.perPage);
-
-  if (voucherState.status !== "all") {
-    params.set("status", voucherState.status);
-  }
-  if (voucherState.scope !== "all") {
-    params.set("scope", voucherState.scope);
-  }
-  if (voucherState.search) {
-    params.set("search", voucherState.search);
-  }
-  if (voucherState.sort) {
-    params.set("sort", voucherState.sort);
-  }
-
-  try {
-    const res = await fetch(`${VOUCHER_API_BASE}/list.php?${params.toString()}`, {
-      credentials: "include"
-    });
-    const data = await res.json();
-
-    if (!data.success) {
-      voucherToast(data.error || "Không tải được danh sách voucher", "error");
-      if (tbody) {
-        tbody.innerHTML =
-          '<tr><td colspan="9" style="padding:10px;text-align:center;">Lỗi tải dữ liệu.</td></tr>';
-      }
-      if (toolbarResult) toolbarResult.textContent = "Lỗi tải dữ liệu.";
-      return;
+    if (grid) {
+        grid.innerHTML =
+            '<div style="grid-column: 1 / -1; text-align:center; padding: 20px 0; color:var(--text-muted);">Đang tải dữ liệu...</div>';
     }
-
-    const items = data.items || [];
-    voucherCache = {};
-    items.forEach((v) => {
-      if (v.VoucherID != null) {
-        voucherCache[v.VoucherID] = v;
-      }
-    });
-
-    renderVoucherTable(items, data);
-    updateStats(data);
-    updateToolbarResult(data, items.length);
-  } catch (err) {
-    console.error(err);
-    voucherToast("Lỗi kết nối máy chủ.", "error");
-    if (tbody) {
-      tbody.innerHTML =
-        '<tr><td colspan="9" style="padding:10px;text-align:center;">Không thể kết nối máy chủ.</td></tr>';
-    }
-    if (toolbarResult) toolbarResult.textContent = "Không thể kết nối máy chủ.";
-  }
-}
-
-/* =================== Render bảng =================== */
-function renderVoucherTable(items, meta) {
-  const tbody = document.getElementById("voucher-rows");
-  const emptyState = document.getElementById("voucher-empty");
-  const pageInfo = document.getElementById("page-info");
-  const prevBtn = document.getElementById("prev-page");
-  const nextBtn = document.getElementById("next-page");
-
-  if (!tbody) return;
-
-  if (!items.length) {
-    tbody.innerHTML =
-      '<tr><td colspan="9" style="padding:10px;text-align:center;">Không có dữ liệu phù hợp.</td></tr>';
-    if (emptyState) emptyState.style.display = "block";
-  } else {
     if (emptyState) emptyState.style.display = "none";
+    if (toolbarResult) toolbarResult.textContent = "Đang tải dữ liệu...";
 
-    tbody.innerHTML = items
-      .map((v) => {
-        const id = v.VoucherID;
-        const code = escapeHtml(v.Code);
-        const name = v.Name ? escapeHtml(v.Name) : "";
+    const params = new URLSearchParams();
+    params.set("page", voucherState.page);
+    params.set("per_page", voucherState.perPage);
+    
+    // FIX: Chỉ gửi status và scope nếu chúng không phải là chuỗi rỗng
+    if (voucherState.status) {
+         params.set("status", voucherState.status);
+    }
+    if (voucherState.scope) {
+         params.set("scope", voucherState.scope);
+    }
+    
+    if (voucherState.search) params.set("search", voucherState.search);
+    if (voucherState.sort) params.set("sort", voucherState.sort);
 
-        // Dùng extractUserNote để lấy ghi chú "thật" từ Note system
-        const rawUserNote = extractUserNote(v.Note);
-        const noteEscaped = rawUserNote ? escapeHtml(rawUserNote) : "";
-        const noteInline = noteEscaped ? noteEscaped.replace(/\n/g, " · ") : "";
+    try {
+        const res = await fetch(`${VOUCHER_API_BASE}/list.php?${params.toString()}`, {
+            credentials: "include"
+        });
+        const data = await res.json();
 
-        const scopeText = v.Scope === "system" ? "Mã hệ thống" : "Mã shop";
-        const shopName = v.ShopName ? escapeHtml(v.ShopName) : "";
-
-        const discountText = buildDiscountLabel(v);
-        const minOrderText = formatCurrency(v.MinOrderAmount || 0) + " đ";
-        const timeText =
-          formatDateTimeDisplay(v.StartDate) +
-          " – " +
-          formatDateTimeDisplay(v.EndDate);
-        const usageText = buildUsageLabel(v);
-        const status = v.Status || "inactive";
-
-        const statusBadge =
-          status === "active"
-            ? '<span class="badge badge-active">Đang hoạt động</span>'
-            : '<span class="badge badge-inactive">Ngừng</span>';
-
-        const canEdit =
-          v.CanEdit === 1 ||
-          v.CanEdit === "1" ||
-          v.CanEdit === true;
-
-        let actionsHtml = "";
-        if (!canEdit) {
-          actionsHtml =
-            '<span class="small text-muted">Mã hệ thống (chỉ xem)</span>';
-        } else {
-          actionsHtml = `
-            <button type="button" class="btn-link" data-action="edit" data-id="${id}">Sửa</button>
-            <button type="button" class="btn-link" data-action="toggle" data-id="${id}">
-              ${status === "active" ? "Tắt" : "Bật"}
-            </button>
-            <button type="button" class="btn-link danger" data-action="delete" data-id="${id}">
-              Xoá
-            </button>
-          `;
+        if (!data.success) {
+            voucherToast(data.error || "Không tải được danh sách voucher", "error");
+            if (grid) grid.innerHTML = '<div style="grid-column: 1 / -1; text-align:center; padding: 20px 0; color:var(--danger);">Lỗi tải dữ liệu.</div>';
+            if (toolbarResult) toolbarResult.textContent = "Lỗi tải dữ liệu.";
+            return;
         }
 
-        return `
-          <tr data-id="${id}">
-            <td colspan="9">
-              <article class="voucher-card">
-                <div class="voucher-card-header">
-                  <div class="voucher-card-left">
-                    <div class="voucher-card-title-row">
-                      <span class="voucher-code">${code}</span>
-                      <span class="badge badge-scope">${scopeText}</span>
-                      ${
-                        v.Scope === "shop" && shopName
-                          ? `<span class="badge badge-shop">${shopName}</span>`
-                          : ""
-                      }
-                    </div>
-                    ${
-                      noteInline || name
-                        ? `<div class="small text-muted voucher-meta ellipsis" title="${noteInline || name}">
-                             ${noteInline || name}
-                           </div>`
-                        : ""
-                    }
-                  </div>
-                  <div class="voucher-card-right">
-                    ${statusBadge}
-                  </div>
-                </div>
+        const items = data.items || [];
+        voucherCache = {};
+        items.forEach((v) => {
+            if (v.VoucherID != null) {
+                voucherCache[v.VoucherID] = v;
+            }
+        });
 
-                <div class="voucher-card-body">
-                  <div class="voucher-card-col">
-                    <div class="cell-label">Hình thức</div>
-                    <div class="cell-value">${
-                      v.DiscountType === "percent"
-                        ? "% đơn hàng"
-                        : "Số tiền cố định"
-                    }</div>
-                  </div>
+        renderVoucherGrid(items, data);
+        updateStats(data);
+        updateToolbarResult(data, items.length);
+        updatePagination(data);
+    } catch (err) {
+        console.error(err);
+        voucherToast("Lỗi kết nối máy chủ.", "error");
+        if (grid) grid.innerHTML = '<div style="grid-column: 1 / -1; text-align:center; padding: 20px 0; color:var(--danger);">Không thể kết nối máy chủ.</div>';
+        if (toolbarResult) toolbarResult.textContent = "Không thể kết nối máy chủ.";
+    }
+}
 
-                  <div class="voucher-card-col">
-                    <div class="cell-label">Giá trị</div>
-                    <div class="cell-value">${discountText}</div>
-                  </div>
+/* =================== Render Grid Card =================== */
+function renderVoucherGrid(items, meta) {
+    const grid = document.getElementById("voucher-rows");
+    const emptyState = document.getElementById("voucher-empty");
 
-                  <div class="voucher-card-col">
-                    <div class="cell-label">Đơn tối thiểu</div>
-                    <div class="cell-value">${minOrderText}</div>
-                  </div>
+    if (!grid) return;
 
-                  <div class="voucher-card-col">
-                    <div class="cell-label">Hiệu lực</div>
-                    <div class="cell-value cell-value-muted">${timeText}</div>
-                  </div>
+    if (!items.length) {
+        grid.innerHTML = "";
+        if (emptyState) emptyState.style.display = "block";
+        return;
+    }
 
-                  <div class="voucher-card-col">
-                    <div class="cell-label">Lượt dùng</div>
-                    <div class="cell-value">${usageText}</div>
-                  </div>
-                </div>
+    if (emptyState) emptyState.style.display = "none";
 
-                <div class="voucher-card-footer">
-                  <div class="voucher-card-note">
-                    ${
-                      noteInline
-                        ? `<span class="cell-label">Ghi chú</span>
-                           <span class="cell-value-muted">${noteInline}</span>`
-                        : ""
-                    }
-                  </div>
-                  <div class="voucher-card-actions">
-                    ${actionsHtml}
-                  </div>
-                </div>
-              </article>
-            </td>
-          </tr>
+    grid.innerHTML = items
+        .map(buildVoucherCardHtml)
+        .join("");
+}
+
+function buildVoucherCardHtml(v) {
+    const id = v.VoucherID;
+    const code = escapeHtml(v.Code);
+    const rawUserNote = extractUserNote(v.Note);
+    const noteEscaped = rawUserNote ? escapeHtml(rawUserNote) : "";
+    const noteInline = noteEscaped ? noteEscaped.replace(/\n/g, " · ") : "";
+    
+    const scope = v.Scope || "shop";
+    const shopName = v.ShopName ? escapeHtml(v.ShopName) : "System";
+    const discountType = (v.DiscountType || "").toLowerCase();
+    const isFixed = discountType === "fixed";
+    
+    // Logic mới:
+    const isExpiredFlag = isExpired(v.EndDate);
+    const isPaused = v.Status === "inactive"; // Bị tắt thủ công
+    
+    // Chỉ active nếu status là active VÀ chưa hết hạn
+    const isActive = v.Status === "active" && !isExpiredFlag; 
+
+    const canEdit = v.CanEdit === 1 || v.CanEdit === "1" || v.CanEdit === true;
+
+    // --- Header Visuals ---
+    const headerClass = isExpiredFlag ? "expired-scope" : scope === "system" ? "system-scope" : "shop-scope";
+    const typeBadge = scope === "system" ? "System Voucher" : "Shop Voucher";
+    const typeBadgeClass = scope === "system" ? "bg-tag-sys" : "bg-tag-shop";
+    const unitBadgeText = isFixed ? "VNĐ" : "%";
+    
+    // --- Value Display ---
+    const value = parseFloat(v.DiscountValue || 0);
+    let vcValueText;
+    let vcSubValueText;
+
+    if (isFixed) {
+        vcValueText = `Giảm ${formatCurrency(value)}đ`;
+    } else {
+        vcValueText = `Giảm ${formatCurrency(value)}%`;
+        const maxDisc = v.MaxDiscountAmount != null && v.MaxDiscountAmount > 0 ? parseFloat(v.MaxDiscountAmount) : null;
+        if (maxDisc) {
+            vcValueText += ` (Max ${formatCurrency(maxDisc)}đ)`;
+        }
+    }
+
+    const minOrder = parseFloat(v.MinOrderAmount || 0);
+    vcSubValueText = minOrder > 0 ? `Đơn từ ${formatCurrency(minOrder)}đ` : "Không giới hạn đơn tối thiểu";
+    
+    // --- Status and Time (Footer Text) ---
+    let statusText;
+    let statusDotClass;
+    let timeText = `${formatDateTimeDisplay(v.StartDate)} - ${formatDateTimeDisplay(v.EndDate)}`;
+    
+    if (isExpiredFlag) {
+        statusText = "ĐÃ HẾT HẠN";
+        statusDotClass = "status-inactive";
+        timeText = `<span style="color: var(--danger); font-weight: 700;">Đã hết hạn</span>`;
+    } else if (isPaused) {
+        statusText = "TẠM DỪNG";
+        statusDotClass = "status-inactive";
+    } else {
+        statusText = "ĐANG HOẠT ĐỘNG";
+        statusDotClass = "status-active";
+    }
+
+    // --- Usage Progress ---
+    const usedCount = parseInt(v.UsedCount || 0, 10);
+    const limitTotal = parseInt(v.UsageLimitTotal || 0, 10);
+    const limitPerUser = parseInt(v.UsageLimitPerUser || 0, 0);
+
+    let progressTextUsed = `Đã dùng: ${usedCount}`;
+    let progressTextLimit = `Giới hạn: ${limitTotal > 0 ? limitTotal : 'Không giới hạn'}`;
+    let progressWidth = limitTotal > 0 ? Math.min(100, (usedCount / limitTotal) * 100) : (usedCount > 0 ? 100 : 0);
+    
+    let progressClass = "";
+    if (isActive) {
+        if (limitTotal > 0) {
+            if (progressWidth >= 90) {
+                progressClass = "danger"; // Dùng gần hết
+            } else if (progressWidth >= 50) {
+                progressClass = "warning"; // Dùng khá nhiều
+            } else {
+                progressClass = ""; // Mặc định là success
+            }
+        } else {
+            progressClass = ""; // Không giới hạn, vẫn xanh
+        }
+    } else {
+        progressClass = "inactive"; // Tạm dừng hoặc hết hạn
+    }
+
+    // --- Actions ---
+    let actionsHtml;
+    // Nếu hết hạn hoặc không chỉnh sửa được, chỉ hiển thị thông báo
+    if (isExpiredFlag || !canEdit) {
+        if (!canEdit) {
+             actionsHtml = `<div class="small text-muted" style="font-size: 11px; white-space: nowrap;"><i class="ph ph-lock-key-open" style="font-size: 12px;"></i> Mã hệ thống (chỉ xem)</div>`;
+        } else if (isExpiredFlag) {
+             actionsHtml = `<div class="small text-muted" style="font-size: 11px; white-space: nowrap;"><i class="ph ph-warning-circle" style="font-size: 12px;"></i> Đã hết hạn (Chỉ xoá)</div>
+             <button class="btn-icon btn-del" title="Xoá mã" data-action="delete" data-id="${id}"><i class="ph ph-trash"></i></button>`;
+        }
+    } else {
+        // Có thể chỉnh sửa
+        const toggleIcon = isActive ? '<i class="ph ph-pause-circle"></i>' : '<i class="ph ph-play-circle"></i>';
+        const toggleText = isActive ? 'Tạm dừng' : 'Kích hoạt';
+        const toggleClass = isActive ? '' : 'inactive';
+        
+        actionsHtml = `
+            <button class="btn-icon btn-edit" title="Sửa mã" data-action="edit" data-id="${id}"><i class="ph ph-pencil-simple"></i></button>
+            <button class="btn-icon btn-toggle ${toggleClass}" title="${toggleText}" data-action="toggle" data-id="${id}">${toggleIcon}</button>
+            <button class="btn-icon btn-del" title="Xoá mã" data-action="delete" data-id="${id}"><i class="ph ph-trash"></i></button>
         `;
-      })
-      .join("");
-  }
+    }
 
-  // Cập nhật thông tin trang + disable nút prev/next
-  if (pageInfo && meta) {
+
+    return `
+        <div class="voucher-card" data-id="${id}" style="${!isActive ? 'opacity: 0.7;' : ''}">
+            <div class="vc-header ${headerClass}">
+                <div class="vc-top-row">
+                    <span class="vc-type-badge ${typeBadgeClass}">${typeBadge}</span>
+                    <span class="vc-type-badge bg-tag-amount">${unitBadgeText}</span>
+                </div>
+                <div class="vc-value" style="${!isActive ? 'color: var(--inactive);' : ''}">${vcValueText}</div>
+                <div class="vc-sub-value">${vcSubValueText}</div>
+            </div>
+            <div class="vc-body">
+                <div class="vc-code-row">
+                    <span class="vc-code" title="${code}">${code}</span>
+                    <button class="btn-copy" title="Copy mã" onclick="copyVoucherCode('${code}')"><i class="ph ph-copy"></i></button>
+                </div>
+                <div class="vc-info-line">
+                    <i class="ph ph-calendar-blank"></i>
+                    <span>${timeText}</span>
+                </div>
+                ${noteInline ? `
+                <div class="vc-info-line">
+                    <i class="ph ph-note-pencil"></i>
+                    <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${noteEscaped}">
+                        ${noteInline}
+                    </span>
+                </div>` : ''}
+                
+                <div class="vc-progress">
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill ${progressClass}" style="width: ${progressWidth}%;"></div>
+                    </div>
+                    <div class="progress-text">
+                        <span>${progressTextUsed}</span>
+                        <span>${progressTextLimit}</span>
+                    </div>
+                    <div class="progress-text" style="margin-top: 2px;">
+                        <span>Giới hạn / người: ${limitPerUser > 0 ? limitPerUser : 'Không giới hạn'}</span>
+                        ${scope === 'shop' ? `<span style="color: var(--secondary);">Shop: ${shopName}</span>` : `<span style="color: var(--primary);">Toàn sàn</span>`}
+                    </div>
+                </div>
+            </div>
+            <div class="vc-footer">
+                <div class="status-group">
+                    <span class="status-dot ${statusDotClass}"></span>
+                    <span class="status-text" style="color: ${isActive ? 'var(--success)' : (isExpiredFlag ? 'var(--danger)' : 'var(--inactive)')};">${statusText}</span>
+                </div>
+                <div class="vc-actions">
+                    ${actionsHtml}
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+// Copy Code function
+window.copyVoucherCode = function(code) {
+    try {
+        const tempInput = document.createElement('input');
+        tempInput.value = code;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        voucherToast(`Đã sao chép mã: ${code}`, 'success');
+    } catch (err) {
+        voucherToast(`Không thể sao chép mã. Vui lòng copy thủ công: ${code}`, 'warn');
+    }
+};
+
+/* =================== Stats + toolbar text =================== */
+function updateStats(meta) {
+    const totalEl = document.getElementById("stat-total-vouchers");
+    const activeEl = document.getElementById("stat-active-vouchers");
+    const inactiveEl = document.getElementById("stat-inactive-vouchers");
+    if (!meta) return;
+
+    // FIX: Sử dụng các giá trị từ meta data (backend) thay vì tính toán lại,
+    // đảm bảo API list.php trả về các trường này chính xác.
+    const total = meta.total || 0;
+    const active = meta.total_active || 0;
+    const inactive = meta.total_inactive || 0; // Bao gồm cả expired
+
+    if (totalEl) totalEl.textContent = total;
+    if (activeEl) activeEl.textContent = active;
+    if (inactiveEl) inactiveEl.textContent = inactive; 
+}
+
+function updateToolbarResult(meta, renderedCount) {
+    const el = document.getElementById("toolbar-result");
+    if (!el || !meta) return;
+
+    const total = meta.total || 0;
+    const page = meta.page || voucherState.page;
+    const perPage = meta.per_page || voucherState.perPage;
+
+    if (total === 0) {
+        el.textContent = "Không tìm thấy mã giảm giá phù hợp với bộ lọc hiện tại.";
+        return;
+    }
+
+    const startIndex = (page - 1) * perPage + 1;
+    const endIndex = startIndex + renderedCount - 1;
+
+    let text = `Hiển thị ${startIndex}-${endIndex} / tổng ${total} mã`;
+    el.textContent = text;
+}
+
+function updatePagination(meta) {
+    const pageInfo = document.getElementById("page-info");
+    const prevBtn = document.getElementById("prev-page");
+    const nextBtn = document.getElementById("next-page");
+
+    if (!pageInfo || !prevBtn || !nextBtn || !meta) return;
+
     const total = meta.total || 0;
     let page = meta.page || voucherState.page;
     const perPage = meta.per_page || voucherState.perPage;
@@ -532,515 +546,460 @@ function renderVoucherTable(items, meta) {
     voucherState.page = page;
 
     pageInfo.textContent = `Trang ${page} / ${totalPages}`;
-
-    if (prevBtn) prevBtn.disabled = page <= 1;
-    if (nextBtn) nextBtn.disabled = page >= totalPages;
-  }
+    prevBtn.disabled = page <= 1;
+    nextBtn.disabled = page >= totalPages;
 }
 
 
-function buildDiscountLabel(v) {
-  const type = (v.DiscountType || "").toLowerCase();
-  const val = parseFloat(v.DiscountValue || 0);
-  if (!val) return "—";
-  if (type === "percent") {
-    let txt = (Math.round(val * 100) / 100).toString().replace(/\.0+$/, "");
-    let max = "";
-    if (v.MaxDiscountAmount != null && v.MaxDiscountAmount > 0) {
-      max =
-        " (tối đa " +
-        formatCurrency(v.MaxDiscountAmount || 0) +
-        " đ)";
-    }
-    return `${txt}%${max}`;
-  } else {
-    return formatCurrency(val) + " đ";
-  }
-}
+/* =================== Hành động trên Card (Edit, Toggle, Delete) =================== */
+function bindCardActions() {
+    const grid = document.getElementById("voucher-rows");
+    if (!grid) return;
 
-function buildUsageLabel(v) {
-  const used = v.UsedCount != null ? v.UsedCount : 0;
-  const limitTotal = v.UsageLimitTotal;
-  const limitUser = v.UsageLimitPerUser;
+    grid.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-action]");
+        if (!btn) return;
 
-  const parts = [];
-  if (limitTotal) {
-    parts.push(`Tổng: ${used}/${limitTotal}`);
-  } else {
-    parts.push(`Đã dùng: ${used}`);
-  }
+        // Nếu là nút khóa (chỉ xem) thì bỏ qua
+        if (btn.style.cursor === 'not-allowed') return;
 
-  if (limitUser) {
-    parts.push(`Tối đa / người: ${limitUser}`);
-  }
+        const id = parseInt(btn.dataset.id, 10);
+        const action = btn.dataset.action;
 
-  return parts.join(" • ") || "—";
-}
+        if (!id || !action) return;
+        
+        // Ngăn sự kiện click lan truyền lên card
+        e.stopPropagation();
 
-/* =================== Stats + toolbar text =================== */
-function updateStats(meta) {
-  const totalEl = document.getElementById("stat-total-vouchers");
-  const activeEl = document.getElementById("stat-active-vouchers");
-  if (!meta) return;
-
-  let total = 0;
-  let active = 0;
-
-  // Nếu là Shop, ưu tiên dùng thống kê riêng của shop
-  if (
-    currentRole === "Shop" &&
-    typeof meta.shop_total === "number" &&
-    meta.shop_total >= 0
-  ) {
-    total = meta.shop_total || 0;
-    active = meta.shop_active || 0;
-  } else {
-    total = meta.total || 0;
-    if (Array.isArray(meta.items)) {
-      active = meta.items.filter((v) => v.Status === "active").length;
-    }
-  }
-
-  if (totalEl) totalEl.textContent = total;
-  if (activeEl) activeEl.textContent = active;
-}
-
-function updateToolbarResult(meta, renderedCount) {
-  const el = document.getElementById("toolbar-result");
-  if (!el || !meta) return;
-
-  const total = meta.total || 0;
-  const page = meta.page || voucherState.page;
-  const perPage = meta.per_page || voucherState.perPage;
-
-  if (!renderedCount) {
-    el.textContent = "Không tìm thấy mã giảm giá phù hợp với bộ lọc hiện tại.";
-    return;
-  }
-
-  const startIndex = total === 0 ? 0 : (page - 1) * perPage + 1;
-  const endIndex = total === 0 ? 0 : startIndex + renderedCount - 1;
-
-  let text = `Hiển thị ${startIndex}-${endIndex} / tổng ${total} mã`;
-
-  if (voucherState.status === "active") {
-    text += " • Lọc: Đang hoạt động";
-  } else if (voucherState.status === "inactive") {
-    text += " • Lọc: Ngừng hoạt động";
-  }
-
-  if (voucherState.scope === "system") {
-    text += " • Phạm vi: Mã hệ thống";
-  } else if (voucherState.scope === "shop") {
-    text += " • Phạm vi: Mã shop";
-  }
-
-  el.textContent = text;
-}
-
-/* =================== Hành động trên bảng =================== */
-function bindTableActions() {
-  const tbody = document.getElementById("voucher-rows");
-  if (!tbody) return;
-
-  tbody.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-action]");
-    if (!btn) return;
-
-    const id = parseInt(btn.dataset.id, 10);
-    const action = btn.dataset.action;
-
-    if (!id || !action) return;
-
-    if (action === "edit") {
-      const v = voucherCache[id];
-      openVoucherForm("edit", v);
-    } else if (action === "toggle") {
-      toggleVoucherStatus(id);
-    } else if (action === "delete") {
-      deleteVoucher(id);
-    }
-  });
-}
-
-async function toggleVoucherStatus(id, desiredStatus = null) {
-  if (!desiredStatus && !confirm("Bạn chắc chắn muốn bật/tắt voucher này?")) {
-    return;
-  }
-
-  const payload = { VoucherID: id };
-  if (desiredStatus) payload.Status = desiredStatus;
-
-  try {
-    const res = await fetch(`${VOUCHER_API_BASE}/toggle_status.php`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify(payload)
+        if (action === "edit") {
+            const v = voucherCache[id];
+            openVoucherForm("edit", v);
+        } else if (action === "toggle") {
+            toggleVoucherStatus(id);
+        } else if (action === "delete") {
+            deleteVoucher(id);
+        }
     });
-    const data = await res.json();
-    if (!data.success) {
-      voucherToast(data.error || "Không cập nhật được trạng thái.", "error");
-      return;
+}
+
+async function toggleVoucherStatus(id) {
+    const currentVoucher = voucherCache[id];
+    if (!currentVoucher) return;
+    
+    const newStatus = currentVoucher.Status === 'active' ? 'inactive' : 'active';
+    const actionText = newStatus === 'active' ? 'kích hoạt' : 'tạm dừng';
+
+    // Cần phải có xác nhận
+    if (!confirm(`Bạn chắc chắn muốn ${actionText} mã giảm giá ${currentVoucher.Code} này?`)) {
+        return;
     }
-    voucherToast("Đã cập nhật trạng thái mã giảm giá.", "success");
-    loadVouchers();
-  } catch (err) {
-    console.error(err);
-    voucherToast("Lỗi kết nối máy chủ.", "error");
-  }
+    
+    const payload = { 
+        VoucherID: id, 
+        Status: newStatus // Gửi status rõ ràng
+    };
+
+    try {
+        const res = await fetch(`${VOUCHER_API_BASE}/toggle_status.php`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.success) {
+            voucherToast(data.error || "Không cập nhật được trạng thái.", "error");
+            return;
+        }
+        voucherToast(`Đã ${actionText} mã giảm giá ${currentVoucher.Code}.`, "success");
+        loadVouchers();
+    } catch (err) {
+        console.error(err);
+        voucherToast("Lỗi kết nối máy chủ.", "error");
+    }
 }
 
 async function deleteVoucher(id) {
-  if (!confirm("Bạn chắc chắn muốn xoá voucher này?")) return;
+    const currentVoucher = voucherCache[id];
+    if (!currentVoucher) return;
 
-  try {
-    const res = await fetch(`${VOUCHER_API_BASE}/delete.php`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ VoucherID: id })
-    });
-    const data = await res.json();
-    if (!data.success) {
-      voucherToast(data.error || "Không xoá được voucher.", "error");
-      return;
+    if (!confirm(`Bạn chắc chắn muốn XOÁ mã giảm giá ${currentVoucher.Code} này? Hành động này không thể hoàn tác.`)) return;
+
+    try {
+        const res = await fetch(`${VOUCHER_API_BASE}/delete.php`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ VoucherID: id })
+        });
+        const data = await res.json();
+        if (!data.success) {
+            voucherToast(data.error || "Không xoá được voucher.", "error");
+            return;
+        }
+        voucherToast(`Đã xoá mã giảm giá ${currentVoucher.Code}.`, "success");
+        // Xoá khỏi cache và reload
+        delete voucherCache[id];
+        loadVouchers();
+    } catch (err) {
+        console.error(err);
+        voucherToast("Lỗi kết nối máy chủ.", "error");
     }
-    voucherToast("Đã xoá voucher.", "success");
-    loadVouchers();
-  } catch (err) {
-    console.error(err);
-    voucherToast("Lỗi kết nối máy chủ.", "error");
-  }
 }
+
 
 /* =================== Modal + form =================== */
 
 function bindFormModal() {
-  const modal = document.getElementById("voucher-form-modal");
-  const form = document.getElementById("voucher-form");
-  if (!modal || !form) return;
+    const modal = document.getElementById("voucher-form-modal");
+    const form = document.getElementById("voucher-form");
+    const typeSelect = document.getElementById("voucher-discount-type");
 
-  form.addEventListener("submit", onVoucherFormSubmit);
+    if (!modal || !form || !typeSelect) return;
 
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) {
-      closeVoucherForm();
-    }
-  });
+    form.addEventListener("submit", onVoucherFormSubmit);
 
-  const typeSelect = document.getElementById("voucher-discount-type");
-  if (typeSelect) {
-    typeSelect.addEventListener("change", () => {
-      const unit = document.getElementById("suffix-unit");
-      const groupMax = document.getElementById("group-max-discount");
-      if (typeSelect.value === "percent") {
-        if (unit) unit.textContent = "%";
-        if (groupMax) groupMax.style.display = "";
-      } else {
-        if (unit) unit.textContent = "đ";
-        if (groupMax) groupMax.style.display = "none";
-      }
+    modal.addEventListener("click", (e) => {
+        if (e.target === modal) {
+            closeVoucherForm();
+        }
     });
-  }
+
+    typeSelect.addEventListener("change", () => {
+        const unit = document.getElementById("suffix-unit");
+        const groupMax = document.getElementById("group-max-discount");
+        if (typeSelect.value === "percent") {
+            if (unit) unit.textContent = "%";
+            if (groupMax) groupMax.style.display = "block";
+        } else {
+            if (unit) unit.textContent = "đ";
+            if (groupMax) groupMax.style.display = "none";
+        }
+    });
 }
 
 // dùng trong onload để set mặc định thời gian form tạo
 function autoInitFormDefaults() {
-  const startInput = document.getElementById("voucher-start");
-  const endInput = document.getElementById("voucher-end");
-  if (startInput && !startInput.value) {
+    const startInput = document.getElementById("voucher-start");
+    const endInput = document.getElementById("voucher-end");
+    
+    // Set mặc định ngày giờ hiện tại
     const now = new Date();
-    startInput.value = toInputDateTime(now);
-  }
-  if (endInput && !endInput.value) {
-    const now = new Date();
-    const oneWeek = new Date(now.getTime() + 7 * 86400000);
-    endInput.value = toInputDateTime(oneWeek);
-  }
+    // Bắt đầu từ 5 phút sau
+    const startDefault = new Date(now.getTime() + 5 * 60000); 
+    // Kết thúc sau 7 ngày
+    const endDefault = new Date(now.getTime() + 7 * 86400000); 
+
+    if (startInput) {
+        startInput.value = toInputDateTime(startDefault);
+    }
+    if (endInput) {
+        endInput.value = toInputDateTime(endDefault);
+    }
 }
 
 /* ====== Các hàm global để HTML gọi ====== */
 window.openVoucherForm = function (mode, voucherObj) {
-  const modal = document.getElementById("voucher-form-modal");
-  const titleEl = document.getElementById("voucher-form-title");
-  const form = document.getElementById("voucher-form");
-  if (!modal || !form || !titleEl) return;
-
-  form.reset();
-  currentMode = mode === "edit" ? "edit" : "create";
-
-  const idInput = document.getElementById("voucher-id");
-  if (idInput) idInput.value = "";
-
-  form.dataset.originalStatus = "active";
-
-  if (currentMode === "create") {
-    titleEl.textContent = "Tạo mã giảm giá";
-    const startInput = document.getElementById("voucher-start");
-    const endInput = document.getElementById("voucher-end");
-    if (startInput && !startInput.value) {
-      const now = new Date();
-      startInput.value = toInputDateTime(now);
-    }
-    if (endInput && !endInput.value) {
-      const now = new Date();
-      const week = new Date(now.getTime() + 7 * 86400000);
-      endInput.value = toInputDateTime(week);
-    }
-
-    const statusSelect = document.getElementById("voucher-status");
-    if (statusSelect) statusSelect.value = "active";
-
+    const modal = document.getElementById("voucher-form-modal");
+    const titleEl = document.getElementById("voucher-form-title");
+    const form = document.getElementById("voucher-form");
     const typeSelect = document.getElementById("voucher-discount-type");
-    if (typeSelect) typeSelect.value = "percent";
-    const unit = document.getElementById("suffix-unit");
-    if (unit) unit.textContent = "%";
-    const groupMax = document.getElementById("group-max-discount");
-    if (groupMax) groupMax.style.display = "";
 
-  } else if (voucherObj && typeof voucherObj === "object") {
-    titleEl.textContent = "Sửa mã giảm giá";
-    fillFormWithVoucher(voucherObj);
-  }
+    if (!modal || !form || !titleEl || !typeSelect) return;
 
-  modal.style.display = "flex";
-  document.body.style.overflow = "hidden";
+    form.reset();
+    currentMode = mode === "edit" ? "edit" : "create";
+
+    const idInput = document.getElementById("voucher-id");
+    if (idInput) idInput.value = "";
+    
+    form.dataset.originalStatus = "active";
+    document.getElementById("voucher-code").disabled = false; // Luôn bật cho tạo/sửa
+
+    if (currentMode === "create") {
+        titleEl.textContent = "Tạo mã giảm giá mới";
+        autoInitFormDefaults();
+        document.getElementById("voucher-status").value = "active";
+        typeSelect.value = "percent";
+        document.getElementById("suffix-unit").textContent = "%";
+        document.getElementById("group-max-discount").style.display = "block";
+        document.getElementById("voucher-min-order").value = "0";
+
+    } else if (voucherObj && typeof voucherObj === "object") {
+        titleEl.textContent = "Sửa mã giảm giá";
+        fillFormWithVoucher(voucherObj);
+        // Không cho phép sửa Code khi sửa (thường là logic chuẩn)
+        document.getElementById("voucher-code").disabled = true;
+    }
+
+    modal.style.display = "flex";
+    document.body.style.overflow = "hidden";
 };
 
 window.closeVoucherForm = function () {
-  const modal = document.getElementById("voucher-form-modal");
-  if (!modal) return;
-  modal.style.display = "none";
-  document.body.style.overflow = "";
+    const modal = document.getElementById("voucher-form-modal");
+    if (!modal) return;
+    modal.style.display = "none";
+    document.body.style.overflow = "";
 };
 
 function fillFormWithVoucher(v) {
-  const form = document.getElementById("voucher-form");
-  if (!form) return;
+    const form = document.getElementById("voucher-form");
+    if (!form) return;
 
-  const setVal = (id, value) => {
-    const el = document.getElementById(id);
-    if (el) el.value = value != null ? String(value) : "";
-  };
+    const setVal = (id, value) => {
+        const el = document.getElementById(id);
+        if (el) el.value = value != null ? String(value) : "";
+    };
 
-  setVal("voucher-id", v.VoucherID);
-  setVal("voucher-code", v.Code || "");
-  setVal("voucher-discount-type", v.DiscountType || "percent");
-  setVal("voucher-discount-value", v.DiscountValue || "");
-  setVal(
-    "voucher-max-discount",
-    v.MaxDiscountAmount != null ? v.MaxDiscountAmount : ""
-  );
-  setVal(
-    "voucher-min-order",
-    v.MinOrderAmount != null ? v.MinOrderAmount : ""
-  );
-  setVal("voucher-start", toInputDateTime(v.StartDate));
-  setVal("voucher-end", toInputDateTime(v.EndDate));
-  setVal(
-    "voucher-usage-total",
-    v.UsageLimitTotal != null ? v.UsageLimitTotal : ""
-  );
-  setVal(
-    "voucher-usage-user",
-    v.UsageLimitPerUser != null ? v.UsageLimitPerUser : ""
-  );
+    setVal("voucher-id", v.VoucherID);
+    setVal("voucher-code", v.Code || "");
+    setVal("voucher-discount-type", v.DiscountType || "percent");
+    setVal("voucher-discount-value", v.DiscountValue || "");
+    setVal(
+        "voucher-max-discount",
+        v.MaxDiscountAmount != null ? v.MaxDiscountAmount : ""
+    );
+    setVal(
+        "voucher-min-order",
+        v.MinOrderAmount != null ? v.MinOrderAmount : "0"
+    );
+    setVal("voucher-start", toInputDateTime(v.StartDate));
+    setVal("voucher-end", toInputDateTime(v.EndDate));
+    setVal(
+        "voucher-usage-total",
+        v.UsageLimitTotal != null ? v.UsageLimitTotal : ""
+    );
+    setVal(
+        "voucher-usage-user",
+        v.UsageLimitPerUser != null ? v.UsageLimitPerUser : ""
+    );
 
-  // Chỉ đổ ghi chú "thật" của user, bỏ [Tên hiển thị], [Mô tả]
-  setVal("voucher-note", extractUserNote(v.Note) || "");
+    setVal("voucher-note", extractUserNote(v.Note) || "");
 
-  const statusSelect = document.getElementById("voucher-status");
-  if (statusSelect) {
-    statusSelect.value = v.Status || "active";
-  }
-
-  form.dataset.originalStatus = v.Status || "active";
-
-  const typeSelect = document.getElementById("voucher-discount-type");
-  const unit = document.getElementById("suffix-unit");
-  const groupMax = document.getElementById("group-max-discount");
-  if (typeSelect && unit && groupMax) {
-    if ((v.DiscountType || "").toLowerCase() === "fixed") {
-      typeSelect.value = "fixed";
-      unit.textContent = "đ";
-      groupMax.style.display = "none";
-    } else {
-      typeSelect.value = "percent";
-      unit.textContent = "%";
-      groupMax.style.display = "";
+    const statusSelect = document.getElementById("voucher-status");
+    if (statusSelect) {
+        statusSelect.value = v.Status || "active";
     }
-  }
 
-  // Scope: với Shop => cố định "shop"
-  const scopeEl = document.getElementById("voucher-scope");
-  if (scopeEl) {
-    if (currentRole === "Shop") {
-      scopeEl.value = "shop";
-    } else {
-      scopeEl.value = v.Scope || "system";
+    form.dataset.originalStatus = v.Status || "active";
+
+    const typeSelect = document.getElementById("voucher-discount-type");
+    const unit = document.getElementById("suffix-unit");
+    const groupMax = document.getElementById("group-max-discount");
+    if (typeSelect && unit && groupMax) {
+        if ((v.DiscountType || "").toLowerCase() === "fixed") {
+            typeSelect.value = "fixed";
+            unit.textContent = "đ";
+            groupMax.style.display = "none";
+        } else {
+            typeSelect.value = "percent";
+            unit.textContent = "%";
+            groupMax.style.display = "block";
+        }
     }
-  }
+
+    const scopeEl = document.getElementById("voucher-scope");
+    if (scopeEl && currentRole === "Admin") {
+        scopeEl.value = v.Scope || "system";
+    }
+    // Nếu là shop, input hidden đã tự set là "shop"
 }
 
 /* =================== Submit form create / edit =================== */
 async function onVoucherFormSubmit(e) {
-  e.preventDefault();
-  const form = e.target;
-  const submitBtn = document.getElementById("voucher-form-submit");
+    e.preventDefault();
+    const form = e.target;
+    const submitBtn = document.getElementById("voucher-form-submit");
 
-  const payload = buildPayloadFromForm(form);
-  if (!payload) return;
+    const payload = buildPayloadFromForm(form);
+    if (!payload) return;
 
-  const isEdit = currentMode === "edit" && payload.VoucherID > 0;
-  const url = isEdit
-    ? `${VOUCHER_API_BASE}/update.php`
-    : `${VOUCHER_API_BASE}/create.php`;
+    const isEdit = currentMode === "edit" && payload.VoucherID > 0;
+    const url = isEdit
+        ? `${VOUCHER_API_BASE}/update.php`
+        : `${VOUCHER_API_BASE}/create.php`;
 
-  const newStatusEl = document.getElementById("voucher-status");
-  const newStatus = newStatusEl ? newStatusEl.value : "active";
-  const originalStatus = form.dataset.originalStatus || "active";
+    const newStatusEl = document.getElementById("voucher-status");
+    const newStatus = newStatusEl ? newStatusEl.value : "active";
+    const originalStatus = form.dataset.originalStatus || "active";
+    
+    // Tách Status ra khỏi payload gửi lên
+    const finalPayload = { ...payload };
+    delete finalPayload.Status;
 
-  try {
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.dataset.originalText = submitBtn.textContent;
-      submitBtn.textContent = isEdit ? "Đang cập nhật..." : "Đang tạo...";
+    try {
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.dataset.originalText = submitBtn.textContent;
+            submitBtn.querySelector('span').textContent = isEdit ? "Đang cập nhật..." : "Đang tạo...";
+        }
+
+        const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(finalPayload)
+        });
+        const data = await res.json();
+
+        if (!data.success) {
+            voucherToast(data.error || "Lưu voucher thất bại.", "error");
+            return;
+        }
+
+        const voucherId = payload.VoucherID || data.voucher_id;
+        
+        // Logic cập nhật Status sau khi tạo/sửa thành công
+        if (voucherId) {
+             // Chỉ gọi toggle status nếu trạng thái CŨ khác trạng thái MỚI
+            const statusChanged = isEdit && newStatus !== originalStatus;
+            
+            // Nếu là tạo mới và cần inactive (trạng thái mặc định là active trong DB sau khi tạo)
+            const createdAndInactive = !isEdit && newStatus === 'inactive';
+
+            if (statusChanged || createdAndInactive) {
+                await toggleVoucherStatusAPI(voucherId, newStatus);
+            }
+        }
+        
+        voucherToast(
+            data.message ||
+            (isEdit ? "Cập nhật voucher thành công." : "Tạo voucher thành công."),
+            "success"
+        );
+        closeVoucherForm();
+        loadVouchers();
+    } catch (err) {
+        console.error(err);
+        voucherToast("Lỗi kết nối máy chủ.", "error");
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            if (submitBtn.dataset.originalText) {
+                submitBtn.querySelector('span').textContent = submitBtn.dataset.originalText;
+                delete submitBtn.dataset.originalText;
+            }
+        }
     }
-
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-
-    if (!data.success) {
-      voucherToast(data.error || "Lưu voucher thất bại.", "error");
-      return;
-    }
-
-    // Nếu tạo mới & chọn trạng thái khác active => gọi toggle_status
-    if (!isEdit && newStatus === "inactive" && data.voucher_id) {
-      await toggleVoucherStatus(data.voucher_id, "inactive");
-    }
-
-    // Nếu sửa & status thay đổi => gọi toggle_status với Status rõ ràng
-    if (isEdit && newStatus !== originalStatus && payload.VoucherID) {
-      await toggleVoucherStatus(payload.VoucherID, newStatus);
-    }
-
-    voucherToast(
-      data.message ||
-        (isEdit ? "Cập nhật voucher thành công." : "Tạo voucher thành công."),
-      "success"
-    );
-    closeVoucherForm();
-    loadVouchers();
-  } catch (err) {
-    console.error(err);
-    voucherToast("Lỗi kết nối máy chủ.", "error");
-  } finally {
-    if (submitBtn) {
-      submitBtn.disabled = false;
-      if (submitBtn.dataset.originalText) {
-        submitBtn.textContent = submitBtn.dataset.originalText;
-        delete submitBtn.dataset.originalText;
-      }
-    }
-  }
 }
 
-function buildPayloadFromForm(form) {
-  const get = (id) => {
-    const el = document.getElementById(id);
-    return el ? el.value : "";
-  };
-
-  const voucherId = parseInt(get("voucher-id"), 10) || 0;
-  const code = get("voucher-code").trim().toUpperCase();
-  const discType = get("voucher-discount-type") || "percent";
-  const discValueStr = get("voucher-discount-value").trim();
-  const maxDiscStr = get("voucher-max-discount").trim();
-  const minOrderStr = get("voucher-min-order").trim();
-  const start = normalizeDateTimeInput(get("voucher-start"));
-  const end = normalizeDateTimeInput(get("voucher-end"));
-  const limitTotalStr = get("voucher-usage-total").trim();
-  const limitUserStr = get("voucher-usage-user").trim();
-  const note = get("voucher-note").trim();
-  const status = get("voucher-status") || "active";
-
-  let scope = "shop";
-  const scopeEl = document.getElementById("voucher-scope");
-  if (scopeEl) {
-    scope = scopeEl.value || "shop";
-  }
-
-  if (!code) {
-    voucherToast("Mã voucher không được để trống.", "error");
-    return null;
-  }
-
-  const discValue = parseFloat(discValueStr);
-  if (!discValueStr || isNaN(discValue) || discValue <= 0) {
-    voucherToast("Giá trị giảm phải lớn hơn 0.", "error");
-    return null;
-  }
-
-  if (discType === "percent" && discValue > 100) {
-    voucherToast("Giảm theo % không được lớn hơn 100%.", "error");
-    return null;
-  }
-
-  if (!start || !end) {
-    voucherToast("Vui lòng chọn thời gian hiệu lực.", "error");
-    return null;
-  }
-
-  const startDateObj = new Date(start.replace(" ", "T"));
-  const endDateObj = new Date(end.replace(" ", "T"));
-  if (isNaN(startDateObj.getTime()) || isNaN(endDateObj.getTime())) {
-    voucherToast("Thời gian hiệu lực không hợp lệ.", "error");
-    return null;
-  }
-  if (startDateObj >= endDateObj) {
-    voucherToast("Thời gian kết thúc phải sau thời gian bắt đầu.", "error");
-    return null;
-  }
-
-  const payload = {
-    Code: code,
-    // Backend đang yêu cầu Name & Description, mình dùng code + note làm mặc định.
-    Name: code,
-    Description: note,
-    DiscountType: discType,
-    DiscountValue: discValue,
-    MaxDiscountAmount: maxDiscStr === "" ? "" : maxDiscStr,
-    MinOrderAmount: minOrderStr === "" ? "0" : minOrderStr,
-    StartDate: start,
-    EndDate: end,
-    UsageLimitTotal: limitTotalStr === "" ? "" : limitTotalStr,
-    UsageLimitPerUser: limitUserStr === "" ? "" : limitUserStr,
-    Note: note
-  };
-
-  if (currentRole === "Shop") {
-    payload.Scope = "shop";
-    payload.ShopID = currentUserId; // backend cũng tự lấy theo session
-  } else {
-    payload.Scope = scope || "system";
-    if (payload.Scope === "shop") {
-      payload.ShopID = currentUserId || "";
+/**
+ * Hàm hỗ trợ gọi API toggle_status không cần xác nhận
+ */
+async function toggleVoucherStatusAPI(id, desiredStatus) {
+    const payload = { VoucherID: id, Status: desiredStatus };
+    try {
+        const res = await fetch(`${VOUCHER_API_BASE}/toggle_status.php`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.success) {
+            console.error("API Toggle Status Failed:", data.error);
+        }
+    } catch (err) {
+        console.error("Lỗi kết nối API Toggle Status:", err);
     }
-  }
+}
 
-  if (voucherId > 0) {
-    payload.VoucherID = voucherId;
-  }
 
-  // status không dùng trong create/update backend, nhưng ta trả về để form biết
-  payload.Status = status;
+function buildPayloadFromForm(form) {
+    const get = (id) => {
+        const el = document.getElementById(id);
+        return el ? el.value : "";
+    };
 
-  return payload;
+    const voucherId = parseInt(get("voucher-id"), 10) || 0;
+    const code = get("voucher-code").trim().toUpperCase();
+    const discType = get("voucher-discount-type") || "percent";
+    const discValueStr = get("voucher-discount-value").trim();
+    const maxDiscStr = get("voucher-max-discount").trim();
+    const minOrderStr = get("voucher-min-order").trim();
+    const start = normalizeDateTimeInput(get("voucher-start"));
+    const end = normalizeDateTimeInput(get("voucher-end"));
+    const limitTotalStr = get("voucher-usage-total").trim();
+    const limitUserStr = get("voucher-usage-user").trim();
+    const note = get("voucher-note").trim();
+    const status = get("voucher-status") || "active"; // Giữ lại để xử lý logic sau
+
+    let scope = "shop";
+    const scopeEl = document.getElementById("voucher-scope");
+    if (scopeEl) {
+        scope = scopeEl.value || "shop";
+    }
+
+    if (!code) {
+        voucherToast("Mã voucher không được để trống.", "error");
+        return null;
+    }
+
+    const discValue = parseFloat(discValueStr);
+    if (!discValueStr || isNaN(discValue) || discValue <= 0) {
+        voucherToast("Giá trị giảm phải lớn hơn 0.", "error");
+        return null;
+    }
+
+    if (discType === "percent" && discValue > 100) {
+        voucherToast("Giảm theo % không được lớn hơn 100%.", "error");
+        return null;
+    }
+    
+    if (discType === "percent" && discValueStr.includes(".")) {
+        // Chỉ chấp nhận số nguyên cho % để tránh lỗi làm tròn nếu backend không xử lý float tốt
+        if (Math.floor(discValue) !== discValue) {
+             voucherToast("Giảm theo % chỉ nên nhập số nguyên.", "error");
+             // Có thể bỏ qua check này nếu backend chấp nhận float
+             // return null; 
+        }
+    }
+
+
+    if (!start || !end) {
+        voucherToast("Vui lòng chọn thời gian hiệu lực.", "error");
+        return null;
+    }
+
+    const startDateObj = new Date(start.replace(" ", "T"));
+    const endDateObj = new Date(end.replace(" ", "T"));
+    if (isNaN(startDateObj.getTime()) || isNaN(endDateObj.getTime())) {
+        voucherToast("Thời gian hiệu lực không hợp lệ.", "error");
+        return null;
+    }
+    if (startDateObj >= endDateObj) {
+        voucherToast("Thời gian kết thúc phải sau thời gian bắt đầu.", "error");
+        return null;
+    }
+
+    const payload = {
+        Code: code,
+        Name: code, // Dùng code làm Name mặc định
+        Description: note, // Dùng note làm Description
+        DiscountType: discType,
+        DiscountValue: discValue,
+        MaxDiscountAmount: maxDiscStr === "" ? null : parseFloat(maxDiscStr) || 0,
+        MinOrderAmount: minOrderStr === "" ? 0 : parseFloat(minOrderStr) || 0,
+        StartDate: start,
+        EndDate: end,
+        UsageLimitTotal: limitTotalStr === "" ? null : parseInt(limitTotalStr, 10) || null,
+        UsageLimitPerUser: limitUserStr === "" ? 1 : parseInt(limitUserStr, 10) || 1, // Mặc định 1 nếu không nhập
+        Note: note,
+        Status: status // Tạm thời để ở đây để logic submit sử dụng
+    };
+
+    if (currentRole === "Shop") {
+        payload.Scope = "shop";
+        // ShopID được truyền ẩn hoặc backend tự lấy từ session
+    } else {
+        payload.Scope = scope || "system";
+        // Nếu Admin chọn Shop, vẫn là shopID của Admin (ShopID thực tế lấy từ session của Admin nếu là shop đó)
+    }
+
+    if (voucherId > 0) {
+        payload.VoucherID = voucherId;
+    }
+    
+    return payload;
 }

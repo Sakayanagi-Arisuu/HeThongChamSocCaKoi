@@ -8,7 +8,7 @@ if (!isset($_SESSION['username']))
     exit;
 }
 $page_title = "Quản Lý Cá Koi";
-include '../../includes/navbar.php';
+include '../../includes/header.php';
 // Lưu trang trước khi vào AI (chỉ khi GET)
 if ($_SERVER["REQUEST_METHOD"] === "GET") {
     $_SESSION['prev_ai_page'] = $_SERVER['HTTP_REFERER'] ?? '/HeThongChamSocCaKoi/frontend/dashboards/dashboard.php';

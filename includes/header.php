@@ -1,502 +1,429 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) session_start();
-require_once __DIR__ . '/db.php';
 
-$role     = $_SESSION['role']     ?? 'guest';
-$username = $_SESSION['username'] ?? null;
+// Kiểm tra kết nối DB
+if (!isset($conn)) {
+    $db_path = __DIR__ . '/db.php';
+    if (file_exists($db_path)) {
+        require_once $db_path;
+    }
+}
 
-// ✅ Lấy số mặt hàng khác nhau trong giỏ (distinct ProductID)
+$role     = $_SESSION['role'] ?? 'guest';
+$username = $_SESSION['username'] ?? 'Khách';
+$fullname = $_SESSION['fullname'] ?? $username; 
+$userId   = $_SESSION['userid'] ?? 0;
+
+// --- 1. LOGIC TÍNH GIỎ HÀNG ---
 $cart_count = 0;
-if ($username && isset($conn)) {
-    $stmt = $conn->prepare("
-        SELECT COUNT(DISTINCT ProductID) AS distinct_items
-        FROM Cart
-        WHERE UserID = (SELECT UserID FROM Users WHERE Username = ?)
-    ");
-    $stmt->bind_param("s", $username);
+if ($userId > 0 && isset($conn)) {
+    $stmt = $conn->prepare("SELECT COUNT(*) as count FROM Cart WHERE UserID = ?");
+    $stmt->bind_param("i", $userId);
     $stmt->execute();
     $res = $stmt->get_result()->fetch_assoc();
-    $cart_count = (int)($res['distinct_items'] ?? 0);
+    $cart_count = $res['count'] ?? 0;
+    $stmt->close();
 }
+
+// --- 2. LOGIC VÍ KOIPAY & SỐ DƯ ---
+$user_balance = 0;
+$wallet_url = '#';
+
+if ($userId > 0 && isset($conn)) {
+    // Lấy số dư thực tế
+    $stmtB = $conn->prepare("SELECT AccountBalance FROM Users WHERE UserID = ?");
+    $stmtB->bind_param("i", $userId);
+    $stmtB->execute();
+    $resB = $stmtB->get_result()->fetch_assoc();
+    $user_balance = $resB['AccountBalance'] ?? 0;
+    $stmtB->close();
+
+    // Link ví
+    if ($role === 'Shop' || $role === 'Admin') {
+        $wallet_url = '/HeThongChamSocCaKoi/frontend/shop/wallet.php';
+    } else {
+        $wallet_url = '/HeThongChamSocCaKoi/frontend/users/wallet.php';
+    }
+}
+
+// --- 3. LOGIC LINK DASHBOARD (CHO NÚT TỔNG QUAN) ---
+$dashboard_url = '/HeThongChamSocCaKoi/index.php'; // Mặc định
+switch ($role) {
+    case 'Admin':
+        $dashboard_url = '/HeThongChamSocCaKoi/frontend/admin/dashboard.php';
+        break;
+    case 'Shop':
+        $dashboard_url = '/HeThongChamSocCaKoi/frontend/shop/dashboard.php';
+        break;
+    case 'Customer':
+        $dashboard_url = '/HeThongChamSocCaKoi/frontend/customer/ponds.php';
+        break;
+}
+
+$active_menu = $active_menu ?? '';
+$is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']);
 ?>
+
+<!-- START: CSS & ASSETS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
+
+<!-- Chatbot CSS -->
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/ai/chatbot.css">
+
 <style>
-    :root {
-        --kc-primary: #0ea5e9;        /* xanh nước tươi */
-        --kc-primary-light: #38bdf8;  /* xanh sáng hơn */
-        --kc-accent: #f97316;         /* cam Koi */
-        --kc-bg: #f3f7fc;             /* nền sáng */
-        --kc-text: #0f172a;
-        --kc-muted: #64748b;
+    body { font-family: 'Outfit', sans-serif; background-color: #f1f5f9; }
+    :root { --header-bg: #0f172a; --koi-accent: #f97316; }
+
+    /* Hiệu ứng chữ Logo Gradient */
+    @keyframes textGradientShift {
+        0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; }
+    }
+    .premium-text-gradient {
+        background: linear-gradient(135deg, #38bdf8 0%, #f97316 40%, #fbbf24 70%, #38bdf8 100%);
+        background-size: 300% 300%;
+        -webkit-background-clip: text; background-clip: text;
+        -webkit-text-fill-color: transparent;
+        font-weight: 900; letter-spacing: -0.03em;
+        animation: textGradientShift 4s ease infinite;
     }
 
-    body {
-        margin: 0;
-        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        background: var(--kc-bg);
-        color: var(--kc-text);
+    /* Scrollbar & Transitions */
+    .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    .mobile-sidebar { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    
+    /* Dropdown Logic (Click) */
+    .dropdown-content {
+        transform-origin: top right; transition: all 0.2s ease-out;
+        opacity: 0; transform: scale(0.95); pointer-events: none;
+        display: none; 
+    }
+    .dropdown-content.show { 
+        opacity: 1; transform: scale(1); pointer-events: auto; 
+        display: block; 
     }
 
-    /* ===== SHOP HEADER – BRIGHT KOI THEME ===== */
-    .header {
-        background: linear-gradient(90deg, var(--kc-primary), var(--kc-primary-light));
-        color: #fff;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 10px 32px;
-        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.20);
-        position: sticky;
-        top: 0;
-        z-index: 900;
-        gap: 18px;
-    }
+    /* Modal & Switch */
+    .music-modal { background-color: rgba(15, 23, 42, 0.55); z-index: 9999; }
+    .music-modal-content { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn { from {opacity: 0; transform: translateY(-10px);} to {opacity: 1; transform: translateY(0);} }
+    
+    .switch-toggle { position: relative; display: inline-block; width: 48px; height: 26px; }
+    .switch-toggle input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; inset: 0; background-color: #cbd5e1; transition: .3s; border-radius: 99px; }
+    .slider:before { position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; }
+    input:checked + .slider { background-color: #22c55e; }
+    input:checked + .slider:before { transform: translateX(22px); }
 
-    .header-left {
-        display: flex;
-        align-items: center;
-        gap: 18px;
-        min-width: 0;
-    }
-
-    .logo-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        text-decoration: none;
-    }
-
-    .logo-link img {
-        height: 40px;
-        width: auto;
-        border-radius: 999px;
-        background: #f9fafb;
-        padding: 2px;
-        box-shadow: 0 0 0 2px rgba(191, 219, 254, 0.9);
-    }
-
-    .logo-link span {
-        font-size: 21px;
-        font-weight: 800;
-        color: #eff6ff;
-        letter-spacing: 0.04em;
-        text-shadow: 0 1px 2px rgba(15, 23, 42, 0.4);
-        white-space: nowrap;
-    }
-
-    .header-search {
-        display: flex;
-        align-items: center;
-        background: #f9fafb;
-        border-radius: 999px;
-        padding: 4px 4px 4px 14px;
-        min-width: 220px;
-        max-width: 420px;
-        flex: 1;
-        border: 1px solid rgba(148, 163, 184, 0.45);
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
-    }
-
-    .header-search input {
-        border: none;
-        outline: none;
-        flex: 1;
-        font-size: 14px;
-        color: #0f172a;
-        background: transparent;
-    }
-
-    .header-search input::placeholder {
-        color: #94a3b8;
-    }
-
-    .header-search button {
-        border: none;
-        background: linear-gradient(135deg, var(--kc-accent), #fb923c);
-        color: #fff;
-        border-radius: 999px;
-        padding: 6px 14px;
-        font-size: 13px;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        box-shadow: 0 4px 10px rgba(248, 113, 113, 0.5);
-        transition: transform .15s ease, box-shadow .15s ease, filter .15s ease;
-        white-space: nowrap;
-    }
-
-    .header-search button:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 6px 14px rgba(248, 113, 113, 0.7);
-        filter: brightness(1.03);
-    }
-
-    .header-nav {
-        display: flex;
-        align-items: center;
-        gap: 18px;
-    }
-
-    .header-nav a {
-        color: #e0f2fe;
-        text-decoration: none;
-        font-size: 14px;
-        font-weight: 500;
-        position: relative;
-        padding-bottom: 2px;
-    }
-
-    .header-nav a::after {
-        content: "";
-        position: absolute;
-        left: 0;
-        bottom: -3px;
-        width: 0;
-        height: 2px;
-        background: var(--kc-accent);
-        border-radius: 999px;
-        transition: width 0.18s ease;
-    }
-
-    .header-nav a:hover::after {
-        width: 100%;
-    }
-
-    .header-right {
-        display: flex;
-        align-items: center;
-        gap: 20px;
-    }
-
-    .icon-btn {
-        position: relative;
-        background: transparent;
-        border: none;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        padding: 0;
-    }
-
-    .icon-btn img {
-        width: 26px;
-        height: 26px;
-        filter: brightness(0) invert(1);
-        transition: transform 0.18s ease, filter 0.18s ease;
-    }
-
-    .icon-btn:hover img {
-        transform: scale(1.12);
-        filter: drop-shadow(0 0 6px rgba(15, 23, 42, 0.5));
-    }
-
-    .cart-badge {
-        position: absolute;
-        top: -6px;
-        right: -8px;
-        background: #ef4444;
-        color: white;
-        font-size: 11px;
-        font-weight: 700;
-        border-radius: 999px;
-        padding: 1px 6px;
-        min-width: 18px;
-        text-align: center;
-        box-shadow: 0 0 0 2px rgba(15, 23, 42, .35);
-    }
-
-    .noti-badge {
-        position: absolute;
-        top: -2px;
-        right: -2px;
-        width: 10px;
-        height: 10px;
-        background: #ef4444;
-        border-radius: 50%;
-        border: 2px solid white;
-        display: none; /* Mặc định ẩn, hiện bằng JS */
-    }
-
-    .hotline-box {
-        background: linear-gradient(120deg, var(--kc-accent), #fb923c);
-        color: #fff;
-        padding: 8px 16px;
-        border-radius: 999px;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-size: 15px;
-        text-decoration: none;
-        box-shadow: 0 8px 18px rgba(148, 27, 3, 0.5);
-        transition: transform 0.18s ease, box-shadow 0.18s ease;
-        white-space: nowrap;
-    }
-
-    .hotline-box small {
-        font-size: 11px;
-        display: block;
-        opacity: 0.95;
-        line-height: 1.1;
-    }
-
-    .hotline-box span {
-        font-size: 15px;
-    }
-
-    .hotline-box:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 12px 24px rgba(148, 27, 3, 0.7);
-    }
-
-    /* === Modal Cài đặt Nhạc === */
-    .modal {
-        display: none;
-        position: fixed;
-        z-index: 9999;
-        left: 0;
-        top: 0;
-        width: 100%;
-        height: 100%;
-        background-color: rgba(15, 23, 42, 0.55);
-    }
-
-    .modal-content {
-        background-color: #fff;
-        margin: 12% auto;
-        padding: 20px 30px;
-        border-radius: 14px;
-        width: 320px;
-        text-align: center;
-        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.4);
-        animation: fadeIn 0.25s ease-out;
-    }
-
-    @keyframes fadeIn {
-        from {opacity: 0; transform: translateY(-10px);}
-        to   {opacity: 1; transform: translateY(0);}
-    }
-
-    .close-btn {
-        float: right;
-        font-size: 22px;
-        cursor: pointer;
-        color: #9ca3af;
-        border: none;
-        background: none;
-    }
-
-    .close-btn:hover {
-        color: #111827;
-    }
-
-    .setting-title {
-        margin-bottom: 20px;
-        font-size: 18px;
-        font-weight: 700;
-        color: var(--kc-primary);
-    }
-
-    /* 🔘 Toggle Switch */
-    .switch {
-        position: relative;
-        display: inline-block;
-        width: 52px;
-        height: 28px;
-    }
-
-    .switch input { opacity: 0; width: 0; height: 0; }
-
-    .slider {
-        position: absolute;
-        cursor: pointer;
-        inset: 0;
-        background-color: #cbd5e1;
-        transition: .3s;
-        border-radius: 999px;
-    }
-
-    .slider:before {
-        position: absolute;
-        content: "";
-        height: 20px;
-        width: 20px;
-        left: 4px;
-        bottom: 4px;
-        background-color: white;
-        transition: .3s;
-        border-radius: 999px;
-        box-shadow: 0 2px 4px rgba(148,163,184,0.8);
-    }
-
-    input:checked + .slider {
-        background-color: #22c55e;
-    }
-
-    input:checked + .slider:before {
-        transform: translateX(22px);
-    }
-
-    .toggle-label {
-        margin-left: 10px;
-        vertical-align: middle;
-        font-weight: 600;
-        color: #0f172a;
-    }
-
-    @media (max-width: 960px) {
-        .header {
-            flex-wrap: wrap;
-            padding: 10px 16px;
-        }
-        .header-left {
-            width: 100%;
-        }
-        .header-search {
-            max-width: 100%;
-        }
-        .header-nav {
-            order: 3;
-            width: 100%;
-            justify-content: flex-start;
-            padding-bottom: 4px;
-            margin-top: 4px;
-        }
-        .header-right {
-            gap: 16px;
-        }
-    }
-
-    @media (max-width: 640px) {
-        .header {
-            gap: 10px;
-        }
-        .hotline-box {
-            display: none;
-        }
-        .header-nav {
-            font-size: 13px;
-            gap: 12px;
-        }
-        .logo-link span {
-            font-size: 18px;
-        }
+    @media (min-width: 768px) {
+        .force-desktop-flex { display: flex !important; }
     }
 </style>
 
-<!-- 🎵 IFRAME NHẠC NỀN (không bị reload khi chuyển trang) -->
-<iframe src="/HeThongChamSocCaKoi/includes/music_player.php" id="music-frame"
-        style="display:none" allow="autoplay"></iframe>
-    <title>KoiCareS</title>
-<header class="header">
-    <div class="header-left">
-        <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="logo-link">
-            <img src="/HeThongChamSocCaKoi/assets/images/logo_koi.png" alt="KoiCare"
-                 onerror="this.style.display='none'">
-            <span>KoiCareS</span>
-        </a>
+<!-- 🎵 IFRAME NHẠC NỀN -->
+<iframe src="/HeThongChamSocCaKoi/includes/music_player.php" id="music-frame" style="display:none" allow="autoplay"></iframe>
+
+<!-- ================= HEADER CHÍNH (DESKTOP) ================= -->
+<header class="bg-[#0f172a] text-white sticky top-0 z-50 shadow-xl border-b border-slate-700">
+    
+    <!-- Top Bar -->
+    <div class="hidden md:block bg-[#020617] text-xs text-slate-400 py-1.5 px-4 border-b border-slate-800">
+        <div class="container mx-auto flex justify-between">
+            <span><i class="fas fa-shield-alt text-orange-500 mr-1"></i> Hệ thống chăm sóc cá Koi chuẩn Nhật Bản</span>
+            <div class="flex gap-4">
+                <a href="#" class="hover:text-white">Tải App</a>
+                <span class="text-slate-600">|</span>
+                <a href="#" class="hover:text-white">Hỗ trợ</a>
+            </div>
+        </div>
     </div>
 
-    <nav class="header-nav">
-        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php">Cửa hàng</a>
-        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/wishlist.php">Yêu thích</a>
-        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/orders.php">Đơn hàng</a>
-        <a href="/HeThongChamSocCaKoi/frontend/account/profile.php">Tài khoản</a>
-    </nav>
+    <div class="container mx-auto px-4">
+        <div class="h-16 flex items-center justify-between gap-4">
 
-    <div class="header-right">
-        <?php if (in_array($role, ['Customer', 'Shop', 'Admin'])): ?>
-            <!-- 🔔 Notification Bell -->
-            <button class="icon-btn" id="noti-btn" title="Thông báo" style="margin-right: -5px;">
-                <!-- [FIX] Đã xóa markdown link thừa và thay bằng URL trực tiếp -->
-                <img src="https://img.icons8.com/ios-glyphs/30/ffffff/appointment-reminders.png" alt="notify">
-                <span class="noti-badge" id="noti-badge"></span>
-            </button>
+            <!-- 1. LOGO & MENU MOBILE -->
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSidebar()" class="md:hidden text-2xl text-slate-300 hover:text-white focus:outline-none">
+                    <i class="fas fa-bars"></i>
+                </button>
 
-            <a href="/HeThongChamSocCaKoi/frontend/customer/shopping//cart.php" class="icon-btn" title="Giỏ hàng" id="cart-icon">
-                <img src="https://img.icons8.com/ios-glyphs/30/ffffff/shopping-cart.png" alt="cart">
-                <?php if ($cart_count > 0): ?>
-                    <span class="cart-badge" id="cart-badge"><?= (int)$cart_count ?></span>
-                <?php else: ?>
-                    <span class="cart-badge" id="cart-badge" style="display:none;">0</span>
-                <?php endif; ?>
-            </a>
-        <?php endif; ?>
-
-        <a href="/HeThongChamSocCaKoi/frontend/account/profile.php" class="icon-btn" title="Tài khoản">
-            <img src="https://img.icons8.com/ios-glyphs/30/ffffff/user.png" alt="user">
-        </a>
-
-        <!-- ⚙️ Nút cài đặt -->
-        <button class="icon-btn" id="settings-btn" title="Cài đặt">
-            <img src="https://img.icons8.com/ios-glyphs/30/ffffff/settings.png" alt="settings">
-        </button>
-
-        <a href="tel:0937598098" class="hotline-box">
-            <div>
-                <small>Hotline</small>
-                <span>0937 598 098</span>
+                <!-- Logo giữ nguyên link cũ (Trang chủ) -->
+                <a href="/HeThongChamSocCaKoi/index.php" class="flex items-center gap-2 group">
+                    <div class="w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-lg border-2 border-orange-500 overflow-hidden">
+                        <img src="/HeThongChamSocCaKoi/assets/images/logo_koi.png" alt="Logo" class="w-full h-full object-cover p-0.5 rounded-full" onerror="this.src='https://placehold.co/40x40?text=Koi'">
+                    </div>
+                    <div class="flex flex-col leading-none">
+                        <span class="text-2xl premium-text-gradient">KoiCareS</span>
+                        <span class="text-[10px] text-slate-400 uppercase tracking-widest hidden sm:block">Professional System</span>
+                    </div>
+                </a>
             </div>
-        </a>
+
+            <!-- 2. NAVIGATION (DESKTOP) -->
+            <nav class="max-md:hidden force-desktop-flex items-center gap-6 text-sm font-medium text-slate-300">
+                <!-- Nút Tổng quan link tới Dashboard theo vai trò -->
+                <a href="<?= $dashboard_url ?>" class="hover:text-orange-400 transition py-2 <?= $active_menu=='home'?'text-orange-400':'' ?>">Tổng quan</a>
+                
+                <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php" class="hover:text-orange-400 transition py-2 <?= $active_menu=='ponds'?'text-orange-400':'' ?>">Hồ cá</a>
+                <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php" class="hover:text-orange-400 transition py-2 <?= $active_menu=='kois'?'text-orange-400':'' ?>">Cá Koi</a>
+                
+                <!-- Dropdown Công cụ -->
+                <div class="relative dropdown-container cursor-pointer">
+                    <button onclick="toggleDropdown(event, 'tools-dropdown')" class="flex items-center gap-1 hover:text-orange-400 transition focus:outline-none <?= $is_tools_active?'text-orange-400':'' ?>">
+                        Công cụ <i class="fas fa-chevron-down text-xs ml-1"></i>
+                    </button>
+                    <div id="tools-dropdown" class="dropdown-content absolute top-full left-0 mt-2 w-60 bg-slate-800 rounded-lg shadow-2xl border border-slate-700 overflow-hidden text-slate-200 z-50">
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/water_para.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400 border-b border-slate-700/50"><i class="fas fa-vial w-5 mr-2"></i> Thông số nước</a>
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/salt.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400 border-b border-slate-700/50"><i class="fas fa-calculator w-5 mr-2"></i> Tính lượng muối</a>
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/feeding.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400 border-b border-slate-700/50"><i class="fas fa-utensils w-5 mr-2"></i> Tính lượng thức ăn</a>
+                        <a href="/HeThongChamSocCaKoi/frontend/ai-detect/health-check.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400"><i class="fas fa-notes-medical w-5 mr-2"></i> Kiểm tra sức khỏe (AI)</a>
+                    </div>
+                </div>
+
+                <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="hover:text-orange-400 transition py-2 <?= $active_menu=='products'?'text-orange-400':'' ?>">Cửa hàng</a>
+                <a href="/HeThongChamSocCaKoi/frontend/community/index.php" class="hover:text-orange-400 transition py-2 <?= $active_menu=='news'?'text-orange-400':'' ?>">Cộng đồng</a>
+            </nav>
+
+            <!-- 3. ACTIONS & HOTLINE -->
+            <div class="flex items-center gap-2 sm:gap-4">
+                
+                <!-- Hotline -->
+                <a href="tel:0937598098" class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-600 hover:border-orange-500 hover:bg-slate-700 transition group no-underline">
+                    <div class="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center text-white shadow-md group-hover:scale-110 transition">
+                        <i class="fas fa-phone-alt text-xs animate-pulse"></i>
+                    </div>
+                    <div class="flex flex-col leading-tight mr-1">
+                        <span class="text-[10px] text-slate-400 font-bold uppercase">Hotline</span>
+                        <span class="text-sm font-bold text-white group-hover:text-orange-400 transition font-mono">0937.598.098</span>
+                    </div>
+                </a>
+
+                <a href="tel:0937598098" class="lg:hidden w-9 h-9 flex items-center justify-center rounded-full bg-orange-600 text-white shadow-lg animate-pulse">
+                    <i class="fas fa-phone"></i>
+                </a>
+
+                <!-- Action Icons -->
+                <div class="flex items-center gap-2">
+                    
+                    <!-- Nút Thông Báo -->
+                    <button id="noti-btn" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition relative">
+                        <i class="far fa-bell text-sm"></i>
+                        <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-[#0f172a]"></span>
+                    </button>
+
+                    <!-- Nút Giỏ Hàng -->
+                    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/cart.php" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition relative">
+                        <i class="fas fa-shopping-cart text-xs"></i>
+                        <?php if ($cart_count > 0): ?>
+                            <span class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full"><?= $cart_count ?></span>
+                        <?php endif; ?>
+                    </a>
+                    
+                    <!-- User Menu (Avatar) -->
+                    <div class="relative dropdown-container ml-1">
+                        <button onclick="toggleDropdown(event, 'user-dropdown')" class="w-9 h-9 rounded-full overflow-hidden border-2 border-slate-600 hover:border-orange-500 transition focus:outline-none">
+                            <img src="https://ui-avatars.com/api/?name=<?= urlencode($fullname) ?>&background=random" alt="User">
+                        </button>
+                        
+                        <div id="user-dropdown" class="dropdown-content absolute right-0 top-full mt-2 w-64 bg-slate-800 rounded-xl shadow-2xl border border-slate-700 overflow-hidden z-50">
+                            <div class="p-4 border-b border-slate-700 bg-slate-900/50">
+                                <div class="text-white font-bold"><?= htmlspecialchars($fullname) ?></div>
+                                <div class="text-xs text-slate-400"><?= ucfirst($role) ?></div>
+                                
+                                <!-- Ví KoiPay -->
+                                <a href="<?= $wallet_url ?>" class="mt-3 pt-2 border-t border-slate-700 flex justify-between items-center text-xs group/wallet hover:bg-slate-700/50 p-1 rounded transition no-underline">
+                                    <span class="text-slate-400 group-hover/wallet:text-white">Ví KoiPay:</span>
+                                    <span class="text-orange-400 font-bold font-mono"><?= number_format($user_balance, 0, ',', '.') ?> đ</span>
+                                </a>
+                            </div>
+                            <div class="py-1">
+                                <a href="/HeThongChamSocCaKoi/frontend/users/profile.php" class="block px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition"><i class="fas fa-user-circle w-6 mr-2"></i> Hồ sơ</a>
+                                <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/orders.php" class="block px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition"><i class="fas fa-box w-6 mr-2"></i> Đơn hàng</a>
+                                
+                                <!-- Nút Cài đặt trong menu -->
+                                <button id="settings-btn" class="w-full text-left px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition flex items-center">
+                                    <i class="fas fa-cog w-6 mr-2"></i> Cài đặt nhạc
+                                </button>
+                                
+                                <div class="border-t border-slate-700 my-1"></div>
+                                <a href="/HeThongChamSocCaKoi/backend/api/auth/logout.php" class="block px-4 py-2.5 text-sm text-red-400 hover:bg-slate-700 hover:text-red-300 transition"><i class="fas fa-sign-out-alt w-6 mr-2"></i> Đăng xuất</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
     </div>
 </header>
 
-<!-- ⚙️ Modal Cài đặt -->
-<div id="settings-modal" class="modal">
-    <div class="modal-content">
-        <button class="close-btn" id="close-modal">&times;</button>
-        <div class="setting-title">Cài đặt âm thanh</div>
-        <label class="switch">
-            <input type="checkbox" id="music-toggle">
-            <span class="slider"></span>
-        </label>
-        <span class="toggle-label">Nhạc nền</span>
+<!-- ================= MOBILE SIDEBAR (OFF-CANVAS) ================= -->
+<div id="mobile-sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[999] hidden transition-opacity opacity-0"></div>
+
+<aside id="mobile-sidebar" class="fixed top-0 left-0 h-full w-[280px] bg-white z-[1000] transform -translate-x-full mobile-sidebar shadow-2xl flex flex-col">
+    <div class="h-16 flex items-center justify-between px-6 border-b border-slate-100 bg-slate-50">
+        <span class="text-lg font-extrabold text-slate-800">MENU</span>
+        <button onclick="toggleSidebar()" class="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-red-500 flex items-center justify-center shadow-sm">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 custom-scrollbar">
+        <div class="space-y-1">
+            <!-- Hiển thị Ví trên Mobile Sidebar -->
+            <?php if($userId > 0): ?>
+            <div class="mb-4 p-3 bg-gradient-to-r from-slate-800 to-slate-900 rounded-xl text-white">
+                <div class="text-xs text-slate-400 mb-1">Ví KoiPay của bạn</div>
+                <div class="flex justify-between items-center">
+                    <span class="font-bold text-orange-400 text-lg"><?= number_format($user_balance, 0, ',', '.') ?> đ</span>
+                    <a href="<?= $wallet_url ?>" class="text-xs bg-orange-500 hover:bg-orange-600 px-2 py-1 rounded text-white transition">Nạp tiền</a>
+                </div>
+            </div>
+            <?php endif; ?>
+
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-2 px-3">Tổng quan</div>
+            
+            <!-- Link Tổng quan Dashboard theo Role cho Mobile -->
+            <a href="<?= $dashboard_url ?>" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='home'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
+                <i class="fas fa-grid-2 w-5"></i> Trang chủ
+            </a>
+            <a href="/HeThongChamSocCaKoi/frontend/customer/ponds.php" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='ponds'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
+                <i class="fas fa-water w-5"></i> Quản lý Hồ cá
+            </a>
+            <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='kois'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
+                <i class="fas fa-fish w-5"></i> Danh sách Cá Koi
+            </a>
+
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-6 px-3">Công cụ tiện ích</div>
+            <div class="space-y-1 pl-2 border-l-2 border-slate-100 ml-3">
+                <a href="/HeThongChamSocCaKoi/frontend/customer/water_para.php" class="block px-3 py-2 text-sm hover:text-orange-500 <?= $active_menu=='water'?'text-orange-600 font-bold':'text-slate-600' ?>">Thông số nước</a>
+                <a href="/HeThongChamSocCaKoi/frontend/customer/salt.php" class="block px-3 py-2 text-sm hover:text-orange-500 <?= $active_menu=='salt'?'text-orange-600 font-bold':'text-slate-600' ?>">Tính khối lượng muối</a>
+                <a href="/HeThongChamSocCaKoi/frontend/customer/feeding.php" class="block px-3 py-2 text-sm hover:text-orange-500 <?= $active_menu=='feeding'?'text-orange-600 font-bold':'text-slate-600' ?>">Tính lượng thức ăn</a>
+                <a href="/HeThongChamSocCaKoi/frontend/ai-detect/health-check.php" class="block px-3 py-2 text-sm hover:text-orange-500 <?= $active_menu=='health'?'text-orange-600 font-bold':'text-slate-600' ?>">Kiểm tra sức khỏe (AI)</a>
+            </div>
+
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-6 px-3">Cửa hàng</div>
+            <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='products'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
+                <i class="fas fa-store w-5"></i> Cửa hàng
+            </a>
+            
+            <?php if (in_array($role, ['Admin', 'Shop'])): ?>
+            <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-6 px-3">Quản trị</div>
+            <a href="/HeThongChamSocCaKoi/frontend/admin/dashboard.php" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='admin'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
+                <i class="fas fa-cog w-5"></i> Dashboard Admin
+            </a>
+            <?php endif; ?>
+        </div>
+    </div>
+    
+    <div class="p-4 border-t border-slate-100 bg-slate-50">
+        <a href="/HeThongChamSocCaKoi/logout.php" class="flex items-center gap-3 text-red-500 font-medium hover:bg-red-50 px-3 py-2 rounded-lg transition">
+            <i class="fas fa-sign-out-alt"></i> Đăng xuất
+        </a>
+    </div>
+</aside>
+
+<!-- ⚙️ Modal Cài đặt Nhạc -->
+<div id="settings-modal" class="music-modal fixed inset-0 hidden flex items-center justify-center">
+    <div class="music-modal-content bg-white p-6 rounded-2xl w-80 text-center shadow-2xl relative">
+        <button id="close-modal" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+        <div class="text-lg font-bold text-sky-500 mb-6">Cài đặt âm thanh</div>
+        <div class="flex items-center justify-between px-4 py-2 bg-slate-50 rounded-lg">
+            <span class="font-semibold text-slate-700">Nhạc nền</span>
+            <label class="switch-toggle">
+                <input type="checkbox" id="music-toggle">
+                <span class="slider"></span>
+            </label>
+        </div>
     </div>
 </div>
-
+<!-- ================= CHATBOT ROBOT ICON (DRAGGABLE) ================= -->
+<div id="ai-robot-launcher" 
+     class="w-14 h-14 cursor-pointer 
+            flex items-center justify-center rounded-full bg-orange-500 
+            shadow-xl border-4 border-white text-white transition-transform 
+            hover:scale-110 active:scale-95 duration-300">
+    <!-- Icon Robot -->
+    <i class="fas fa-robot text-2xl"></i>
+</div>
+<!-- SCRIPTS -->
 <script>
-const modal   = document.getElementById('settings-modal');
-const openBtn = document.getElementById('settings-btn');
-const closeBtn= document.getElementById('close-modal');
-const toggle  = document.getElementById('music-toggle');
-const iframe  = document.getElementById('music-frame');
+    // 1. Sidebar Logic
+    const sidebar = document.getElementById('mobile-sidebar');
+    const overlay = document.getElementById('mobile-sidebar-overlay');
+    const body = document.body;
 
-// 🔘 Mở & đóng modal
-if (openBtn) openBtn.onclick = () => modal.style.display = "block";
-if (closeBtn) closeBtn.onclick = () => modal.style.display = "none";
-window.onclick = (e) => { if (e.target === modal) modal.style.display = "none"; };
-
-// 🔊 Lưu trạng thái bật/tắt nhạc
-if (toggle) {
-    toggle.addEventListener('change', function() {
-        const enabled = this.checked;
-        localStorage.setItem('musicEnabled', enabled ? 'true' : 'false');
-        if (enabled) {
-            iframe.contentWindow?.postMessage('playMusic', '*');
+    function toggleSidebar() {
+        const isClosed = sidebar.classList.contains('-translate-x-full');
+        if (isClosed) {
+            sidebar.classList.remove('-translate-x-full');
+            overlay.classList.remove('hidden');
+            setTimeout(() => { overlay.classList.remove('opacity-0'); }, 10);
+            body.style.overflow = 'hidden';
         } else {
-            iframe.contentWindow?.postMessage('pauseMusic', '*');
+            sidebar.classList.add('-translate-x-full');
+            overlay.classList.add('opacity-0');
+            setTimeout(() => { overlay.classList.add('hidden'); }, 300);
+            body.style.overflow = '';
+        }
+    }
+
+    // 2. Dropdown Logic
+    function toggleDropdown(e, dropdownId) {
+        e.stopPropagation();
+        const dropdown = document.getElementById(dropdownId);
+        const allDropdowns = document.querySelectorAll('.dropdown-content');
+        allDropdowns.forEach(d => {
+            if (d.id !== dropdownId) d.classList.remove('show');
+        });
+        dropdown.classList.toggle('show');
+    }
+
+    window.addEventListener('click', function(e) {
+        if (!e.target.closest('.dropdown-container')) {
+            document.querySelectorAll('.dropdown-content').forEach(d => {
+                d.classList.remove('show');
+            });
+        }
+        const modal = document.getElementById('settings-modal');
+        if (e.target === modal) modal.classList.add('hidden');
+    });
+
+    // 3. Modal Nhạc
+    const modal = document.getElementById('settings-modal');
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('#settings-btn')) {
+            modal.classList.remove('hidden');
+            document.querySelectorAll('.dropdown-content').forEach(d => d.classList.remove('show'));
+        }
+        if (e.target.closest('#close-modal')) {
+            modal.classList.add('hidden');
         }
     });
-}
 
-// Khôi phục trạng thái khi load lại
-window.addEventListener('DOMContentLoaded', () => {
-    const enabled = localStorage.getItem('musicEnabled') === 'true';
-    if (toggle) toggle.checked = enabled;
-    if (enabled) {
-        iframe.contentWindow?.postMessage('playMusic', '*');
+    const toggle = document.getElementById('music-toggle');
+    const iframe = document.getElementById('music-frame');
+
+    if (toggle) {
+        toggle.addEventListener('change', function() {
+            const enabled = this.checked;
+            localStorage.setItem('musicEnabled', enabled ? 'true' : 'false');
+            if (enabled) iframe.contentWindow?.postMessage('playMusic', '*');
+            else iframe.contentWindow?.postMessage('pauseMusic', '*');
+        });
     }
-});
 
-// 🔔 Notification Logic (Placeholder)
-// Trong tương lai sẽ gọi API để check noti
-document.getElementById('noti-btn')?.addEventListener('click', () => {
-    // Demo: Chuyển hướng hoặc mở modal thông báo
-    // alert("Tính năng thông báo đang được phát triển!");
-    // Hoặc mở modal nếu có
-});
+    window.addEventListener('DOMContentLoaded', () => {
+        const enabled = localStorage.getItem('musicEnabled') === 'true';
+        if (toggle) toggle.checked = enabled;
+        if (enabled) iframe.contentWindow?.postMessage('playMusic', '*');
+    });
+
+    document.getElementById('noti-btn')?.addEventListener('click', () => {
+        console.log("Open notifications...");
+    });
 </script>
 
-<!-- Chatbot Gemini -->
-<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/ai/chatbot.css">
 <script src="/HeThongChamSocCaKoi/assets/js/ai/chatbot.js"></script>

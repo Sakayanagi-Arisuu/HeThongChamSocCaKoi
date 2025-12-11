@@ -1217,3 +1217,23 @@ BEGIN
     WHERE ConversationID = NEW.ConversationID;
 END$$
 DELIMITER ;
+
+-- 1. Tạo bảng Attachments để hỗ trợ gửi nhiều file
+CREATE TABLE IF NOT EXISTS Attachments (
+    AttachmentID INT AUTO_INCREMENT PRIMARY KEY,
+    MessageID INT NOT NULL,
+    FileName VARCHAR(255) NOT NULL,
+    FilePath VARCHAR(255) NOT NULL, -- Đường dẫn web (ví dụ: /uploads/...)
+    FileType VARCHAR(50) NOT NULL, -- 'image', 'file', 'video'
+    FileSize INT DEFAULT 0,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (MessageID) REFERENCES Messages(MessageID) ON DELETE CASCADE
+);
+
+-- 2. Cập nhật bảng Messages để đảm bảo tính nhất quán (nếu chưa có cột HasAttachment)
+-- Nếu đã có cột AttachmentURL cũ, ta vẫn giữ để backward compatibility hoặc migration
+SET @exist := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Messages' AND COLUMN_NAME = 'HasAttachment' AND TABLE_SCHEMA = DATABASE());
+SET @sql := IF(@exist = 0, 'ALTER TABLE Messages ADD COLUMN HasAttachment TINYINT(1) DEFAULT 0', 'SELECT "Column HasAttachment already exists"');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+ALTER TABLE Messages ADD COLUMN IsRecalled TINYINT(1) DEFAULT 0;
