@@ -1971,7 +1971,33 @@
       historyList.innerHTML = `<div class="hint text-center text-danger">Lỗi tải lịch sử</div>`;
     }
   }
-
+  function checkUrlParams() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const planId = urlParams.get('plan_id');
+      const stepId = urlParams.get('step_id');
+      
+      if (planId) {
+          // Mở modal chi tiết kế hoạch
+          openPlanDetail(planId).then(() => {
+              // Nếu có step_id, highlight dòng step đó
+              if (stepId) {
+                  setTimeout(() => {
+                      // Tìm dòng step dựa trên data attribute
+                      // Lưu ý: Trong hàm openPlanDetail, dòng step được render là: <div class="step-row" data-step="${s.StepID}" ...>
+                      // Tuy nhiên, logic backend trả về StepID, nhưng attribute HTML có thể là data-step hoặc data-step-id
+                      // Check lại render: <div class="step-row" data-step="${s.StepID}" ...> -> OK
+                      const stepRow = document.querySelector(`.step-row[data-step="${stepId}"]`);
+                      if (stepRow) {
+                          stepRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          stepRow.style.backgroundColor = '#fff9c4'; // Highlight vàng nhạt
+                          stepRow.style.transition = 'background-color 2s ease';
+                          setTimeout(() => stepRow.style.backgroundColor = '', 3000);
+                      }
+                  }, 600); // Đợi modal render xong
+              }
+          });
+      }
+  }
   // ===========================================================================
   // 19. PAGE INITIALIZATION
   // ===========================================================================
@@ -2015,7 +2041,8 @@
 
       // Refresh active plans on load
       refreshAllActivePlans();
-
+      // [NEW] Check URL for Deep Linking
+      checkUrlParams();
     } catch (e) {
       console.error('Initialization error:', e);
       notify.showError('Không thể khởi tạo trang. Vui lòng tải lại.');

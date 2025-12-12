@@ -9,12 +9,12 @@ if (!isset($conn)) {
     }
 }
 
-$role     = $_SESSION['role'] ?? 'guest';
+$role       = $_SESSION['role'] ?? 'guest';
 $username = $_SESSION['username'] ?? 'Khách';
 $fullname = $_SESSION['fullname'] ?? $username; 
 $userId   = $_SESSION['userid'] ?? 0;
 
-// --- 1. LOGIC TÍNH GIỎ HÀNG ---
+// --- 1. LOGIC TÍNH GIỎ HÀNG (GIỮ NGUYÊN ĐỂ HIỂN THỊ BAN ĐẦU) ---
 $cart_count = 0;
 if ($userId > 0 && isset($conn)) {
     $stmt = $conn->prepare("SELECT COUNT(*) as count FROM Cart WHERE UserID = ?");
@@ -60,10 +60,52 @@ switch ($role) {
         break;
 }
 
-$active_menu = $active_menu ?? '';
+// --- 4. LOGIC TỰ ĐỘNG XÁC ĐỊNH MENU ACTIVE DỰA TRÊN URL HIỆN TẠI ---
+// Lấy đường dẫn hiện tại (loại bỏ query string)
+$current_page_uri = strtok($_SERVER['REQUEST_URI'] ?? '', '?');
+// Khởi tạo $active_menu nếu chưa được set từ bên ngoài
+$active_menu = $active_menu ?? ''; 
+
+// Chỉ tự động xác định nếu $active_menu chưa được set
+if ($active_menu === '') {
+    // 1. Tổng quan / Trang chủ
+    if (
+        $current_page_uri === '/HeThongChamSocCaKoi/index.php' ||
+        $current_page_uri === $dashboard_url // Dùng dashboard_url đã tính ở trên
+    ) {
+        $active_menu = 'home';
+    }
+    // 2. Menu chính
+    else if (str_contains($current_page_uri, '/frontend/customer/ponds.php')) {
+        $active_menu = 'ponds';
+    }
+    else if (str_contains($current_page_uri, '/frontend/customer/kois.php')) {
+        $active_menu = 'kois';
+    }
+    else if (str_contains($current_page_uri, '/frontend/shop/products.php')) {
+        $active_menu = 'products';
+    }
+    else if (str_contains($current_page_uri, '/frontend/community/index.php')) {
+        $active_menu = 'news';
+    }
+    // 3. Công cụ (Tools) - Kiểm tra các trang con trong dropdown
+    else if (str_contains($current_page_uri, '/frontend/customer/water_para.php')) {
+        $active_menu = 'water';
+    }
+    else if (str_contains($current_page_uri, '/frontend/customer/salt.php')) {
+        $active_menu = 'salt';
+    }
+    else if (str_contains($current_page_uri, '/frontend/customer/feeding.php')) {
+        $active_menu = 'feeding';
+    }
+    else if (str_contains($current_page_uri, '/frontend/ai-detect/health-check.php')) {
+        $active_menu = 'health';
+    }
+}
+
 $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']);
 ?>
-
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- START: CSS & ASSETS -->
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -131,13 +173,14 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
     <!-- Top Bar -->
     <div class="hidden md:block bg-[#020617] text-xs text-slate-400 py-1.5 px-4 border-b border-slate-800">
         <div class="container mx-auto flex justify-between">
-            <span><i class="fas fa-shield-alt text-orange-500 mr-1"></i> Hệ thống chăm sóc cá Koi chuẩn Nhật Bản</span>
+            <span><i class="fas fa-shield-alt text-orange-500 mr-1"></i> Hệ thống chăm sóc cá Koi chuẩn Quốc tế</span>
             <div class="flex gap-4">
                 <a href="#" class="hover:text-white">Tải App</a>
                 <span class="text-slate-600">|</span>
                 <a href="#" class="hover:text-white">Hỗ trợ</a>
             </div>
         </div>
+        
     </div>
 
     <div class="container mx-auto px-4">
@@ -175,10 +218,10 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
                         Công cụ <i class="fas fa-chevron-down text-xs ml-1"></i>
                     </button>
                     <div id="tools-dropdown" class="dropdown-content absolute top-full left-0 mt-2 w-60 bg-slate-800 rounded-lg shadow-2xl border border-slate-700 overflow-hidden text-slate-200 z-50">
-                        <a href="/HeThongChamSocCaKoi/frontend/customer/water_para.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400 border-b border-slate-700/50"><i class="fas fa-vial w-5 mr-2"></i> Thông số nước</a>
-                        <a href="/HeThongChamSocCaKoi/frontend/customer/salt.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400 border-b border-slate-700/50"><i class="fas fa-calculator w-5 mr-2"></i> Tính lượng muối</a>
-                        <a href="/HeThongChamSocCaKoi/frontend/customer/feeding.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400 border-b border-slate-700/50"><i class="fas fa-utensils w-5 mr-2"></i> Tính lượng thức ăn</a>
-                        <a href="/HeThongChamSocCaKoi/frontend/ai-detect/health-check.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400"><i class="fas fa-notes-medical w-5 mr-2"></i> Kiểm tra sức khỏe (AI)</a>
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/water_para.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400 border-b border-slate-700/50 <?= $active_menu=='water'?'text-orange-400 font-bold':'' ?>"><i class="fas fa-vial w-5 mr-2"></i> Thông số nước</a>
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/salt.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400 border-b border-slate-700/50 <?= $active_menu=='salt'?'text-orange-400 font-bold':'' ?>"><i class="fas fa-calculator w-5 mr-2"></i> Tính lượng muối</a>
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/feeding.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400 border-b border-slate-700/50 <?= $active_menu=='feeding'?'text-orange-400 font-bold':'' ?>"><i class="fas fa-utensils w-5 mr-2"></i> Tính lượng thức ăn</a>
+                        <a href="/HeThongChamSocCaKoi/frontend/ai-detect/health-check.php" class="block px-4 py-3 hover:bg-slate-700 hover:text-orange-400 <?= $active_menu=='health'?'text-orange-400 font-bold':'' ?>"><i class="fas fa-notes-medical w-5 mr-2"></i> Kiểm tra sức khỏe (AI)</a>
                     </div>
                 </div>
 
@@ -196,7 +239,7 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
                     </div>
                     <div class="flex flex-col leading-tight mr-1">
                         <span class="text-[10px] text-slate-400 font-bold uppercase">Hotline</span>
-                        <span class="text-sm font-bold text-white group-hover:text-orange-400 transition font-mono">0937.598.098</span>
+                        <span class="text-sm font-bold text-white group-hover:text-orange-400 transition font-mono">0792.299.564</span>
                     </div>
                 </a>
 
@@ -210,50 +253,58 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
                     <!-- Nút Thông Báo -->
                     <button id="noti-btn" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition relative">
                         <i class="far fa-bell text-sm"></i>
-                        <span class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-[#0f172a]"></span>
+                        <span id="noti-badge" style="display:none;" class="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-[#0f172a]"></span>
                     </button>
 
-                    <!-- Nút Giỏ Hàng -->
-                    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/cart.php" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition relative">
+                    <!-- Nút Giỏ Hàng (Đã thêm ID) -->
+                    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/cart.php" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center transition relative" id="cart-btn">
                         <i class="fas fa-shopping-cart text-xs"></i>
-                        <?php if ($cart_count > 0): ?>
-                            <span class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full"><?= $cart_count ?></span>
-                        <?php endif; ?>
+                        <span id="cart-badge" class="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white text-[9px] font-bold flex items-center justify-center rounded-full" style="display: <?= $cart_count > 0 ? 'flex' : 'none' ?>;"><?= $cart_count ?></span>
                     </a>
                     
-                    <!-- User Menu (Avatar) -->
-                    <div class="relative dropdown-container ml-1">
-                        <button onclick="toggleDropdown(event, 'user-dropdown')" class="w-9 h-9 rounded-full overflow-hidden border-2 border-slate-600 hover:border-orange-500 transition focus:outline-none">
-                            <img src="https://ui-avatars.com/api/?name=<?= urlencode($fullname) ?>&background=random" alt="User">
-                        </button>
-                        
-                        <div id="user-dropdown" class="dropdown-content absolute right-0 top-full mt-2 w-64 bg-slate-800 rounded-xl shadow-2xl border border-slate-700 overflow-hidden z-50">
-                            <div class="p-4 border-b border-slate-700 bg-slate-900/50">
-                                <div class="text-white font-bold"><?= htmlspecialchars($fullname) ?></div>
-                                <div class="text-xs text-slate-400"><?= ucfirst($role) ?></div>
-                                
-                                <!-- Ví KoiPay -->
-                                <a href="<?= $wallet_url ?>" class="mt-3 pt-2 border-t border-slate-700 flex justify-between items-center text-xs group/wallet hover:bg-slate-700/50 p-1 rounded transition no-underline">
-                                    <span class="text-slate-400 group-hover/wallet:text-white">Ví KoiPay:</span>
-                                    <span class="text-orange-400 font-bold font-mono"><?= number_format($user_balance, 0, ',', '.') ?> đ</span>
-                                </a>
-                            </div>
-                            <div class="py-1">
-                                <a href="/HeThongChamSocCaKoi/frontend/users/profile.php" class="block px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition"><i class="fas fa-user-circle w-6 mr-2"></i> Hồ sơ</a>
-                                <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/orders.php" class="block px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition"><i class="fas fa-box w-6 mr-2"></i> Đơn hàng</a>
-                                
-                                <!-- Nút Cài đặt trong menu -->
-                                <button id="settings-btn" class="w-full text-left px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition flex items-center">
-                                    <i class="fas fa-cog w-6 mr-2"></i> Cài đặt nhạc
-                                </button>
-                                
-                                <div class="border-t border-slate-700 my-1"></div>
-                                <a href="/HeThongChamSocCaKoi/backend/api/auth/logout.php" class="block px-4 py-2.5 text-sm text-red-400 hover:bg-slate-700 hover:text-red-300 transition"><i class="fas fa-sign-out-alt w-6 mr-2"></i> Đăng xuất</a>
+                    <!-- XỬ LÝ: AVATAR USER HOẶC NÚT ĐĂNG NHẬP -->
+                    <?php if ($userId > 0): ?>
+                        <!-- User Menu (Avatar) - Chỉ hiện khi đã đăng nhập -->
+                        <div class="relative dropdown-container ml-1">
+                            <button onclick="toggleDropdown(event, 'user-dropdown')" class="w-9 h-9 rounded-full overflow-hidden border-2 border-slate-600 hover:border-orange-500 transition focus:outline-none">
+                                <img src="https://ui-avatars.com/api/?name=<?= urlencode($fullname) ?>&background=random" alt="User">
+                            </button>
+                            
+                            <div id="user-dropdown" class="dropdown-content absolute right-0 top-full mt-2 w-64 bg-slate-800 rounded-xl shadow-2xl border border-slate-700 overflow-hidden z-50">
+                                <div class="p-4 border-b border-slate-700 bg-slate-900/50">
+                                    <div class="text-white font-bold"><?= htmlspecialchars($fullname) ?></div>
+                                    <div class="text-xs text-slate-400"><?= ucfirst($role) ?></div>
+                                    
+                                    <!-- Ví KoiPay -->
+                                    <a href="<?= $wallet_url ?>" class="mt-3 pt-2 border-t border-slate-700 flex justify-between items-center text-xs group/wallet hover:bg-slate-700/50 p-1 rounded transition no-underline">
+                                        <span class="text-slate-400 group-hover/wallet:text-white">Ví KoiPay:</span>
+                                        <span class="text-orange-400 font-bold font-mono"><?= number_format($user_balance, 0, ',', '.') ?> đ</span>
+                                    </a>
+                                </div>
+                                <div class="py-1">
+                                    <a href="/HeThongChamSocCaKoi/frontend/users/profile.php" class="block px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition"><i class="fas fa-user-circle w-6 mr-2"></i> Hồ sơ</a>
+                                    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/orders.php" class="block px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition"><i class="fas fa-box w-6 mr-2"></i> Đơn hàng</a>
+                                    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/wishlist.php" class="block px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition"><i class="far fa-heart w-6 mr-2"></i> Danh sách yêu thích</a>
+                                    
+                                    
+                                    <!-- Nút Cài đặt trong menu -->
+                                    <button id="settings-btn" class="w-full text-left px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-700 hover:text-white transition flex items-center">
+                                        <i class="fas fa-cog w-6 mr-2"></i> Cài đặt nhạc
+                                    </button>
+                                    
+                                    <div class="border-t border-slate-700 my-1"></div>
+                                    <a href="/HeThongChamSocCaKoi/backend/api/auth/logout.php" class="block px-4 py-2.5 text-sm text-red-400 hover:bg-slate-700 hover:text-red-300 transition"><i class="fas fa-sign-out-alt w-6 mr-2"></i> Đăng xuất</a>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                </div>
+                    <?php else: ?>
+                        <!-- Nút Đăng nhập - Hiện khi là Khách -->
+                        <a href="/HeThongChamSocCaKoi/frontend/auth/login.php" class="ml-2 flex items-center gap-2 bg-orange-600 hover:bg-orange-500 text-white text-xs sm:text-sm font-bold px-3 py-2 rounded-lg shadow-lg hover:shadow-orange-500/30 transition transform hover:-translate-y-0.5">
+                            <i class="fas fa-user"></i> <span class="hidden sm:inline">Đăng nhập</span>
+                        </a>
+                    <?php endif; ?>
 
+                </div>
             </div>
         </div>
     </div>
@@ -268,6 +319,7 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
         <button onclick="toggleSidebar()" class="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-red-500 flex items-center justify-center shadow-sm">
             <i class="fas fa-times"></i>
         </button>
+        
     </div>
 
     <div class="flex-1 overflow-y-auto p-4 custom-scrollbar">
@@ -309,6 +361,10 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
                 <i class="fas fa-store w-5"></i> Cửa hàng
             </a>
             
+            <a href="/HeThongChamSocCaKoi/frontend/community/index.php" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='news'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
+                <i class="fas fa-users w-5"></i> Cộng đồng
+            </a>
+            
             <?php if (in_array($role, ['Admin', 'Shop'])): ?>
             <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-6 px-3">Quản trị</div>
             <a href="/HeThongChamSocCaKoi/frontend/admin/dashboard.php" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='admin'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
@@ -319,9 +375,15 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
     </div>
     
     <div class="p-4 border-t border-slate-100 bg-slate-50">
-        <a href="/HeThongChamSocCaKoi/logout.php" class="flex items-center gap-3 text-red-500 font-medium hover:bg-red-50 px-3 py-2 rounded-lg transition">
-            <i class="fas fa-sign-out-alt"></i> Đăng xuất
-        </a>
+        <?php if ($userId > 0): ?>
+            <a href="/HeThongChamSocCaKoi/backend/api/auth/logout.php" class="flex items-center gap-3 text-red-500 font-medium hover:bg-red-50 px-3 py-2 rounded-lg transition">
+                <i class="fas fa-sign-out-alt"></i> Đăng xuất
+            </a>
+        <?php else: ?>
+            <a href="/HeThongChamSocCaKoi/login.php" class="flex items-center justify-center gap-2 bg-orange-600 text-white font-medium hover:bg-orange-700 px-3 py-3 rounded-lg transition shadow-md">
+                <i class="fas fa-sign-in-alt"></i> Đăng nhập ngay
+            </a>
+        <?php endif; ?>
     </div>
 </aside>
 
@@ -339,6 +401,7 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
         </div>
     </div>
 </div>
+
 <!-- ================= CHATBOT ROBOT ICON (DRAGGABLE) ================= -->
 <div id="ai-robot-launcher" 
      class="w-14 h-14 cursor-pointer 
@@ -348,6 +411,7 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
     <!-- Icon Robot -->
     <i class="fas fa-robot text-2xl"></i>
 </div>
+
 <!-- SCRIPTS -->
 <script>
     // 1. Sidebar Logic
@@ -421,9 +485,48 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
         if (enabled) iframe.contentWindow?.postMessage('playMusic', '*');
     });
 
-    document.getElementById('noti-btn')?.addEventListener('click', () => {
-        console.log("Open notifications...");
-    });
+    // --- 4. Logic Cập nhật Giỏ hàng theo Hành động (Action-based) ---
+    <?php if ($userId > 0): ?>
+        const cartBadge = document.getElementById('cart-badge');
+        
+        // HÀM TOÀN CỤC: Gọi hàm này sau khi request AJAX 'Thêm vào Giỏ hàng' thành công
+        window.refreshCartCount = function() { 
+            // Endpoint API để lấy số lượng giỏ hàng mới nhất
+            const apiUrl = '/HeThongChamSocCaKoi/backend/api/cart/get_count.php'; 
+            
+            fetch(apiUrl, { method: 'GET' }) 
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success && typeof data.count === 'number') {
+                        const count = data.count;
+                        cartBadge.textContent = count;
+                        if (count > 0) {
+                            // Hiển thị badge
+                            cartBadge.style.display = 'flex'; 
+                        } else {
+                            // Ẩn badge
+                            cartBadge.style.display = 'none';
+                        }
+                    } else {
+                        console.error('API Error: Invalid response format or failure.');
+                    }
+                })
+                .catch(error => {
+                    console.error('Failed to fetch cart count:', error);
+                });
+        }
+
+        // Gọi hàm một lần khi trang tải xong để thiết lập số lượng ban đầu
+        // window.refreshCartCount(); // Đã có logic PHP hiển thị count ban đầu, có thể bỏ dòng này nếu muốn giảm tải
+    <?php endif; ?>
 </script>
+
+<!-- NHÚNG LOGIC THÔNG BÁO TỪ FILE BÊN NGOÀI -->
+<script src="/HeThongChamSocCaKoi/assets/js/common/notifications.js"></script>
 
 <script src="/HeThongChamSocCaKoi/assets/js/ai/chatbot.js"></script>

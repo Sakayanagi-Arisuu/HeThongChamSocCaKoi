@@ -6,7 +6,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
 // === Luôn tạo file log ===
-$logFile  = __DIR__ . '/payos_webhook_log.txt';
+$logFile = __DIR__ . '/payos_webhook_log.txt';
 $logEntry = "\n\n==== [Webhook call at " . date('Y-m-d H:i:s') . "] ====\n";
 
 try {
@@ -72,7 +72,7 @@ try {
     $conn->begin_transaction();
 
     // Tìm đơn hàng tương ứng
-    $stmt = $conn->prepare("SELECT OrderID, TotalAmount FROM Orders WHERE OrderID = ?");
+    $stmt = $conn->prepare("SELECT OrderID, UserID, TotalAmount FROM Orders WHERE OrderID = ?");
     $stmt->bind_param("i", $orderCode);
     $stmt->execute();
     $order = $stmt->get_result()->fetch_assoc();
@@ -100,6 +100,7 @@ try {
         // ✅ THANH TOÁN THÀNH CÔNG
         $txnTimeEsc = $conn->real_escape_string($txnTime);
         $refEsc     = $conn->real_escape_string($reference);
+        $userID     = (int)$order['UserID']; // Lấy UserID từ đơn hàng
 
         // 1. Update bảng Payment
         $conn->query("
@@ -126,9 +127,15 @@ try {
             SET p.Stock = GREATEST(p.Stock - od.Quantity, 0)
             WHERE od.OrderID = {$orderCode}
         ");
+        
+        // 4. [MỚI] Xóa giỏ hàng của User sau khi thanh toán thành công
+        if ($userID > 0) {
+            $conn->query("DELETE FROM Cart WHERE UserID = {$userID}");
+            file_put_contents($logFile, "☑ Cart deleted for UserID={$userID}\n", FILE_APPEND);
+        }
 
         $conn->commit();
-        file_put_contents($logFile, "✅ Payment SUCCESS for OrderID={$orderCode}\n", FILE_APPEND);
+        file_put_contents($logFile, "✅ Payment SUCCESS and Cart Deleted for OrderID={$orderCode}\n", FILE_APPEND);
         http_response_code(200);
         echo "OK";
 

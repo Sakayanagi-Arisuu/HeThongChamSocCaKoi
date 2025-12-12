@@ -265,7 +265,7 @@ include '../../includes/header.php';
 
     <!-- 4 Cards Thống kê -->
     <div class="dashboard-grid">
-        <a href="orders_manage.php?tab=Processing" class="dash-card card-orders">
+        <a href="orders_manage.php?tab=Pending" class="dash-card card-orders">
             <div class="card-top">
                 <div>
                     <div class="card-title">Đơn chờ xử lý</div>

@@ -259,7 +259,7 @@ if ($orderID) {
 
     <div class="note">
       • Nếu bạn gặp lỗi trong quá trình thanh toán, bạn có thể tạo lại đơn hàng và thử thanh toán một lần nữa.<br>
-      • Trong trường hợp tiền đã bị trừ nhưng đơn hàng hiển thị đã hủy, hãy liên hệ ngân hàng hoặc Hotline KoiCare để được hỗ trợ.
+      • Trong trường hợp tiền đã bị trừ nhưng đơn hàng hiển thị đã hủy, hãy liên hệ ngân hàng hoặc Hotline KoiCareS để được hỗ trợ.
     </div>
 
     <div class="actions">

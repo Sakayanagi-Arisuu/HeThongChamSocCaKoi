@@ -24,9 +24,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         exit;
     }
 
-    $username      = trim($_POST['username'] ?? '');
-    $inputPassword = $_POST['password'] ?? '';
-    $rememberMe    = isset($_POST['remember_me']);
+    $username       = trim($_POST['username'] ?? '');
+    $inputPassword  = $_POST['password'] ?? '';
+    $rememberMe     = isset($_POST['remember_me']);
 
     if ($username === "" || $inputPassword === "") {
         header("Location: {$loginPage}?error=empty");
@@ -36,8 +36,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     // =========================
     // 2. ANTI BRUTE-FORCE (IP + DEVICE)
     // =========================
-    $ip    = getClientIP();
-    $agent = getUserAgent();
+    $ip     = getClientIP();
+    $agent  = getUserAgent();
 
     $attempt = getLoginAttempt($conn, $ip, $agent);
 
@@ -60,7 +60,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $stmt->execute();
     $result = $stmt->get_result();
 
-    $loginOK   = false;
+    $loginOK    = false;
     $errorCode = '1'; // mặc định: sai tài khoản / mật khẩu
 
     if ($result->num_rows === 1) {
@@ -93,12 +93,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
         // Set session user
-        $_SESSION['userid']    = $user['UserID'];
-        $_SESSION['username']  = $user['Username'];
-        $_SESSION['fullname']  = $user['FullName'];
-        $_SESSION['email']     = $user['Email'];
-        $_SESSION['role']      = $user['Role'];
-        $_SESSION['avatarurl'] = $user['AvatarURL'];
+        $_SESSION['userid']     = $user['UserID'];
+        $_SESSION['username']   = $user['Username'];
+        $_SESSION['fullname']   = $user['FullName'];
+        $_SESSION['email']      = $user['Email'];
+        $_SESSION['role']       = $user['Role'];
+        $_SESSION['avatarurl']  = $user['AvatarURL'];
 
         // Cập nhật LastSeen
         $upd = $conn->prepare("UPDATE Users SET LastSeen = NOW() WHERE UserID = ?");
@@ -154,13 +154,38 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             setcookie("remember_token", "", time() - 3600, "/", "", false, true);
         }
 
-        // Chuyển đến dashboard
-        header("Location: ../../../frontend/dashboards/dashboard.php");
+        // =========================
+        // 6. CHUYỂN ĐẾN DASHBOARD THEO VAI TRÒ
+        // =========================
+        $role = $_SESSION['role'];
+        $redirectUrl = '';
+
+        // Định nghĩa đường dẫn tương ứng với vai trò (sử dụng đường dẫn tuyệt đối bắt đầu từ root dự án)
+        switch ($role) {
+            case 'admin':
+                // Yêu cầu: D:\Xampp\htdocs\HeThongChamSocCaKoi\frontend\admin\dashboard.php
+                $redirectUrl = '/HeThongChamSocCaKoi/frontend/admin/dashboard.php';
+                break;
+            case 'shop':
+                // Yêu cầu: D:\Xampp\htdocs\HeThongChamSocCaKoi\frontend\shop\dashboard.php
+                $redirectUrl = '/HeThongChamSocCaKoi/frontend/shop/dashboard.php';
+                break;
+            case 'customer':
+                // Yêu cầu: D:\Xampp\htdocs\HeThongChamSocCaKoi\frontend\customer\ponds.php
+                $redirectUrl = '/HeThongChamSocCaKoi/frontend/customer/ponds.php';
+                break;
+            default:
+                // Nếu vai trò không xác định, chuyển hướng về trang chủ hoặc dashboard mặc định
+                $redirectUrl = '/HeThongChamSocCaKoi/index.php';
+                break;
+        }
+
+        header("Location: {$redirectUrl}");
         exit;
     }
 
     // =========================
-    // 6. ĐĂNG NHẬP THẤT BẠI -> GHI LOG & KHÓA
+    // 7. ĐĂNG NHẬP THẤT BẠI -> GHI LOG & KHÓA
     // =========================
     $currentAttempts = $attempt ? (int)$attempt['Attempts'] : 0;
     $newAttempts     = $currentAttempts + 1;
@@ -184,7 +209,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 
 // =========================
-// 7. NẾU LÀ GET -> TẠO CSRF TOKEN & ĐẨY VỀ TRANG LOGIN UI
+// 8. NẾU LÀ GET -> TẠO CSRF TOKEN & ĐẨY VỀ TRANG LOGIN UI
 // =========================
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));

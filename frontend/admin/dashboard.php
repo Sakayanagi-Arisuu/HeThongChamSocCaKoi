@@ -361,7 +361,7 @@ include '../../includes/header.php';
         <!-- 4. Khiếu nại -->
         <div class="kpi-card" style="<?= $pendingDisputes > 0 ? 'border-color:var(--danger-color);' : '' ?>">
             <div class="kpi-icon bg-red"><i class="fa-solid fa-gavel"></i></div>
-            <div class="kpi-title">Khiếu Nại Cần Xử Lý</div>
+            <div class="kpi-title">Đơn Khiếu Nại Cần Xử Lý</div>
             <div class="kpi-value" style="<?= $pendingDisputes > 0 ? 'color:var(--danger-color);' : '' ?>">
                 <?= $pendingDisputes ?>
             </div>
@@ -419,7 +419,7 @@ include '../../includes/header.php';
             <div class="menu-card">
                 <h3 style="margin-top:0; margin-bottom:15px; font-size:1.1rem; color:var(--text-primary);">Quản lý</h3>
                 <a href="users_management.php" class="menu-item"><i class="fa-solid fa-user-gear" style="color:#0ea5e9;"></i> Quản lý người dùng</a>
-                <a href="posts_management.php" class="menu-item"><i class="fa-solid fa-newspaper" style="color:#8b5cf6;"></i> Quản lý bài viết (Forum)</a>
+                <a href="posts_management.php" class="menu-item"><i class="fa-solid fa-newspaper" style="color:#8b5cf6;"></i> Quản lý cộng đồng (Forum)</a>
                 <a href="disputes.php" class="menu-item" style="<?= $pendingDisputes > 0 ? 'background:#fef2f2; border:1px solid #fecaca;' : '' ?>">
                     <i class="fa-solid fa-scale-balanced" style="color:#ef4444;"></i> Xử lý khiếu nại
                     <?php if($pendingDisputes > 0): ?><span class="badge-count"><?= $pendingDisputes ?></span><?php endif; ?>
@@ -444,7 +444,7 @@ include '../../includes/header.php';
 
                 <!-- Nút chạy Hủy đơn tự động -->
                 <button id="btnAutoCancel" onclick="triggerAutoCancel()" class="action-btn">
-                    <i class="fa-solid fa-clock-rotate-left"></i> Chạy Hủy Đơn Quá Hạn (Test)
+                    <i class="fa-solid fa-clock-rotate-left"></i> Chạy Hủy Đơn Quá Hạn
                 </button>
 
                 <?php if ($pendingDisputes > 0): ?>

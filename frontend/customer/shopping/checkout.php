@@ -5,7 +5,7 @@ require_once '../../../includes/check_login.php';
 require_once '../../../includes/db.php';
 
 $userID = (int)($_SESSION['userid'] ?? 0);
-$role   = $_SESSION['role'] ?? 'Customer';
+$role = $_SESSION['role'] ?? 'Customer';
 
 // Lấy orderID từ query (?order=...)
 $orderID = isset($_GET['order']) ? (int)$_GET['order'] : 0;
@@ -32,14 +32,14 @@ $userStoredPhone = $currentUserData['Phone'] ?? '';
 // XỬ LÝ SUBMIT FORM (POST)
 // ===========================
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $receiverName    = trim($_POST['receiver_name']    ?? '');
-    $receiverPhone   = trim($_POST['receiver_phone']   ?? '');
+    $receiverName      = trim($_POST['receiver_name'] ?? '');
+    $receiverPhone     = trim($_POST['receiver_phone'] ?? '');
     
     // --- LOGIC GHÉP ĐỊA CHỈ TỪ 4 TRƯỜNG ---
     $addrStreet = trim($_POST['addr_street'] ?? '');
-    $addrWard   = trim($_POST['addr_ward']   ?? '');
-    $addrDist   = trim($_POST['addr_dist']   ?? '');
-    $addrProv   = trim($_POST['addr_prov']   ?? '');
+    $addrWard   = trim($_POST['addr_ward'] ?? '');
+    $addrDist   = trim($_POST['addr_dist'] ?? '');
+    $addrProv   = trim($_POST['addr_prov'] ?? '');
     
     // Nếu user chọn từ dropdown thì ghép lại, nếu không thì dùng input cũ (fallback)
     if ($addrStreet && $addrWard && $addrDist && $addrProv) {
@@ -69,8 +69,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     // -------------------------
 
-    if ($receiverName === '')    $errors[] = "Vui lòng nhập họ tên người nhận.";
-    if ($receiverPhone === '')   $errors[] = "Vui lòng nhập số điện thoại.";
+    if ($receiverName === '')     $errors[] = "Vui lòng nhập họ tên người nhận.";
+    if ($receiverPhone === '')    $errors[] = "Vui lòng nhập số điện thoại.";
     if ($receiverAddress === '') $errors[] = "Vui lòng nhập đầy đủ địa chỉ nhận hàng.";
 
     // Thêm koipay vào danh sách payment method hợp lệ
@@ -99,17 +99,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors[] = "Đơn hàng này đã được thanh toán.";
         } else {
             // Cập nhật thông tin nhận hàng + phương thức lên bảng Orders
-            $status        = 'Pending';
+            $status          = 'Pending';
             $paymentStatus = 'PENDING';
 
             $stmtUp = $conn->prepare("
                 UPDATE Orders
-                SET ReceiverName    = ?,
-                    ReceiverPhone   = ?,
+                SET ReceiverName      = ?,
+                    ReceiverPhone     = ?,
                     ReceiverAddress = ?,
-                    PaymentMethod   = ?,
-                    Status          = ?,
-                    PaymentStatus   = ?
+                    PaymentMethod     = ?,
+                    Status            = ?,
+                    PaymentStatus     = ?
                 WHERE OrderID = ? AND UserID = ?
             ");
             $stmtUp->bind_param(
@@ -190,10 +190,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         // Cập nhật đơn hàng: SubTotal cố định, TotalAmount = số tiền phải trả, + snapshot mã
                         $upVoucher = $conn->prepare("
                             UPDATE Orders
-                            SET SubTotal            = COALESCE(SubTotal, ?),
-                                VoucherDiscount     = ?,
+                            SET SubTotal          = COALESCE(SubTotal, ?),
+                                VoucherDiscount   = ?,
                                 VoucherCodeSnapshot = ?,
-                                TotalAmount         = ?
+                                TotalAmount       = ?
                             WHERE OrderID = ?
                         ");
                         $upVoucher->bind_param("ddsdi", $subtotal, $discount, $vCode, $final, $orderID);
@@ -296,7 +296,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 $stmtTrans->close();
 
                                 // 3. Cập nhật đơn: đã thanh toán bằng ví
-                                $paidStatus     = 'Processing';
+                                $paidStatus     = 'Pending';
                                 $paymentStatus2 = 'PAID';
                                 $paymentMethodK = 'koipay';
 
@@ -310,11 +310,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 $stmtUpdOrder->bind_param("sssi", $paidStatus, $paymentStatus2, $paymentMethodK, $orderID);
                                 $stmtUpdOrder->execute();
                                 $stmtUpdOrder->close();
+                                
+                                // 4. [MỚI] Trừ tồn kho (Stock)
+                                $conn->query("
+                                    UPDATE Product p 
+                                    JOIN OrderDetail od ON p.ProductID = od.ProductID
+                                    SET p.Stock = GREATEST(p.Stock - od.Quantity, 0)
+                                    WHERE od.OrderID = {$orderID}
+                                ");
+
+                                // 5. [MỚI] Xóa giỏ hàng của User
+                                $conn->query("DELETE FROM Cart WHERE UserID = {$userID}");
 
                                 $conn->commit();
 
-                                // Chuyển tới trang ví (hoặc trang lịch sử đơn)
-                                header("Location: /HeThongChamSocCaKoi/frontend/users/wallet.php");
+                                // Chuyển tới trang thanks sau khi thành công
+                                header("Location: /HeThongChamSocCaKoi/frontend/thanks.php?orderCode={$orderID}&status=PAID&code=00");
                                 exit;
 
                             } catch (Throwable $e) {
@@ -327,8 +338,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     // Nếu có lỗi trong nhánh koipay thì KHÔNG redirect, để rơi xuống cuối render lại form
                 } else {
                     // ===== CÁC CỔNG KHÁC (VietQR, VNPay) =====
+                    // Lấy lại số tiền phải trả sau khi áp voucher (để truyền lên cổng thanh toán)
+                    $stmtTotal = $conn->prepare("
+                        SELECT TotalAmount 
+                        FROM Orders 
+                        WHERE OrderID = ? 
+                        LIMIT 1
+                    ");
+                    $stmtTotal->bind_param("i", $orderID);
+                    $stmtTotal->execute();
+                    $rowTotal = $stmtTotal->get_result()->fetch_assoc();
+                    $stmtTotal->close();
+
+                    $amountToPay = isset($rowTotal['TotalAmount']) ? (float)$rowTotal['TotalAmount'] : 0;
+                    
                     $pm = urlencode($paymentMethod);
-                    header("Location: /HeThongChamSocCaKoi/backend/api/payment/create_payment.php?orderId={$orderID}&payment_method={$pm}");
+                    header("Location: /HeThongChamSocCaKoi/backend/api/payment/create_payment.php?orderId={$orderID}&amount={$amountToPay}&payment_method={$pm}");
                     exit;
                 }
             }
@@ -338,30 +363,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // ===========================
 // LẤY THÔNG TIN ĐƠN + USER
+// (Phần này giữ nguyên)
 // ===========================
 $stmtOrder = $conn->prepare("
-  SELECT 
-    o.OrderID, 
-    o.UserID, 
-    o.TotalAmount, 
-    o.SubTotal,
-    o.Status, 
-    o.PaymentStatus,
-    o.ReceiverName, 
-    o.ReceiverPhone, 
-    o.ReceiverAddress, 
-    o.OrderDate,
-    o.PaymentMethod,
-    o.VoucherDiscount,
-    o.VoucherCodeSnapshot,
-    u.FullName, 
-    u.Phone, 
-    u.Address,
-    u.AccountBalance,
-    u.IsPhoneVerified -- [UPDATED] lấy thêm cột này
-  FROM Orders o
-  JOIN Users u ON u.UserID = o.UserID
-  WHERE o.OrderID = ?
+    SELECT 
+        o.OrderID, 
+        o.UserID, 
+        o.TotalAmount, 
+        o.SubTotal,
+        o.Status, 
+        o.PaymentStatus,
+        o.ReceiverName, 
+        o.ReceiverPhone, 
+        o.ReceiverAddress, 
+        o.OrderDate,
+        o.PaymentMethod,
+        o.VoucherDiscount,
+        o.VoucherCodeSnapshot,
+        u.FullName, 
+        u.Phone, 
+        u.Address,
+        u.AccountBalance,
+        u.IsPhoneVerified -- [UPDATED] lấy thêm cột này
+    FROM Orders o
+    JOIN Users u ON u.UserID = o.UserID
+    WHERE o.OrderID = ?
 ");
 $stmtOrder->bind_param("i", $orderID);
 $stmtOrder->execute();
@@ -387,9 +413,9 @@ $stmtLastOrder = $conn->prepare("
     SELECT ReceiverName, ReceiverPhone, ReceiverAddress 
     FROM Orders 
     WHERE UserID = ? 
-      AND OrderID != ? 
-      AND ReceiverAddress IS NOT NULL 
-      AND ReceiverAddress != ''
+        AND OrderID != ? 
+        AND ReceiverAddress IS NOT NULL 
+        AND ReceiverAddress != ''
     ORDER BY OrderID DESC 
     LIMIT 1
 ");
@@ -424,12 +450,12 @@ $isPhoneTrusted = ($dbIsVerified && $prefillPhone === $order['Phone']);
 // LẤY DANH SÁCH SẢN PHẨM CỦA ĐƠN
 // ===========================
 $stmtItems = $conn->prepare("
-  SELECT 
-    od.ProductID, od.Quantity, od.UnitPrice,
-    p.Name, p.ImageURL
-  FROM OrderDetail od
-  JOIN Product p ON p.ProductID = od.ProductID
-  WHERE od.OrderID = ?
+    SELECT 
+        od.ProductID, od.Quantity, od.UnitPrice,
+        p.Name, p.ImageURL
+    FROM OrderDetail od
+    JOIN Product p ON p.ProductID = od.ProductID
+    WHERE od.OrderID = ?
 ");
 $stmtItems->bind_param("i", $orderID);
 $stmtItems->execute();
@@ -458,534 +484,536 @@ include '../../../includes/header.php';
 <script src="https://cdnjs.cloudflare.com/ajax/libs/axios/0.21.1/axios.min.js"></script>
 
 <style>
-  .checkout-page {
-    background: radial-gradient(circle at top left, #e0f7ff 0, #fdfcfb 35%, #f1f5f9 100%);
-    min-height: calc(100vh - 70px);
-    padding: 20px 0 40px;
-  }
-  .checkout-inner {
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 0 16px;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  }
-  .checkout-header-title {
-    margin: 0 0 6px;
-    font-size: 22px;
-    font-weight: 700;
-    color: #0f172a;
-  }
-  .checkout-subtitle {
-    margin: 0 0 18px;
-    font-size: 13px;
-    color: #6b7280;
-  }
-  .checkout-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    gap: 18px;
-  }
-  .checkout-card {
-    background: #ffffff;
-    border-radius: 16px;
-    padding: 16px 18px;
-    box-shadow: 0 14px 35px rgba(15, 23, 42, 0.12);
-    border: 1px solid rgba(148, 163, 184, 0.3);
-  }
-  .checkout-card h2 {
-    margin: 0 0 10px;
-    font-size: 16px;
-    font-weight: 600;
-    color: #0f172a;
-  }
-  .checkout-card small {
-    font-size: 12px;
-    color: #6b7280;
-  }
-
-  .checkout-form-group {
-    margin-top: 10px;
-  }
-  .checkout-form-group label {
-    display: block;
-    font-size: 13px;
-    font-weight: 600;
-    color: #0f172a;
-    margin-bottom: 4px;
-  }
-  .checkout-form-group input,
-  .checkout-form-group textarea,
-  .checkout-form-group select {
-    width: 100%;
-    border-radius: 10px;
-    border: 1px solid #cbd5e1;
-    padding: 8px 10px;
-    font-size: 14px;
-    box-sizing: border-box;
-    outline: none;
-  }
-  .checkout-form-group textarea {
-    min-height: 70px;
-    resize: vertical;
-  }
-  .checkout-form-group input:focus,
-  .checkout-form-group textarea:focus,
-  .checkout-form-group select:focus {
-    border-color: #0ea5e9;
-    box-shadow: 0 0 0 1px rgba(14,165,233,0.35);
-  }
-
-  .payment-methods {
-    margin-top: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .payment-method-option {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 8px 10px;
-    border-radius: 12px;
-    border: 1px solid #e5e7eb;
-    cursor: pointer;
-  }
-  .payment-method-option input {
-    margin-top: 3px;
-  }
-  .payment-method-option strong {
-    font-size: 14px;
-    color: #0f172a;
-  }
-  .payment-method-option span {
-    display: block;
-    font-size: 12px;
-    color: #6b7280;
-  }
-  .payment-method-option:hover {
-    border-color: #0ea5e9;
-    background: #f0f9ff;
-  }
-
-  .order-items {
-    margin-top: 8px;
-    border-top: 1px dashed #e5e7eb;
-    padding-top: 8px;
-  }
-  .order-item-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 10px;
-    align-items: center;
-    padding: 6px 0;
-  }
-  .order-item-thumb img {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-    object-fit: cover;
-    border: 1px solid #e5e7eb;
-  }
-  .order-item-info {
-    font-size: 13px;
-  }
-  .order-item-name {
-    font-weight: 600;
-    color: #0f172a;
-  }
-  .order-item-meta {
-    font-size: 12px;
-    color: #6b7280;
-  }
-  .order-item-total {
-    font-size: 13px;
-    font-weight: 600;
-    color: #b91c1c;
-    text-align: right;
-  }
-
-  .summary-box-rows {
-    margin-top: 8px;
-    font-size: 13px;
-  }
-  .summary-row {
-    display: flex;
-    justify-content: space-between;
-    padding: 3px 0;
-    color: #4b5563;
-  }
-  .summary-row.total {
-    margin-top: 4px;
-    padding-top: 6px;
-    border-top: 1px dashed #e5e7eb;
-    font-weight: 700;
-    color: #b91c1c;
-  }
-
-  .btn-primary-full {
-    width: 100%;
-    border-radius: 999px;
-    border: none;
-    padding: 9px 14px;
-    margin-top: 10px;
-    background: linear-gradient(135deg, #0ea5e9, #0369a1);
-    color: #fff;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: 0 12px 30px rgba(14,165,233,0.55);
-  }
-  .btn-primary-full:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 16px 40px rgba(14,165,233,0.7);
-  }
-  /* [MỚI] Style cho nút disabled */
-  .btn-primary-full:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    box-shadow: none;
-    background: #cbd5e1;
-    color: #64748b;
-  }
-
-  .btn-outline-link {
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    margin-top: 8px;
-    width: 100%;
-    border-radius: 999px;
-    padding: 8px 14px;
-    border: 1px solid #cbd5e1;
-    background: #fff;
-    font-size: 13px;
-    font-weight: 500;
-    color: #0f172a;
-    text-decoration: none;
-  }
-  .btn-outline-link:hover {
-    background: #f9fafb;
-  }
-
-  .alert-error {
-    margin-bottom: 12px;
-    border-radius: 12px;
-    padding: 8px 10px;
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-    color: #b91c1c;
-    font-size: 13px;
-  }
-  .alert-error ul {
-    margin: 0;
-    padding-left: 18px;
-  }
-
-  .checkout-status {
-    font-size: 12px;
-    color: #6b7280;
-    margin-top: 3px;
-  }
-
-  /* ==== VOUCHER UI ==== */
-  .voucher-box {
-    margin-top: 10px;
-    padding: 10px 10px 8px;
-    border-radius: 12px;
-    background: #f9fafb;
-    border: 1px dashed #cbd5e1;
-  }
-  .voucher-box-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: #0f172a;
-    margin-bottom: 4px;
-  }
-  .voucher-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .voucher-row input[type="text"] {
-    flex: 1;
-    border-radius: 999px;
-    border: 1px solid #cbd5e1;
-    padding: 7px 10px;
-    font-size: 13px;
-    outline: none;
-  }
-  .voucher-row input[type="text"]:focus {
-    border-color: #0ea5e9;
-    box-shadow: 0 0 0 1px rgba(14,165,233,0.25);
-  }
-  .voucher-row button {
-    border-radius: 999px;
-    border: none;
-    padding: 7px 12px;
-    font-size: 13px;
-    font-weight: 600;
-    background: #0ea5e9;
-    color: #fff;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .voucher-row button:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-  .voucher-message {
-    margin-top: 4px;
-    font-size: 11px;
-    color: #6b7280;
-  }
-  .voucher-message.success {
-    color: #15803d;
-  }
-  .voucher-message.error {
-    color: #b91c1c;
-  }
-
-  /* [MỚI] Style cho Modal OTP */
-  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 9999; }
-  .modal-box { background: white; padding: 25px; border-radius: 16px; text-align: center; width: 90%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); }
-  .otp-input { font-size: 24px; text-align: center; letter-spacing: 8px; width: 200px; margin: 20px auto; display: block; padding: 10px; border: 2px solid #0ea5e9; border-radius: 8px; }
-
-  @media (max-width: 900px) {
-    .checkout-layout {
-      grid-template-columns: minmax(0, 1fr);
+    .checkout-page {
+        background: radial-gradient(circle at top left, #e0f7ff 0, #fdfcfb 35%, #f1f5f9 100%);
+        min-height: calc(100vh - 70px);
+        padding: 20px 0 40px;
     }
-  }
+    .checkout-inner {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 0 16px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .checkout-header-title {
+        margin: 0 0 6px;
+        font-size: 22px;
+        font-weight: 700;
+        color: #0f172a;
+    }
+    .checkout-subtitle {
+        margin: 0 0 18px;
+        font-size: 13px;
+        color: #6b7280;
+    }
+    .checkout-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+        gap: 18px;
+    }
+    .checkout-card {
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 16px 18px;
+        box-shadow: 0 14px 35px rgba(15, 23, 42, 0.12);
+        border: 1px solid rgba(148, 163, 184, 0.3);
+    }
+    .checkout-card h2 {
+        margin: 0 0 10px;
+        font-size: 16px;
+        font-weight: 600;
+        color: #0f172a;
+    }
+    .checkout-card small {
+        font-size: 12px;
+        color: #6b7280;
+    }
+
+    .checkout-form-group {
+        margin-top: 10px;
+    }
+    .checkout-form-group label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: #0f172a;
+        margin-bottom: 4px;
+    }
+    .checkout-form-group input,
+    .checkout-form-group textarea,
+    .checkout-form-group select {
+        width: 100%;
+        border-radius: 10px;
+        border: 1px solid #cbd5e1;
+        padding: 8px 10px;
+        font-size: 14px;
+        box-sizing: border-box;
+        outline: none;
+    }
+    .checkout-form-group textarea {
+        min-height: 70px;
+        resize: vertical;
+    }
+    .checkout-form-group input:focus,
+    .checkout-form-group textarea:focus,
+    .checkout-form-group select:focus {
+        border-color: #0ea5e9;
+        box-shadow: 0 0 0 1px rgba(14,165,233,0.35);
+    }
+
+    .payment-methods {
+        margin-top: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .payment-method-option {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 12px;
+        border: 1px solid #e5e7eb;
+        cursor: pointer;
+    }
+    .payment-method-option input {
+        margin-top: 3px;
+    }
+    .payment-method-option strong {
+        font-size: 14px;
+        color: #0f172a;
+    }
+    .payment-method-option span {
+        display: block;
+        font-size: 12px;
+        color: #6b7280;
+    }
+    .payment-method-option:hover {
+        border-color: #0ea5e9;
+        background: #f0f9ff;
+    }
+
+    .order-items {
+        margin-top: 8px;
+        border-top: 1px dashed #e5e7eb;
+        padding-top: 8px;
+    }
+    .order-item-row {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 10px;
+        align-items: center;
+        padding: 6px 0;
+    }
+    .order-item-thumb img {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        object-fit: cover;
+        border: 1px solid #e5e7eb;
+    }
+    .order-item-info {
+        font-size: 13px;
+    }
+    .order-item-name {
+        font-weight: 600;
+        color: #0f172a;
+    }
+    .order-item-meta {
+        font-size: 12px;
+        color: #6b7280;
+    }
+    .order-item-total {
+        font-size: 13px;
+        font-weight: 600;
+        color: #b91c1c;
+        text-align: right;
+    }
+
+    .summary-box-rows {
+        margin-top: 8px;
+        font-size: 13px;
+    }
+    .summary-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 3px 0;
+        color: #4b5563;
+    }
+    .summary-row.total {
+        margin-top: 4px;
+        padding-top: 6px;
+        border-top: 1px dashed #e5e7eb;
+        font-weight: 700;
+        color: #b91c1c;
+    }
+
+    .btn-primary-full {
+        width: 100%;
+        border-radius: 999px;
+        border: none;
+        padding: 9px 14px;
+        margin-top: 10px;
+        background: linear-gradient(135deg, #0ea5e9, #0369a1);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        box-shadow: 0 12px 30px rgba(14,165,233,0.55);
+    }
+    .btn-primary-full:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 16px 40px rgba(14,165,233,0.7);
+    }
+    /* [MỚI] Style cho nút disabled */
+    .btn-primary-full:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+        box-shadow: none;
+        background: #cbd5e1;
+        color: #64748b;
+    }
+
+    .btn-outline-link {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        margin-top: 8px;
+        width: 100%;
+        border-radius: 999px;
+        padding: 8px 14px;
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        font-size: 13px;
+        font-weight: 500;
+        color: #0f172a;
+        text-decoration: none;
+    }
+    .btn-outline-link:hover {
+        background: #f9fafb;
+    }
+
+    .alert-error {
+        margin-bottom: 12px;
+        border-radius: 12px;
+        padding: 8px 10px;
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #b91c1c;
+        font-size: 13px;
+    }
+    .alert-error ul {
+        margin: 0;
+        padding-left: 18px;
+    }
+
+    .checkout-status {
+        font-size: 12px;
+        color: #6b7280;
+        margin-top: 3px;
+    }
+
+    /* ==== VOUCHER UI ==== */
+    .voucher-box {
+        margin-top: 10px;
+        padding: 10px 10px 8px;
+        border-radius: 12px;
+        background: #f9fafb;
+        border: 1px dashed #cbd5e1;
+    }
+    .voucher-box-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: #0f172a;
+        margin-bottom: 4px;
+    }
+    .voucher-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+    .voucher-row input[type="text"] {
+        flex: 1;
+        border-radius: 999px;
+        border: 1px solid #cbd5e1;
+        padding: 7px 10px;
+        font-size: 13px;
+        outline: none;
+    }
+    .voucher-row input[type="text"]:focus {
+        border-color: #0ea5e9;
+        box-shadow: 0 0 0 1px rgba(14,165,233,0.25);
+    }
+    .voucher-row button {
+        border-radius: 999px;
+        border: none;
+        padding: 7px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        background: #0ea5e9;
+        color: #fff;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .voucher-row button:disabled {
+        opacity: 0.6;
+        cursor: default;
+    }
+    .voucher-message {
+        margin-top: 4px;
+        font-size: 11px;
+        color: #6b7280;
+    }
+    .voucher-message.success {
+        color: #15803d;
+    }
+    .voucher-message.error {
+        color: #b91c1c;
+    }
+
+    /* [MỚI] Style cho Modal OTP */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 9999; }
+    .modal-box { background: white; padding: 25px; border-radius: 16px; text-align: center; width: 90%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); }
+    .otp-input { font-size: 24px; text-align: center; letter-spacing: 8px; width: 200px; margin: 20px auto; display: block; padding: 10px; border: 2px solid #0ea5e9; border-radius: 8px; }
+
+    @media (max-width: 900px) {
+        .checkout-layout {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
 </style>
 
 <div class="checkout-page">
-  <div class="checkout-inner">
-    <h1 class="checkout-header-title">Thanh toán đơn hàng #<?= htmlspecialchars($orderID) ?></h1>
-    <p class="checkout-subtitle">
-      Vui lòng kiểm tra thông tin nhận hàng, mã giảm giá và phương thức thanh toán trước khi tiếp tục.
-    </p>
+    <div class="checkout-inner">
+        <h1 class="checkout-header-title">Thanh toán đơn hàng #<?= htmlspecialchars($orderID) ?></h1>
+        <p class="checkout-subtitle">
+            Vui lòng kiểm tra thông tin nhận hàng, mã giảm giá và phương thức thanh toán trước khi tiếp tục.
+        </p>
 
-    <?php if ($errors): ?>
-      <div class="alert-error">
-        <strong>⚠️ Có lỗi xảy ra:</strong>
-        <ul>
-          <?php foreach ($errors as $e): ?>
-            <li><?= htmlspecialchars($e) ?></li>
-          <?php endforeach; ?>
-        </ul>
-      </div>
-    <?php endif; ?>
-
-    <form method="post" id="checkout-form">
-      <div class="checkout-layout">
-        <!-- Cột trái: thông tin nhận hàng + phương thức -->
-        <div>
-          <div class="checkout-card">
-            <h2>Thông tin nhận hàng</h2>
-            <small>Hệ thống sử dụng thông tin này để giao hàng / liên hệ khi cần.</small>
-
-            <div class="checkout-form-group">
-              <label for="receiver_name">Họ và tên</label>
-              <input type="text" id="receiver_name" name="receiver_name"
-                     value="<?= htmlspecialchars($prefillName) ?>" required>
+        <?php if ($errors): ?>
+            <div class="alert-error">
+                <strong>⚠️ Có lỗi xảy ra:</strong>
+                <ul>
+                    <?php foreach ($errors as $e): ?>
+                        <li><?= htmlspecialchars($e) ?></li>
+                    <?php endforeach; ?>
+                </ul>
             </div>
+        <?php endif; ?>
 
-            <!-- [MỚI] SĐT với OTP - Check trạng thái verify -->
-            <div class="checkout-form-group">
-                <label>Số điện thoại (Xác thực)</label>
-                <div style="display: flex; gap: 10px;">
-                    <input type="text" id="phone_input" name="receiver_phone" 
-                           value="<?= htmlspecialchars($prefillPhone) ?>" 
-                           required placeholder="Nhập SĐT..." style="flex:1;"
-                           oninput="checkPhoneMatch(this.value)">
-                    
-                    <?php if($isPhoneTrusted): ?>
-                        <!-- Nếu đã verify thì hiển thị nút màu xanh, không cho click -->
-                        <button type="button" id="btn-otp" disabled
-                            style="background: #22c55e; color: #fff; border: none; padding: 0 15px; border-radius: 10px; font-weight: 600; cursor: default;">
-                            ✅ Đã xác thực
-                        </button>
-                    <?php else: ?>
-                        <!-- Nếu chưa verify thì hiện nút Gửi OTP -->
-                        <button type="button" onclick="sendOtp()" id="btn-otp" 
-                            style="background: #fbbf24; color: #000; border: none; padding: 0 15px; border-radius: 10px; cursor: pointer; font-weight: 600;">
-                            Gửi OTP
-                        </button>
-                    <?php endif; ?>
-                </div>
-                
-                <!-- Lưu sđt gốc đã verify để JS so sánh -->
-                <input type="hidden" id="trusted_phone" value="<?= $isPhoneTrusted ? htmlspecialchars($prefillPhone) : '' ?>">
-                
-                <small id="otp-hint" style="color:#64748b; margin-top:4px; display:block;">
-                    <?php if($isPhoneTrusted): ?>
-                        * Số điện thoại đã được xác thực từ hồ sơ.
-                    <?php else: ?>
-                        * Bạn cần xác thực SĐT để đặt hàng.
-                    <?php endif; ?>
-                </small>
-            </div>
-
-            <!-- [MỚI] Địa chỉ với 3 cấp (Tỉnh/Thành) -->
-            <div class="checkout-form-group">
-                <label>Địa chỉ nhận hàng</label>
-                
-                <!-- Input ẩn chứa địa chỉ đầy đủ (Fallback cho PHP) -->
-                <input type="text" name="receiver_address" id="full_address_input" 
-                       value="<?= htmlspecialchars($prefillAddress) ?>" 
-                       placeholder="Nhập địa chỉ đầy đủ nếu không chọn bên dưới..."
-                       style="margin-bottom: 10px; background: #f8fafc; font-style: italic;">
-
-                <div style="color:#64748b; font-size:12px; margin-bottom:5px;">Hoặc chọn chi tiết:</div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
-                    <select id="province" onchange="loadDist(this)">
-                        <option value="">-- Tỉnh/Thành phố --</option>
-                    </select>
-                    <select id="district" onchange="loadWard(this)">
-                        <option value="">-- Quận/Huyện --</option>
-                    </select>
-                </div>
-                <select id="ward" onchange="setAddressNames()" style="margin-bottom:10px;">
-                    <option value="">-- Phường/Xã --</option>
-                </select>
-                
-                <input type="text" name="addr_street" placeholder="Số nhà, tên đường...">
-
-                <!-- Hidden inputs để lưu tên địa chỉ gửi về PHP -->
-                <input type="hidden" name="addr_prov" id="h_prov">
-                <input type="hidden" name="addr_dist" id="h_dist">
-                <input type="hidden" name="addr_ward" id="h_ward">
-            </div>
-          </div>
-
-          <div class="checkout-card" style="margin-top: 14px;">
-            <h2>Phương thức thanh toán</h2>
-            <small>Hiện tại hệ thống hỗ trợ thanh toán online qua VietQR, VNPay và Ví KoiPay.</small>
-
-            <div class="payment-methods">
-              <label class="payment-method-option">
-                <input type="radio" name="payment_method" value="vietqr"
-                       <?= $currentMethod === 'vietqr' ? 'checked' : '' ?>>
+        <form method="post" id="checkout-form">
+            <div class="checkout-layout">
+                <!-- Cột trái: thông tin nhận hàng + phương thức -->
                 <div>
-                  <strong>💰 VietQR (PayOS – chuyển khoản thật)</strong>
-                  <span>Quét mã QR bằng app ngân hàng, tiền chuyển thẳng vào tài khoản hệ thống KoiCare.</span>
-                </div>
-              </label>
+                    <div class="checkout-card">
+                        <h2>Thông tin nhận hàng</h2>
+                        <small>Hệ thống sử dụng thông tin này để giao hàng / liên hệ khi cần.</small>
 
-              <label class="payment-method-option">
-                <input type="radio" name="payment_method" value="vnpay"
-                       <?= $currentMethod === 'vnpay' ? 'checked' : '' ?>>
-                <div>
-                  <strong>💳 VNPay (môi trường test)</strong>
-                  <span>Phù hợp dùng thử luồng thanh toán, không trừ tiền thật.</span>
-                </div>
-              </label>
+                        <div class="checkout-form-group">
+                            <label for="receiver_name">Họ và tên</label>
+                            <input type="text" id="receiver_name" name="receiver_name"
+                                    value="<?= htmlspecialchars($prefillName) ?>" required>
+                        </div>
 
-              <label class="payment-method-option">
-                <input type="radio" name="payment_method" value="koipay"
-                       <?= $currentMethod === 'koipay' ? 'checked' : '' ?>>
-                <div>
-                  <strong>💼 Ví KoiPay (sử dụng số dư ví)</strong>
-                  <span>Số dư hiện tại: <b><?= number_format($walletBalance, 0, ',', '.') ?> đ</b>. Thanh toán trực tiếp từ ví của bạn.</span>
-                </div>
-              </label>
-            </div>
+                        <!-- [MỚI] SĐT với OTP - Check trạng thái verify -->
+                        <div class="checkout-form-group">
+                            <label>Số điện thoại (Xác thực)</label>
+                            <div style="display: flex; gap: 10px;">
+                                <input type="text" id="phone_input" name="receiver_phone" 
+                                        value="<?= htmlspecialchars($prefillPhone) ?>" 
+                                        required placeholder="Nhập SĐT..." style="flex:1;"
+                                        oninput="checkPhoneMatch(this.value)">
+                                
+                                <?php if($isPhoneTrusted): ?>
+                                    <!-- Nếu đã verify thì hiển thị nút màu xanh, không cho click -->
+                                    <button type="button" id="btn-otp" disabled
+                                        style="background: #22c55e; color: #fff; border: none; padding: 0 15px; border-radius: 10px; font-weight: 600; cursor: default;">
+                                        ✅ Đã xác thực
+                                    </button>
+                                <?php else: ?>
+                                    <!-- Nếu chưa verify thì hiện nút Gửi OTP -->
+                                    <button type="button" onclick="sendOtp()" id="btn-otp" 
+                                        style="background: #fbbf24; color: #000; border: none; padding: 0 15px; border-radius: 10px; cursor: pointer; font-weight: 600;">
+                                        Gửi OTP
+                                    </button>
+                                <?php endif; ?>
+                            </div>
+                            
+                            <!-- Lưu sđt gốc đã verify để JS so sánh -->
+                            <input type="hidden" id="trusted_phone" value="<?= $isPhoneTrusted ? htmlspecialchars($prefillPhone) : '' ?>">
+                            
+                            <small id="otp-hint" style="color:#64748b; margin-top:4px; display:block;">
+                                <?php if($isPhoneTrusted): ?>
+                                    * Số điện thoại đã được xác thực từ hồ sơ.
+                                <?php else: ?>
+                                    * Bạn cần xác thực SĐT để đặt hàng.
+                                <?php endif; ?>
+                            </small>
+                        </div>
 
-            <div class="checkout-status">
-              Trạng thái đơn hiện tại:
-              <strong><?= htmlspecialchars($order['Status']) ?></strong>,
-              thanh toán:
-              <strong><?= htmlspecialchars($order['PaymentStatus']) ?></strong>
-            </div>
-          </div>
-        </div>
+                        <!-- [MỚI] Địa chỉ với 3 cấp (Tỉnh/Thành) -->
+                        <div class="checkout-form-group">
+                            <label>Địa chỉ nhận hàng</label>
+                            
+                            <!-- Input ẩn chứa địa chỉ đầy đủ (Fallback cho PHP) -->
+                            <input type="text" name="receiver_address" id="full_address_input" 
+                                    value="<?= htmlspecialchars($prefillAddress) ?>" 
+                                    placeholder="Nhập địa chỉ đầy đủ nếu không chọn bên dưới..."
+                                    style="margin-bottom: 10px; background: #f8fafc; font-style: italic;">
 
-        <!-- Cột phải: tóm tắt đơn hàng + mã giảm giá -->
-        <aside>
-          <div class="checkout-card">
-            <h2>Tóm tắt đơn hàng</h2>
-            <div class="order-meta" style="font-size:12px;color:#6b7280;margin-bottom:4px;">
-              Đặt lúc: <?= htmlspecialchars(date('d/m/Y H:i', strtotime($order['OrderDate']))) ?>
-            </div>
+                            <div style="color:#64748b; font-size:12px; margin-bottom:5px;">Hoặc chọn chi tiết:</div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                                <select id="province" onchange="loadDist(this)">
+                                    <option value="">-- Tỉnh/Thành phố --</option>
+                                </select>
+                                <select id="district" onchange="loadWard(this)">
+                                    <option value="">-- Quận/Huyện --</option>
+                                </select>
+                            </div>
+                            <select id="ward" onchange="setAddressNames()" style="margin-bottom:10px;">
+                                <option value="">-- Phường/Xã --</option>
+                            </select>
+                            
+                            <input type="text" name="addr_street" placeholder="Số nhà, tên đường...">
 
-            <div class="order-items">
-              <?php foreach ($orderItems as $item):
-                $itemTotal = $item['Quantity'] * $item['UnitPrice'];
-                $img = $item['ImageURL']
-                  ? (str_starts_with($item['ImageURL'], '/') ? $item['ImageURL'] : '/' . ltrim($item['ImageURL'], '/'))
-                  : '/HeThongChamSocCaKoi/assets/images/default_product.png';
-              ?>
-                <div class="order-item-row">
-                  <div class="order-item-thumb">
-                    <img src="<?= htmlspecialchars($img) ?>" alt="<?= htmlspecialchars($item['Name']) ?>">
-                  </div>
-                  <div class="order-item-info">
-                    <div class="order-item-name"><?= htmlspecialchars($item['Name']) ?></div>
-                    <div class="order-item-meta">
-                      SL: <?= (int)$item['Quantity'] ?> × <?= number_format($item['UnitPrice'], 0, ',', '.') ?> đ
+                            <!-- Hidden inputs để lưu tên địa chỉ gửi về PHP -->
+                            <input type="hidden" name="addr_prov" id="h_prov">
+                            <input type="hidden" name="addr_dist" id="h_dist">
+                            <input type="hidden" name="addr_ward" id="h_ward">
+                        </div>
                     </div>
-                  </div>
-                  <div class="order-item-total">
-                    <?= number_format($itemTotal, 0, ',', '.') ?> đ
-                  </div>
+
+                    <div class="checkout-card" style="margin-top: 14px;">
+                        <h2>Phương thức thanh toán</h2>
+                        <small>Hiện tại hệ thống hỗ trợ thanh toán online qua VietQR, VNPay và Ví KoiPay.</small>
+
+                        <div class="payment-methods">
+                            <label class="payment-method-option">
+                                <input type="radio" name="payment_method" value="vietqr"
+                                        <?= $currentMethod === 'vietqr' ? 'checked' : '' ?>>
+                                <div>
+                                    <strong>💰 VietQR (PayOS – chuyển khoản thật)</strong>
+                                    <span>Quét mã QR bằng app ngân hàng, tiền chuyển thẳng vào tài khoản hệ thống KoiCare.</span>
+                                </div>
+                            </label>
+
+                            <label class="payment-method-option">
+                                <input type="radio" name="payment_method" value="vnpay"
+                                        <?= $currentMethod === 'vnpay' ? 'checked' : '' ?>>
+                                <div>
+                                    <strong>💳 VNPay (môi trường test)</strong>
+                                    <span>Phù hợp dùng thử luồng thanh toán, không trừ tiền thật.</span>
+                                </div>
+                            </label>
+
+                            <label class="payment-method-option">
+                                <input type="radio" name="payment_method" value="koipay"
+                                        <?= $currentMethod === 'koipay' ? 'checked' : '' ?>>
+                                <div>
+                                    <strong>💼 Ví KoiPay (sử dụng số dư ví)</strong>
+                                    <span>Số dư hiện tại: <b><?= number_format($walletBalance, 0, ',', '.') ?> đ</b>. Thanh toán trực tiếp từ ví của bạn.</span>
+                                </div>
+                            </label>
+                        </div>
+
+                        <div class="checkout-status">
+                            Trạng thái đơn hiện tại:
+                            <strong><?= htmlspecialchars($order['Status']) ?></strong>,
+                            thanh toán:
+                            <strong><?= htmlspecialchars($order['PaymentStatus']) ?></strong>
+                        </div>
+                    </div>
                 </div>
-              <?php endforeach; ?>
+
+                <!-- Cột phải: tóm tắt đơn hàng + mã giảm giá -->
+                <aside>
+                    <div class="checkout-card">
+                        <h2>Tóm tắt đơn hàng</h2>
+                        <div class="order-meta" style="font-size:12px;color:#6b7280;margin-bottom:4px;">
+                            Đặt lúc: <?= htmlspecialchars(date('d/m/Y H:i', strtotime($order['OrderDate']))) ?>
+                        </div>
+
+                        <div class="order-items">
+                            <?php foreach ($orderItems as $item):
+                                $itemTotal = $item['Quantity'] * $item['UnitPrice'];
+                                $img = $item['ImageURL']
+                                    ? (str_starts_with($item['ImageURL'], '/') ? $item['ImageURL'] : '/' . ltrim($item['ImageURL'], '/'))
+                                    : '/HeThongChamSocCaKoi/assets/images/default_product.png';
+                            ?>
+                                <div class="order-item-row">
+                                    <div class="order-item-thumb">
+                                        <img src="<?= htmlspecialchars($img) ?>" alt="<?= htmlspecialchars($item['Name']) ?>">
+                                    </div>
+                                    <div class="order-item-info">
+                                        <div class="order-item-name"><?= htmlspecialchars($item['Name']) ?></div>
+                                        <div class="order-item-meta">
+                                            SL: <?= (int)$item['Quantity'] ?> × <?= number_format($item['UnitPrice'], 0, ',', '.') ?> đ
+                                        </div>
+                                    </div>
+                                    <div class="order-item-total">
+                                        <?= number_format($itemTotal, 0, ',', '.') ?> đ
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+
+                        <!-- Ô nhập mã giảm giá -->
+                        <div class="voucher-box">
+                            <div class="voucher-box-label">Mã giảm giá (nếu có)</div>
+                            <div class="voucher-row">
+                                <input type="text" id="voucher_code_input" placeholder="Nhập mã (vd: KOI7, FREESHIP...)">
+                                <button type="button" id="apply-voucher-btn">Áp dụng</button>
+                            </div>
+                            <div id="voucher-message" class="voucher-message">
+                                Mỗi đơn hàng chỉ áp dụng 1 mã giảm giá hợp lệ.
+                            </div>
+                        </div>
+
+                        <!-- Tóm tắt tiền -->
+                        <div class="summary-box-rows" id="summary-box">
+                            <div class="summary-row">
+                                <span>Tạm tính</span>
+                                <span id="summary-subtotal-amount"><?= number_format($subTotalDisplay, 0, ',', '.') ?> đ</span>
+                            </div>
+
+                            <div class="summary-row" id="summary-discount-row" style="<?= $order['VoucherDiscount'] > 0 ? '' : 'display:none;' ?>">
+                                <span>Giảm giá</span>
+                                <span id="summary-discount-amount">
+                                    <?= $order['VoucherDiscount'] > 0 ? '-' . number_format($order['VoucherDiscount'], 0, ',', '.') . ' đ' : '-0 đ' ?>
+                                </span>
+                            </div>
+
+                            <div class="summary-row">
+                                <span>Phí vận chuyển</span>
+                                <span>Shop tự thoả thuận</span>
+                            </div>
+
+                            <div class="summary-row total">
+                                <span>TỔNG THANH TOÁN</span>
+                                <span id="summary-total-amount"><?= number_format($displayTotal, 0, ',', '.') ?> đ</span>
+                            </div>
+                        </div>
+
+                        <!-- Hidden: lưu mã voucher đã áp dụng -->
+                        <input type="hidden" name="voucher_code" id="voucher_code_hidden"
+                                value="<?= htmlspecialchars($order['VoucherCodeSnapshot'] ?? '') ?>">
+
+                        <button type="submit" id="btn-submit" class="btn-primary-full" 
+                            <?= $isPhoneTrusted ? '' : 'disabled' ?> 
+                            title="<?= $isPhoneTrusted ? '' : 'Vui lòng xác thực SĐT trước' ?>">
+                            <?= $isPhoneTrusted ? '🔒 Hoàn tất đặt hàng' : '🔒 Vui lòng xác thực SĐT' ?>
+                        </button>
+
+                        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/cart.php" class="btn-outline-link">
+                            ⬅ Quay lại giỏ hàng
+                        </a>
+                        <!-- Thêm input ẩn để truyền số tiền phải trả lên cổng thanh toán -->
+                        <input type="hidden" name="amount_to_pay" id="amount_to_pay" value="<?= $displayTotal ?>">
+                    </div>
+                </aside>
             </div>
-
-            <!-- Ô nhập mã giảm giá -->
-            <div class="voucher-box">
-              <div class="voucher-box-label">Mã giảm giá (nếu có)</div>
-              <div class="voucher-row">
-                <input type="text" id="voucher_code_input" placeholder="Nhập mã (vd: KOI7, FREESHIP...)">
-                <button type="button" id="apply-voucher-btn">Áp dụng</button>
-              </div>
-              <div id="voucher-message" class="voucher-message">
-                Mỗi đơn hàng chỉ áp dụng 1 mã giảm giá hợp lệ.
-              </div>
-            </div>
-
-            <!-- Tóm tắt tiền -->
-            <div class="summary-box-rows" id="summary-box">
-              <div class="summary-row">
-                <span>Tạm tính</span>
-                <span id="summary-subtotal-amount"><?= number_format($subTotalDisplay, 0, ',', '.') ?> đ</span>
-              </div>
-
-              <div class="summary-row" id="summary-discount-row" style="<?= $order['VoucherDiscount'] > 0 ? '' : 'display:none;' ?>">
-                <span>Giảm giá</span>
-                <span id="summary-discount-amount">
-                  <?= $order['VoucherDiscount'] > 0 ? '-' . number_format($order['VoucherDiscount'], 0, ',', '.') . ' đ' : '-0 đ' ?>
-                </span>
-              </div>
-
-              <div class="summary-row">
-                <span>Phí vận chuyển</span>
-                <span>Shop tự thoả thuận</span>
-              </div>
-
-              <div class="summary-row total">
-                <span>TỔNG THANH TOÁN</span>
-                <span id="summary-total-amount"><?= number_format($displayTotal, 0, ',', '.') ?> đ</span>
-              </div>
-            </div>
-
-            <!-- Hidden: lưu mã voucher đã áp dụng -->
-            <input type="hidden" name="voucher_code" id="voucher_code_hidden"
-                   value="<?= htmlspecialchars($order['VoucherCodeSnapshot'] ?? '') ?>">
-
-            <button type="submit" id="btn-submit" class="btn-primary-full" 
-                <?= $isPhoneTrusted ? '' : 'disabled' ?> 
-                title="<?= $isPhoneTrusted ? '' : 'Vui lòng xác thực SĐT trước' ?>">
-              <?= $isPhoneTrusted ? '🔒 Hoàn tất đặt hàng' : '🔒 Vui lòng xác thực SĐT' ?>
-            </button>
-
-            <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/cart.php" class="btn-outline-link">
-              ⬅ Quay lại giỏ hàng
-            </a>
-          </div>
-        </aside>
-      </div>
-    </form>
-  </div>
+        </form>
+    </div>
 </div>
 
 <!-- Modal Nhập OTP -->
@@ -993,6 +1021,9 @@ include '../../../includes/header.php';
     <div class="modal-box">
         <h3 style="font-size:18px; font-weight:700; color:#0f172a; margin-bottom:10px;">Xác thực OTP</h3>
         <p style="font-size:13px; color:#64748b; margin-bottom:20px;">Mã xác thực 6 số đã được gửi tới SĐT <b id="otp-phone-display"></b></p>
+        <p id="otp-modal-error" style="color:red; font-size:12px; margin-bottom:10px; display:none;">
+            <!-- Vị trí hiển thị lỗi OTP -->
+        </p>
         
         <input type="text" id="otp_code" class="otp-input" placeholder="......" maxlength="6">
         
@@ -1038,7 +1069,13 @@ function setAddressNames() {
     document.getElementById('h_ward').value = el.options[el.selectedIndex].text;
 }
 
-// --- 2. JS LOGIC OTP & PHONE CHECK ---
+// --- 2. JS LOGIC OTP & PHONE CHECK (ĐÃ LOẠI BỎ ALERT) ---
+
+// Hàm hiển thị lỗi OTP ở phần thông tin nhận hàng
+function setPhoneError(message) {
+    const hint = document.getElementById('otp-hint');
+    hint.innerHTML = `<span style="color:red; font-weight:600;">* ${message}</span>`;
+}
 
 // Hàm kiểm tra xem SĐT nhập vào có khớp với SĐT đã trust không
 function checkPhoneMatch(val) {
@@ -1048,7 +1085,10 @@ function checkPhoneMatch(val) {
     const hint = document.getElementById('otp-hint');
 
     // Nếu không có trusted phone (user chưa verify bao giờ) -> luôn bắt gửi OTP
-    if (!trusted) return;
+    if (!trusted) {
+        hint.innerText = "* Bạn cần xác thực SĐT để đặt hàng.";
+        return;
+    }
 
     if (val === trusted) {
         // Khớp số đã verify -> Hiển thị "Đã xác thực"
@@ -1056,6 +1096,7 @@ function checkPhoneMatch(val) {
         btnOtp.disabled = true;
         btnOtp.style.background = "#22c55e"; 
         btnOtp.style.color = "white";
+        btnOtp.removeAttribute("onclick");
         
         btnSub.disabled = false;
         btnSub.innerHTML = "🔒 Hoàn tất đặt hàng";
@@ -1080,30 +1121,45 @@ function checkPhoneMatch(val) {
 
 function sendOtp() {
     const ph = document.getElementById('phone_input').value;
-    if(!ph) { alert("Vui lòng nhập số điện thoại"); return; }
-    
-    // Nút Loading
     const btn = document.getElementById('btn-otp');
+    
+    // Clear lỗi cũ
+    setPhoneError('Hệ thống đang gửi OTP...');
     btn.innerText = "Đang gửi..."; btn.disabled = true;
 
+    if (!ph || ph.length < 10) {
+        setPhoneError('Vui lòng nhập số điện thoại hợp lệ.');
+        btn.innerText = "Gửi OTP"; btn.disabled = false;
+        return; 
+    }
+    
     const fd = new FormData(); fd.append('action','send'); fd.append('phone', ph);
     fetch('/HeThongChamSocCaKoi/backend/api/auth/otp.php', {method:'POST', body:fd})
     .then(r=>r.json()).then(res => {
         if(res.success) {
             document.getElementById('otp-phone-display').innerText = ph;
+            document.getElementById('otp-modal-error').style.display = 'none'; // Ẩn lỗi trong modal
             document.getElementById('otpModal').style.display = 'flex';
+            setPhoneError('Mã OTP đã được gửi. Vui lòng kiểm tra tin nhắn.');
         } else {
-            alert(res.error);
+            setPhoneError('Lỗi gửi OTP: ' + (res.error || "Không gửi được OTP."));
         }
         btn.innerText = "Gửi lại OTP"; btn.disabled = false;
-    }).catch(e => { alert("Lỗi kết nối"); btn.disabled = false; });
+    }).catch(e => { 
+        console.error("Fetch error:", e);
+        setPhoneError('Lỗi kết nối máy chủ khi gửi OTP. Vui lòng thử lại.');
+        btn.innerText = "Gửi lại OTP"; btn.disabled = false;
+    });
 }
 
 function verifyOtp() {
     const otp = document.getElementById('otp_code').value;
     const ph = document.getElementById('phone_input').value;
     const fd = new FormData(); fd.append('action','verify'); fd.append('phone', ph); fd.append('otp', otp);
-    
+    const errorEl = document.getElementById('otp-modal-error');
+
+    errorEl.style.display = 'none';
+
     fetch('/HeThongChamSocCaKoi/backend/api/auth/otp.php', {method:'POST', body:fd})
     .then(r=>r.json()).then(res => {
         if(res.success) {
@@ -1116,16 +1172,17 @@ function verifyOtp() {
             btnOtp.style.background = "#22c55e"; 
             btnOtp.style.color = "white";
             
-            document.getElementById('phone_input').readOnly = true;
-            document.getElementById('phone_input').style.background = "#f1f5f9";
-
             // Mở nút submit
             const subBtn = document.getElementById('btn-submit');
             subBtn.disabled = false;
             subBtn.innerHTML = "✅ Hoàn tất đặt hàng";
             subBtn.title = "";
+            
+            setPhoneError('Xác thực SĐT thành công. Bạn có thể đặt hàng.');
         } else {
-            alert(res.error || "Mã OTP không đúng");
+            errorEl.textContent = '❌ ' + (res.error || "Mã OTP không đúng. Vui lòng kiểm tra và nhập lại.");
+            errorEl.style.display = 'block';
+            document.getElementById('otp_code').value = ''; // Xóa mã nhập sai
         }
     });
 }
@@ -1137,96 +1194,99 @@ let currentTotal  = <?= (float)$displayTotal ?>;
 let currentDiscount = <?= (float)$order['VoucherDiscount'] ?>;
 
 function formatCurrency(n) {
-  return Number(n || 0).toLocaleString('vi-VN');
+    return Number(n || 0).toLocaleString('vi-VN');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const voucherInput       = document.getElementById('voucher_code_input');
-  const applyBtn           = document.getElementById('apply-voucher-btn');
-  const messageEl          = document.getElementById('voucher-message');
-  const discountRow        = document.getElementById('summary-discount-row');
-  const discountAmountEl   = document.getElementById('summary-discount-amount');
-  const subtotalAmountEl   = document.getElementById('summary-subtotal-amount');
-  const totalAmountEl      = document.getElementById('summary-total-amount');
-  const hiddenVoucherInput = document.getElementById('voucher_code_hidden');
+    const voucherInput        = document.getElementById('voucher_code_input');
+    const applyBtn            = document.getElementById('apply-voucher-btn');
+    const messageEl           = document.getElementById('voucher-message');
+    const discountRow         = document.getElementById('summary-discount-row');
+    const discountAmountEl    = document.getElementById('summary-discount-amount');
+    const subtotalAmountEl    = document.getElementById('summary-subtotal-amount');
+    const totalAmountEl       = document.getElementById('summary-total-amount');
+    const hiddenVoucherInput  = document.getElementById('voucher_code_hidden');
+    const amountToPayInput    = document.getElementById('amount_to_pay'); // [MỚI]
 
-  // Nếu reload lại trang & đã có snapshot mã, set vào input
-  if (hiddenVoucherInput.value) {
-    voucherInput.value = hiddenVoucherInput.value;
-  }
-
-  if (!applyBtn) return;
-
-  applyBtn.addEventListener('click', async () => {
-    const code = voucherInput.value.trim().toUpperCase();
-
-    if (!code) {
-      messageEl.textContent = 'Vui lòng nhập mã giảm giá trước khi áp dụng.';
-      messageEl.className   = 'voucher-message error';
-      hiddenVoucherInput.value = '';
-      return;
+    // Nếu reload lại trang & đã có snapshot mã, set vào input
+    if (hiddenVoucherInput.value) {
+        voucherInput.value = hiddenVoucherInput.value;
     }
 
-    applyBtn.disabled = true;
-    applyBtn.textContent = 'Đang áp dụng...';
-    messageEl.textContent = '';
-    messageEl.className   = 'voucher-message';
+    if (!applyBtn) return;
 
-    try {
-      const res = await fetch('/HeThongChamSocCaKoi/backend/api/shop/vouchers/apply.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          code: code,
-          order_id: ORDER_ID,
-          amount: originalTotal // backend hiện tại bỏ qua, chỉ dùng subtotal từ DB
-        })
-      });
+    applyBtn.addEventListener('click', async () => {
+        const code = voucherInput.value.trim().toUpperCase();
 
-      const data = await res.json();
+        if (!code) {
+            messageEl.textContent = 'Vui lòng nhập mã giảm giá trước khi áp dụng.';
+            messageEl.className   = 'voucher-message error';
+            hiddenVoucherInput.value = '';
+            return;
+        }
 
-      if (!data.success) {
-        messageEl.textContent = data.error || 'Mã giảm giá không hợp lệ hoặc đã hết lượt sử dụng.';
-        messageEl.className   = 'voucher-message error';
+        applyBtn.disabled = true;
+        applyBtn.textContent = 'Đang áp dụng...';
+        messageEl.textContent = '';
+        messageEl.className   = 'voucher-message';
 
-        hiddenVoucherInput.value = '';
-        discountRow.style.display = 'none';
-        discountAmountEl.textContent = '-0 đ';
-        currentDiscount = 0;
-        currentTotal = originalTotal;
-        totalAmountEl.textContent = formatCurrency(currentTotal) + ' đ';
+        try {
+            const res = await fetch('/HeThongChamSocCaKoi/backend/api/shop/vouchers/apply.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    code: code,
+                    order_id: ORDER_ID,
+                    amount: originalTotal // backend hiện tại bỏ qua, chỉ dùng subtotal từ DB
+                })
+            });
 
-        applyBtn.disabled = false;
-        applyBtn.textContent = 'Áp dụng';
-        return;
-      }
+            const data = await res.json();
 
-      // Thành công
-      currentDiscount = Number(data.discount_amount || 0);
-      currentTotal    = Number(data.final_total || (originalTotal - currentDiscount));
-      if (isNaN(currentDiscount)) currentDiscount = 0;
-      if (isNaN(currentTotal))    currentTotal    = originalTotal - currentDiscount;
+            if (!data.success) {
+                messageEl.textContent = data.error || 'Mã giảm giá không hợp lệ hoặc đã hết lượt sử dụng.';
+                messageEl.className   = 'voucher-message error';
 
-      hiddenVoucherInput.value = (data.voucher && data.voucher.code) ? data.voucher.code : code;
+                hiddenVoucherInput.value = '';
+                discountRow.style.display = 'none';
+                discountAmountEl.textContent = '-0 đ';
+                currentDiscount = 0;
+                currentTotal = originalTotal;
+                totalAmountEl.textContent = formatCurrency(currentTotal) + ' đ';
+                amountToPayInput.value = currentTotal; // [MỚI] Cập nhật số tiền ẩn
 
-      messageEl.textContent = data.message || `Áp dụng mã ${hiddenVoucherInput.value} thành công.`;
-      messageEl.className   = 'voucher-message success';
+                applyBtn.disabled = false;
+                applyBtn.textContent = 'Áp dụng';
+                return;
+            }
 
-      discountRow.style.display = 'flex';
-      discountAmountEl.textContent = '-' + formatCurrency(currentDiscount) + ' đ';
-      subtotalAmountEl.textContent = formatCurrency(originalTotal) + ' đ';
-      totalAmountEl.textContent    = formatCurrency(currentTotal) + ' đ';
+            // Thành công
+            currentDiscount = Number(data.discount_amount || 0);
+            currentTotal    = Number(data.final_total || (originalTotal - currentDiscount));
+            if (isNaN(currentDiscount)) currentDiscount = 0;
+            if (isNaN(currentTotal))    currentTotal    = originalTotal - currentDiscount;
 
-    } catch (err) {
-      console.error(err);
-      messageEl.textContent = 'Lỗi kết nối máy chủ khi áp dụng mã giảm giá.';
-      messageEl.className   = 'voucher-message error';
-      hiddenVoucherInput.value = '';
-    } finally {
-      applyBtn.disabled = false;
-      applyBtn.textContent = 'Áp dụng';
-    }
-  });
+            hiddenVoucherInput.value = (data.voucher && data.voucher.code) ? data.voucher.code : code;
+
+            messageEl.textContent = data.message || `Áp dụng mã ${hiddenVoucherInput.value} thành công.`;
+            messageEl.className   = 'voucher-message success';
+
+            discountRow.style.display = 'flex';
+            discountAmountEl.textContent = '-' + formatCurrency(currentDiscount) + ' đ';
+            subtotalAmountEl.textContent = formatCurrency(originalTotal) + ' đ';
+            totalAmountEl.textContent    = formatCurrency(currentTotal) + ' đ';
+            amountToPayInput.value = currentTotal; // [MỚI] Cập nhật số tiền ẩn
+
+        } catch (err) {
+            console.error(err);
+            messageEl.textContent = 'Lỗi kết nối máy chủ khi áp dụng mã giảm giá.';
+            messageEl.className   = 'voucher-message error';
+            hiddenVoucherInput.value = '';
+        } finally {
+            applyBtn.disabled = false;
+            applyBtn.textContent = 'Áp dụng';
+        }
+    });
 });
 </script>
 

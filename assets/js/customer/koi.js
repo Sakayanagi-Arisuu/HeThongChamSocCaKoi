@@ -4,6 +4,7 @@
  * V10: FINAL UI/LOGIC FIX. Addressed: 1. Strict sorting (Newest -> Oldest) for Growth History. 2. Applied scrolling directly to Growth History Table body. 3. Ensured correct data index (data[0]) is used for CF calculation.
  * V11: FIX ISSUE 7 (HEALTH STATUS SYNC) & CUSTOM MODAL INTEGRATION.
  * V12: FIX BUG: Load fish by pond_id from URL if present.
+ * V13: FIX BUG: Double Submission (Prevent creating 2 items at once).
  */
 
 let koiData = [];
@@ -11,6 +12,8 @@ let pondData = [];
 let growthChart = null;
 let searchTimeout = null;
 let confirmCallback = null;
+// [FIX DOUBLE SUBMISSION] Biến cờ để kiểm soát trạng thái submit
+let isSubmitting = false; 
 
 // ================= UTILS =================
 function getUrlParameter(name) {
@@ -74,25 +77,23 @@ document.addEventListener('DOMContentLoaded', () => {
     if(dateInput) dateInput.valueAsDate = new Date();
 
     // Attach form submit handler
-    document.getElementById('koi-form')?.addEventListener('submit', handleFormSubmit);
+    // [FIX] Sử dụng sự kiện submit thay vì onclick để tránh xung đột
+    const koiForm = document.getElementById('koi-form');
+    if (koiForm) {
+        // Xóa listener cũ nếu có (để tránh gán nhiều lần nếu file js load lại)
+        koiForm.removeEventListener('submit', handleFormSubmit);
+        koiForm.addEventListener('submit', handleFormSubmit);
+    }
 
     // Attach input formatting for price (Vietnamese currency format)
     document.getElementById('input-price')?.addEventListener('input', formatPriceInput);
 });
 
-// ================= CUSTOM MODAL LOGIC (Replaces alert/confirm) (Vấn đề 1: Đã được thực hiện trong koi.php) =================
-/**
- * Shows a custom modal notification.
- * @param {'success'|'error'|'confirm'|'info'} type Type of message
- * @param {string} title Main title
- * @param {string} message Detail message
- * @param {function} [callback=null] Callback function for 'confirm' type
- */
+// ================= CUSTOM MODAL LOGIC (Replaces alert/confirm) =================
 function showMessageModal(type, title, message, callback = null) {
     const modal = document.getElementById('message-modal');
     if (!modal) {
         console.error("Message modal DOM not found. Falling back to native alert/confirm.");
-        // Fallback for missing DOM (Should not happen in the provided structure)
         if (type === 'confirm') {
             if (confirm(message)) {
                 if (callback) callback();
@@ -150,7 +151,6 @@ function executeConfirm() {
     if (confirmCallback) confirmCallback();
     closeModal('message-modal');
 }
-// ================= END CUSTOM MODAL LOGIC =================
 
 // ================= DATA FETCHING =================
 async function fetchPonds() {
@@ -194,7 +194,6 @@ async function fetchKois() {
     try {
         let url = '/HeThongChamSocCaKoi/backend/api/customer/kois/list.php';
         
-        // CẬP NHẬT: Nếu có pond_id trong URL, sử dụng API lọc theo hồ (Fix bug)
         if (pondIdFromUrl) {
             url = `/HeThongChamSocCaKoi/backend/api/customer/kois/list_by_pond.php?pond_id=${pondIdFromUrl}`;
         }
@@ -203,9 +202,7 @@ async function fetchKois() {
         const data = await res.json();
         
         if(data.success) {
-            // Cả hai API list.php và list_by_pond.php đều trả về key là 'kois'
             koiData = data.kois || [];
-            
             updateStats();
             renderGrid();
         } else {
@@ -222,7 +219,7 @@ async function fetchKois() {
     }
 }
 
-// ================= RENDERING (CẬP NHẬT CHÍNH) =================
+// ================= RENDERING =================
 function renderSkeleton() {
     const grid = document.getElementById('koi-grid');
     if(!grid) return;
@@ -237,8 +234,6 @@ function renderSkeleton() {
 
 function updateStats() {
     const total = koiData.length;
-    // Health status check is now more robust based on HealthStatus string
-    // [FIX Vấn đề 7] Logic check sức khỏe
     const healthy = koiData.filter(k => 
         !k.HealthStatus || 
         k.HealthStatus.toLowerCase() === 'healthy' || 
@@ -254,7 +249,7 @@ function updateStats() {
     if(statsEl) {
         statsEl.innerHTML = `
             <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4 hover:shadow-md transition-shadow">
-                <div class="w-14 h-14 rounded-full bg-brand-50 flex items-center justify-center text-brand-600 shadow-sm border border-brand-100"><span class="material-icons text-2xl">pets</span></div>
+                <div class="w-14 h-14 rounded-full bg-brand-50 flex items-center justify-center text-brand-600 shadow-sm border border-brand-100"><span class="material-icons text-2xl">🐟</span></div>
                 <div><p class="text-xs text-slate-500 uppercase font-bold tracking-wider">Tổng đàn</p><p class="text-2xl font-extrabold text-slate-800">${total} <span class="text-sm font-medium text-slate-400">con</span></p></div>
             </div>
             <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center gap-4 hover:shadow-md transition-shadow">
@@ -284,7 +279,6 @@ function renderGrid() {
         return matchName && matchPond;
     });
     
-    // Advanced Sorting
     filtered.sort((a, b) => {
         if (sortMode === 'newest') return new Date(b.PondSince) - new Date(a.PondSince);
         if (sortMode === 'size_desc') return (parseFloat(b.Length) || 0) - (parseFloat(a.Length) || 0);
@@ -298,15 +292,12 @@ function renderGrid() {
     if (!grid) return;
 
     if (filtered.length === 0) {
-        // Only show empty state if no filters/search are applied
         const isFiltered = search !== '' || pondFilter !== 'all' || sortMode !== 'newest';
         
         if (isFiltered) {
-            // If filtered, show no results message
             grid.innerHTML = '';
             if(empty) { empty.classList.remove('hidden'); empty.classList.add('flex'); }
         } else {
-            // If no filter, display the Add Card and hide the default empty state text
             grid.innerHTML = getAddKoiCardHtml();
             if(empty) { empty.classList.add('hidden'); empty.classList.remove('flex'); }
         }
@@ -315,22 +306,17 @@ function renderGrid() {
     if(empty) { empty.classList.add('hidden'); empty.classList.remove('flex'); }
 
     let cardsHtml = filtered.map(k => {
-        // Dùng FishID để tải dữ liệu chi tiết trong openModal
         const safeFishID = k.FishID; 
-        
         const imgUrl = k.ImageURL && k.ImageURL.length > 5 ? k.ImageURL : 'https://placehold.co/400x300/e2e8f0/94a3b8?text=No+Image';
         
         let sexIcon = '<span class="material-icons text-slate-400 text-sm">question_mark</span>';
         if(k.Sex === 'Male') sexIcon = '<span class="material-icons text-blue-500 text-sm">male</span>';
         else if(k.Sex === 'Female') sexIcon = '<span class="material-icons text-pink-500 text-sm">female</span>';
 
-        // Status Badge Logic (Enhanced)
         let healthBadge = '';
-        // [FIX Vấn đề 7] Logic check sức khỏe
         const isSick = k.HealthStatus && !['healthy', 'tốt', 'khỏe'].includes(k.HealthStatus.toLowerCase());
         
         if (isSick) {
-            // Hiển thị tối đa 15 ký tự đầu tiên của trạng thái bệnh
             const statusText = k.HealthStatus.toUpperCase().substring(0, 15) + (k.HealthStatus.length > 15 ? '...' : '');
             healthBadge = `<span class="absolute top-3 left-3 bg-red-600 text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-lg animate-pulse z-10">⚠️ ${statusText}</span>`;
         } else {
@@ -411,7 +397,6 @@ function renderGrid() {
         `;
     }).join('');
 
-    // Add the "Add New Koi" card at the end if the list is not empty
     grid.innerHTML = cardsHtml + getAddKoiCardHtml();
 }
 
@@ -425,38 +410,29 @@ function getAddKoiCardHtml() {
     `;
 }
 
-// ================= MODAL & FORM LOGIC (CẢI TIẾN VỚI TABS & HISTORY) =================
+// ================= MODAL & FORM LOGIC =================
 function setupModalTabs() {
-    // Lấy các điểm chèn
     const insertionPoint = document.getElementById('tabs-insertion-point');
     const formWrapper = document.getElementById('form-content-wrapper');
     const koiForm = document.getElementById('koi-form');
 
-    if (!insertionPoint || !koiForm) {
-        // Có thể modal chưa được render, bỏ qua.
-        return;
-    }
+    if (!insertionPoint || !koiForm) return;
 
-    // Kiểm tra xem đã inject tabs và containers chưa
     if(document.getElementById('modal-tabs-container')) {
-        // Đã tồn tại, chỉ cần đảm bảo nội dung form (ngoài history) nằm trong info tab
         const infoTabContainer = document.getElementById('tab-content-info');
         if (infoTabContainer && formWrapper.children.length > 2) { 
-            // Nếu có hơn 2 children (info và history), thì form đang bị gộp. Cần di chuyển lại.
             const childrenToMove = Array.from(formWrapper.children).filter(el => el.id !== 'tab-content-info' && el.id !== 'tab-content-history');
             childrenToMove.forEach(child => infoTabContainer.appendChild(child));
         }
         return;
     }
     
-    // --- Tạo Container Tab Info và History ---
     const infoTabContainer = document.createElement('div');
     infoTabContainer.id = 'tab-content-info';
     infoTabContainer.className = 'tab-content active space-y-5';
     
     const historyTabContainer = document.createElement('div');
     historyTabContainer.id = 'tab-content-history';
-    // Ép chiều cao tối đa cho container tab content để cuộn hoạt động
     historyTabContainer.className = 'tab-content hidden max-h-[60vh] overflow-y-auto custom-scroll'; 
     historyTabContainer.innerHTML = `
         <div id="medical-history-list" class="history-timeline space-y-4">
@@ -464,15 +440,12 @@ function setupModalTabs() {
         </div>
     `;
 
-    // Di chuyển nội dung form ban đầu vào infoTabContainer
     const originalContent = Array.from(formWrapper.children);
     originalContent.forEach(child => infoTabContainer.appendChild(child));
 
-    // Đặt lại cấu trúc mới vào form wrapper
     formWrapper.appendChild(infoTabContainer);
     formWrapper.appendChild(historyTabContainer);
     
-    // --- Tạo Tabs UI ---
     const tabHTML = `
         <div id="modal-tabs-container" class="modal-tabs flex border-b border-slate-200 mt-4 overflow-x-auto">
             <button type="button" class="tab-btn active text-sm font-semibold text-slate-600 hover:text-brand-600 py-3 px-4 border-b-2 border-brand-600 transition-all" onclick="switchTab('info')" id="tab-btn-info">Thông tin chung</button>
@@ -484,7 +457,6 @@ function setupModalTabs() {
 }
 
 function switchTab(tabName) {
-    // Buttons
     document.querySelectorAll('#modal-tabs-container .tab-btn').forEach(b => {
         b.classList.remove('active', 'border-brand-600');
         b.classList.add('border-transparent');
@@ -496,7 +468,6 @@ function switchTab(tabName) {
         activeBtn.classList.remove('border-transparent');
     }
     
-    // Content
     document.querySelectorAll('#koi-form .tab-content').forEach(c => c.classList.add('hidden'));
     document.getElementById(`tab-content-${tabName}`)?.classList.remove('hidden');
 }
@@ -513,15 +484,13 @@ function openModal(mode, fishId = null)
     preview.src = '';
     preview.classList.add('hidden');
     
-    // Reset/Setup Tabs
     setupModalTabs();
     switchTab('info');
-    if (tabHistoryBtn) tabHistoryBtn.style.display = 'none'; // Hide history tab by default
+    if (tabHistoryBtn) tabHistoryBtn.style.display = 'none';
     
     let data = null;
 
     if (mode === 'edit' && fishId !== null) {
-        // Tìm kiếm dữ liệu trong koiData
         data = koiData.find(k => k.FishID == fishId);
         
         if (!data) {
@@ -531,7 +500,6 @@ function openModal(mode, fishId = null)
 
         title.innerText = `Hồ sơ cá: ${data.Name}`;
         
-        // --- FILL DATA ---
         document.getElementById('input-fish-id').value = data.FishID;
         document.getElementById('input-current-image').value = data.ImageURL || '';
         document.getElementById('input-name').value = data.Name;
@@ -542,7 +510,6 @@ function openModal(mode, fishId = null)
         document.getElementById('input-length').value = data.Length || '';
         document.getElementById('input-weight').value = data.Weight || '';
         document.getElementById('input-breeder').value = data.Breeder || '';
-        // Định dạng giá trị tiền tệ cho input
         document.getElementById('input-price').value = data.PurchasePrice ? new Intl.NumberFormat('vi-VN').format(data.PurchasePrice) : '';
         document.getElementById('input-remarks').value = data.Remarks || '';
 
@@ -552,7 +519,6 @@ function openModal(mode, fishId = null)
         }
         form.dataset.mode = 'edit';
         
-        // Load Medical History and show tab
         if (tabHistoryBtn) tabHistoryBtn.style.display = 'block';
         loadMedicalHistory(data.FishID);
 
@@ -561,21 +527,17 @@ function openModal(mode, fishId = null)
         document.getElementById('input-fish-id').value = '';
         document.getElementById('input-current-image').value = '';
         form.dataset.mode = 'add';
-        // Đặt giá trị mặc định cho price
         document.getElementById('input-price').value = ''; 
     }
     
     modal.classList.remove('hidden');
 }
 
-// --- FETCH MEDICAL HISTORY ---
 async function loadMedicalHistory(fishId)
 {
     const container = document.getElementById('medical-history-list');
-    
-    // Tối ưu cuộn: Sử dụng div chứa bên trong với style border/padding
     container.className = 'history-timeline space-y-4';
-    container.style = ''; // Reset inline style
+    container.style = '';
 
     container.innerHTML = '<div class="flex justify-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div></div>';
     
@@ -584,19 +546,13 @@ async function loadMedicalHistory(fishId)
         const result = await res.json();
         
         if(result.success && result.data.length > 0) {
-            // Sắp xếp lại: Mới nhất (CreatedAt - DATETIME) lên đầu
             const sortedHistory = result.data.sort((a, b) => new Date(b.CreatedAt) - new Date(a.CreatedAt));
             
             const html = sortedHistory.map(item => {
-                // Ensure Result is treated as an object, not a string
                 const resultObj = typeof item.Result === 'object' && item.Result !== null ? item.Result : {};
-                
-                // AI_Analysis stores detections array in Result.detections
-                // Check if detections exists and is an array with length > 0
                 const detections = Array.isArray(resultObj.detections) ? resultObj.detections : [];
                 const isSick = detections.length > 0;
                 
-                // Enhanced status rendering
                 const statusText = isSick 
                     ? `⚠️ Phát hiện: ${detections.map(d => d.class_name).join(', ')}` 
                     : '✅ Khỏe mạnh (Không phát hiện bệnh)';
@@ -619,8 +575,6 @@ async function loadMedicalHistory(fishId)
                 `;
             }).join('');
             
-            // Bọc nội dung timeline HTML vào một div mới có cuộn/style rõ ràng.
-            // [FIX LỖI CUỘN] Đảm bảo cuộn được áp dụng tại đây
             container.innerHTML = `
                 <div class="relative pl-3 border-l-2 border-slate-200 space-y-6 
                     overflow-y-auto custom-scroll border border-slate-200 rounded-xl p-4 bg-white/70">
@@ -643,7 +597,7 @@ function previewFile(input) {
     if (file) {
         if (!file.type.startsWith('image/')) {
             showMessageModal('error', 'Lỗi Định Dạng', 'Vui lòng chỉ tải lên file ảnh (JPG, PNG...).');
-            input.value = ''; // Clear input
+            input.value = '';
             img.classList.add('hidden');
             img.src = '';
             return;
@@ -660,9 +614,15 @@ function previewFile(input) {
     }
 }
 
+// ================= FORM SUBMISSION (FIX DOUBLE SUBMIT) =================
 async function handleFormSubmit(e)
 {
     e.preventDefault();
+    e.stopPropagation(); // Stop event bubbling
+
+    // [FIX DOUBLE SUBMISSION] Kiểm tra nếu đang submit thì dừng lại
+    if (isSubmitting) return;
+
     const form = e.target;
     const mode = form.dataset.mode;
     const formData = new FormData(form);
@@ -675,10 +635,10 @@ async function handleFormSubmit(e)
     // Simple validation (1)
     if (!formData.get('Name') || !formData.get('PondID')) {
         showMessageModal('error', 'Lỗi Dữ Liệu', 'Vui lòng nhập Tên và chọn Hồ nuôi.');
-        return;
+        return; // Chưa set isSubmitting = true nên người dùng có thể thử lại
     }
     
-    // Validation (2): Kiểm tra số âm / giá trị không hợp lệ / giới hạn tối đa
+    // Validation (2)
     const length = parseFloat(formData.get('Length'));
     const weight = parseFloat(formData.get('Weight'));
     const age = parseFloat(formData.get('Age'));
@@ -689,7 +649,6 @@ async function handleFormSubmit(e)
         return;
     }
     
-    // Giới hạn vật lý cứng (để chặn dữ liệu ảo/sai sót lớn)
     const MAX_LENGTH_CM = 200; 
     const MAX_WEIGHT_KG = 200; 
 
@@ -703,11 +662,9 @@ async function handleFormSubmit(e)
         return;
     }
     
-    // Thêm Smart Filter: Chặn tổ hợp Length/Weight phi lý (CF > 5.0)
-    // CF = 100000 * W_kg / L_cm^3
     if (length > 0 && weight > 0) {
         const CF = 100000 * (weight / Math.pow(length, 3));
-        const MAX_CF_ACCEPTABLE = 5.0; // Ngưỡng chặn cứng
+        const MAX_CF_ACCEPTABLE = 5.0; 
         
         if (CF > MAX_CF_ACCEPTABLE) {
             showMessageModal('error', 'Lỗi Dữ Liệu', 
@@ -717,13 +674,15 @@ async function handleFormSubmit(e)
         }
     }
 
-    // FIX LỖI CÚ PHÁP TẠI ĐÂY
     const url = mode === 'edit' 
         ? '/HeThongChamSocCaKoi/backend/api/customer/kois/edit.php'
         : '/HeThongChamSocCaKoi/backend/api/customer/kois/add.php'; 
 
     const btn = document.getElementById('btn-save');
     const oldHtml = btn.innerHTML;
+    
+    // [FIX DOUBLE SUBMISSION] Khóa form trước khi gọi API
+    isSubmitting = true;
     btn.innerHTML = '<span class="material-icons animate-spin text-sm">sync</span> Đang lưu...';
     btn.disabled = true;
 
@@ -733,7 +692,7 @@ async function handleFormSubmit(e)
         
         if(result.success) {
             closeModal('koi-modal');
-            await fetchKois(); // Chờ fetchKois xong để có dữ liệu mới nhất
+            await fetchKois(); 
             showMessageModal('success', 'Thành công', mode === 'edit' ? 'Đã cập nhật hồ sơ cá.' : 'Đã thêm cá mới vào hồ.');
         } else {
             showMessageModal('error', 'Lỗi', result.error || 'Có lỗi xảy ra');
@@ -741,6 +700,8 @@ async function handleFormSubmit(e)
     } catch (err) {
         showMessageModal('error', 'Lỗi kết nối', 'Không thể kết nối đến máy chủ API.');
     } finally {
+        // [FIX DOUBLE SUBMISSION] Mở khóa form sau khi xử lý xong (dù lỗi hay không)
+        isSubmitting = false;
         btn.innerHTML = oldHtml;
         btn.disabled = false;
     }
@@ -753,11 +714,9 @@ function deleteKoi(id) {
             const result = await res.json();
             
             if (result.success) {
-                // Xử lý thành công bằng JSON response
                 await fetchKois();
                 showMessageModal('success', 'Đã xóa', 'Hồ sơ cá đã được xóa khỏi hệ thống.');
             } else {
-                // Xử lý lỗi từ JSON response
                 throw new Error(result.error);
             }
 
@@ -776,18 +735,15 @@ async function openGrowthModal(id, name) {
     document.getElementById('growth-fish-id').value = id;
     document.getElementById('growth-subtitle').innerText = 'Đang tải dữ liệu...';
     
-    // Ensure chart is re-rendered fresh
     if(growthChart) {
         growthChart.destroy();
         growthChart = null;
     }
-    document.getElementById('growthChart').style.opacity = 0.5; // Dim chart area
+    document.getElementById('growthChart').style.opacity = 0.5; 
     
-    // [FIX LỖI CUỘN] ÁP DỤNG CUỘN CHO CONTAINER TABLE BODY
     const tableBodyContainer = document.querySelector('#growth-modal .flex-1.overflow-y-auto.custom-scroll');
     if (tableBodyContainer) {
-        // Tăng chiều cao tối đa của vùng chứa bảng để cuộn xảy ra bên trong nó
-        tableBodyContainer.style.maxHeight = 'calc(100vh - 200px)'; // Ví dụ: đặt chiều cao tối đa dựa trên viewport
+        tableBodyContainer.style.maxHeight = 'calc(100vh - 200px)';
     }
     
     document.getElementById('growth-table-body').innerHTML = '<tr><td colspan="4" class="text-center py-8 text-slate-400 text-sm">Đang tải dữ liệu...</td></tr>';
@@ -797,21 +753,16 @@ async function openGrowthModal(id, name) {
         const result = await res.json();
         
         if(result.success) {
-            let history = result.data; // Giữ nguyên data thô
+            let history = result.data;
             
-            // Filter unique dates for chart visualization (optional, but good for cleanliness)
             const uniqueDays = {};
             history.forEach(h => {
-                // Sử dụng MeasuredAt full (bao gồm thời gian nếu có)
                 const fullTimestamp = h.MeasuredAt; 
                 uniqueDays[fullTimestamp] = h;
             });
             const chartData = Object.values(uniqueDays);
             
-            // SẮP XẾP CHÍNH XÁC CHO ĐỒ THỊ VÀ CF: CŨ NHẤT -> MỚI NHẤT (Để Chart.js vẽ đúng trình tự)
-            // Lưu ý: Chart.js cần dữ liệu theo thứ tự thời gian tăng dần
             const sortedChartData = chartData.sort((a, b) => new Date(a.MeasuredAt) - new Date(b.MeasuredAt));
-
 
             const lastUpdate = history.length > 0 ? formatDateVN(history[history.length-1].MeasuredAt) : 'Chưa có dữ liệu';
             document.getElementById('growth-subtitle').innerText = `Cập nhật gần nhất: ${lastUpdate}`;
@@ -821,14 +772,12 @@ async function openGrowthModal(id, name) {
                 renderGrowthChart(sortedChartData);
             } else {
                 document.getElementById('growthChart').style.opacity = 0.5;
-                // Clear canvas content
                 const ctx = document.getElementById('growthChart').getContext('2d');
                 if (ctx) ctx.clearRect(0, 0, document.getElementById('growthChart').width, document.getElementById('growthChart').height);
-                // No modal needed here, the chart area being empty is enough warning.
             }
             
-            renderGrowthTable(result.data); // Render all raw data points in table
-            calculateBMI(sortedChartData); // Tính toán CF dựa trên dữ liệu đã sort/lọc
+            renderGrowthTable(result.data);
+            calculateBMI(sortedChartData);
         } else {
             throw new Error(result.error);
         }
@@ -842,13 +791,11 @@ async function openGrowthModal(id, name) {
 
 function renderGrowthChart(data)
 {
-    // ... (logic Chart.js giữ nguyên)
     const ctx = document.getElementById('growthChart').getContext('2d');
     const labels = data.map(d => d.MeasuredAt);
     const lengths = data.map(d => parseFloat(d.Length));
     const weights = data.map(d => parseFloat(d.Weight));
 
-    // Responsive gradient for a modern look
     const gradient = ctx.createLinearGradient(0, 0, 0, 300);
     gradient.addColorStop(0, 'rgba(14, 165, 233, 0.4)');
     gradient.addColorStop(1, 'rgba(14, 165, 233, 0.05)');
@@ -947,7 +894,6 @@ function renderGrowthChart(data)
 
 function renderGrowthTable(data)
 {
-    // [FIX LỖI SẮP XẾP] Sắp xếp MỚI NHẤT -> CŨ NHẤT (dùng MeasuredAt - DATETIME)
     const sorted = [...data].sort((a, b) => new Date(b.MeasuredAt) - new Date(a.MeasuredAt)); 
     
     const html = sorted.map(row => `
@@ -967,7 +913,6 @@ function renderGrowthTable(data)
         </tr>
     `).join('');
     
-    // Lưu ý: Các thẻ <th> (THỜI GIAN, DÀI, NẶNG, GHI CHÚ) cũng cần được căn chỉnh CSS tương tự trong file HTML gốc (koi.php)
     document.getElementById('growth-table-body').innerHTML = html || '<tr><td colspan="4" class="text-center py-8 text-slate-400 text-sm">Chưa có dữ liệu đo</td></tr>';
 }
 
@@ -984,15 +929,11 @@ function calculateBMI(data) {
         return;
     }
     
-    const last = data[data.length - 1]; // Lấy bản ghi MỚI NHẤT cho CF/BMI
-    // [FIX LỖI CF] SỬ DỤNG data[data.length - 1] thay vì data[0] để lấy bản ghi mới nhất.
-    const L = parseFloat(last.Length); // Length in cm
-    const W = parseFloat(last.Weight); // Weight in kg
+    const last = data[data.length - 1];
+    const L = parseFloat(last.Length);
+    const W = parseFloat(last.Weight);
     
-    // SỬ DỤNG CÔNG THỨC CONDITION FACTOR (CF) MỚI:
-    // CF = 100 * W_g / L_cm^3 = 100000 * W_kg / L_cm^3
     if(L > 0 && W > 0) {
-        // Tính toán CF
         const CF = 100000 * (W / Math.pow(L, 3));
         box.innerText = CF.toFixed(2);
         
@@ -1001,13 +942,11 @@ function calculateBMI(data) {
         let text = '';
         let textColor = 'text-green-600';
 
-        // Thang đo CF mới theo yêu cầu: CF < 1.2 (Gầy), 1.5 - 2.0 (Chuẩn), > 2.2 (Béo)
         const minCF = 1.0; 
         const maxCF = 2.5; 
         const idealMin = 1.5;
         const idealMax = 2.0;
 
-        // Chuẩn hóa giá trị CF để hiển thị trên thanh bar (0% - 100%)
         const normalizedCF = Math.min(Math.max(CF, minCF), maxCF);
         widthPct = ((normalizedCF - minCF) / (maxCF - minCF)) * 100;
         
@@ -1049,7 +988,7 @@ async function addGrowthRecord(e)
     const form = e.target;
     const fd = new FormData(form);
     
-    // Validation (1): Kiểm tra số âm / giá trị rỗng
+    // Validation (1)
     const length = parseFloat(fd.get('Length'));
     const weight = parseFloat(fd.get('Weight'));
 
@@ -1058,7 +997,7 @@ async function addGrowthRecord(e)
         return;
     }
 
-    // Validation (2): Kiểm tra giới hạn tối đa
+    // Validation (2)
     const MAX_LENGTH_CM = 200; 
     const MAX_WEIGHT_KG = 200; 
 
@@ -1072,11 +1011,9 @@ async function addGrowthRecord(e)
         return;
     }
     
-    // Thêm Smart Filter: Chặn tổ hợp Length/Weight phi lý (CF > 5.0)
-    // CF = 100000 * W_kg / L_cm^3
     if (length > 0 && weight > 0) {
         const CF = 100000 * (weight / Math.pow(length, 3));
-        const MAX_CF_ACCEPTABLE = 5.0; // Ngưỡng chặn cứng
+        const MAX_CF_ACCEPTABLE = 5.0; 
         
         if (CF > MAX_CF_ACCEPTABLE) {
             showMessageModal('error', 'Lỗi Dữ Liệu', 
@@ -1096,11 +1033,10 @@ async function addGrowthRecord(e)
         if(result.success) {
             const id = document.getElementById('growth-fish-id').value;
             const name = document.getElementById('growth-title').innerText;
-            // Re-open modal to refresh data/chart
             openGrowthModal(id, name);
             form.reset();
             document.getElementById('growth-date').valueAsDate = new Date();
-            fetchKois(); // Refresh main grid data for latest length/weight
+            fetchKois();
             showMessageModal('success', 'Thành công', 'Đã thêm bản ghi tăng trưởng mới.');
         } else {
             showMessageModal('error', 'Lỗi', result.error || 'Lỗi khi thêm bản ghi.');

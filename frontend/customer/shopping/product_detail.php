@@ -3,7 +3,7 @@
 
 if (session_status() === PHP_SESSION_NONE) session_start();
 require_once '../../../includes/db.php';
-
+require_once '../../../includes/check_login.php';
 $productID = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 if ($productID <= 0) {
     echo "Liên kết sản phẩm không hợp lệ.";
@@ -793,6 +793,6 @@ function saveUserInfo() {
     });
 }
 </script>
-
+<script src="/HeThongChamSocCaKoi/assets/js/shop/order_manage.js"></script>
 </body>
 </html>

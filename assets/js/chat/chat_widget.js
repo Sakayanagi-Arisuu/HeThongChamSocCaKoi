@@ -360,7 +360,11 @@ window.loadMessages = () => {
                     optionsHtml = `
                         <div class="msg-options-wrapper">
                             <div class="msg-options-btn" onclick="toggleMsgMenu(event, '${menuId}')">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
+                                <svg style="position: relative; top: 10px;" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="1"></circle>
+                                <circle cx="12" cy="5" r="1"></circle>
+                                <circle cx="12" cy="19" r="1"></circle>
+                                </svg>
                             </div>
                             <div class="msg-options-menu" id="${menuId}">
                                 <div class="msg-option-item recall" onclick="recallMessage(${m.MessageID})">

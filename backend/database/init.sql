@@ -209,7 +209,7 @@ CREATE TABLE Orders (
     SubTotal DECIMAL(10,2) DEFAULT NULL,
     VoucherDiscount DECIMAL(10,2) NOT NULL DEFAULT 0,
     VoucherCodeSnapshot VARCHAR(50) NULL,
-    TotalAmount DECIMAL(10,2),
+    TotalAmount DECIMAL(12,2),
     
     -- [Trạng thái]
     Status VARCHAR(50) DEFAULT 'Pending',
@@ -356,7 +356,7 @@ CREATE TABLE KoiFish (
     HealthStatus VARCHAR(100),
     PondSince DATE DEFAULT CURRENT_DATE,
     Breeder VARCHAR(100),
-    PurchasePrice DECIMAL(10,2) DEFAULT NULL,
+    PurchasePrice DECIMAL(11,2) DEFAULT NULL,
     Remarks TEXT,
     GrowthHistory TEXT, -- Json/Text cũ
     ImageURL VARCHAR(255),
@@ -1237,3 +1237,25 @@ SET @sql := IF(@exist = 0, 'ALTER TABLE Messages ADD COLUMN HasAttachment TINYIN
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
 ALTER TABLE Messages ADD COLUMN IsRecalled TINYINT(1) DEFAULT 0;
+
+
+-- Cập nhật bảng Users để hỗ trợ Profile mới
+USE koi_care_system;
+
+-- 1. Thêm ảnh bìa (Cover Photo)
+ALTER TABLE Users 
+ADD COLUMN IF NOT EXISTS CoverURL VARCHAR(255) DEFAULT NULL AFTER AvatarURL;
+
+-- 2. Thêm giới thiệu bản thân (Bio)
+ALTER TABLE Users 
+ADD COLUMN IF NOT EXISTS Bio TEXT DEFAULT NULL AFTER Address;
+
+-- 3. Thêm danh hiệu/Tagline (VD: Koi Master)
+ALTER TABLE Users 
+ADD COLUMN IF NOT EXISTS Title VARCHAR(100) DEFAULT 'Thành viên mới' AFTER Bio;
+
+-- 4. Thêm link mạng xã hội (Tùy chọn cho mở rộng sau này)
+ALTER TABLE Users 
+ADD COLUMN IF NOT EXISTS SocialLinks JSON DEFAULT NULL AFTER Title;
+
+ALTER TABLE Users ADD COLUMN CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP;

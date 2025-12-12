@@ -16,7 +16,10 @@ if (!isset($_SESSION['username'])) {
 }
 
 $username = $_SESSION['username'];
-$cartID = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+
+// ⚠️ Lấy dữ liệu từ POST JSON Body
+$data = json_decode(file_get_contents('php://input'), true);
+$cartID = isset($data['cart_id']) ? (int)$data['cart_id'] : 0;
 
 if ($cartID <= 0) {
     http_response_code(400);
@@ -29,6 +32,7 @@ $stmt = $conn->prepare("SELECT UserID FROM Users WHERE Username = ?");
 $stmt->bind_param("s", $username);
 $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
+$stmt->close();
 
 if (!$user) {
     http_response_code(404);
@@ -43,12 +47,7 @@ $del = $conn->prepare("DELETE FROM Cart WHERE CartID = ? AND UserID = ?");
 $del->bind_param("ii", $cartID, $userID);
 
 if ($del->execute() && $del->affected_rows > 0) {
-    // Nếu gọi qua trình duyệt, chuyển hướng về trang giỏ hàng
-    if (empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
-        header("Location: /HeThongChamSocCaKoi/frontend/customer/shopping/cart.php");
-        exit;
-    }
-
+    // Luôn trả về JSON do luồng JS đã thay đổi
     echo json_encode(['success' => true, 'message' => 'Đã xóa sản phẩm khỏi giỏ hàng']);
 } else {
     http_response_code(400);

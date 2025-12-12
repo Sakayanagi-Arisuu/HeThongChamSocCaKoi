@@ -3,7 +3,6 @@ session_start();
 
 $page_title = "Koi Care System";
 include 'includes/header.php';
-include 'includes/navbar.php';
 
 // Lấy vai trò người dùng (mặc định là guest nếu chưa đăng nhập)
 $role = isset($_SESSION['role']) ? $_SESSION['role'] : 'guest';

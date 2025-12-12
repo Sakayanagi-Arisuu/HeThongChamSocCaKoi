@@ -121,17 +121,16 @@
     /* Message Bubble Row (Bubble + 3 Dot) */
     #chat-widget-container .msg-bubble-row {
         display: flex;
-        align-items: center;
+        align-items: flex-start;
         gap: 4px;
         max-width: 100%;
     }
     
     /* SỬA LỖI 1: Đổi vị trí 3 chấm sang trái cho 'me' bằng row-reverse */
     #chat-widget-container .msg-container.me .msg-bubble-row { flex-direction: row-reverse; }
-    #chat-widget-container .msg-container.them .msg-bubble-row { flex-direction: row-reverse; } /* Them: Bubble Right, Dots Left (Mặc định dots them thường ẩn hoặc ở phải, nhưng theo yêu cầu chỉ đổi Me, tuy nhiên row-reverse ở Them sẽ làm dots sang trái bubble. Nếu Them không có dots thì không ảnh hưởng) */
-    /* Chỉnh lại cho chuẩn: Them thường Bubble bên trái, Dots bên phải (nếu có). Me: Bubble bên phải, Dots bên Trái */
-    #chat-widget-container .msg-container.them .msg-bubble-row { flex-direction: row; } 
+    #chat-widget-container .msg-container.them .msg-bubble-row { flex-direction: row; }
 
+    /* FIXED: SỬA LỖI TEXT BỊ NGẮT TỪ VÀ NỀN KHÔNG ÔM TRỌN TEXT */
     #chat-widget-container .chat-msg-bubble { 
         padding: 10px 14px; 
         border-radius: 18px; 
@@ -141,19 +140,43 @@
         position: relative;
         box-shadow: 0 1px 2px rgba(0,0,0,0.05);
         
-        /* SỬA LỖI 2: Chỉnh lại xuống dòng */
-        overflow-wrap: break-word; /* Tự xuống dòng khi từ quá dài */
-        word-wrap: break-word;     /* Hỗ trợ trình duyệt cũ */
-        word-break: normal;        /* QUAN TRỌNG: Không bẻ gãy từ khi chưa hết từ (Bỏ break-word/break-all cũ đi) */
+        /* FIX: Nền ôm trọn text và không ngắt từ tùy tiện */
+        /* overflow-wrap: break-word;  Tự xuống dòng khi từ quá dài */
+        /* word-wrap: break-word;      Hỗ trợ trình duyệt cũ */
+        white-space: normal;        /* Cho phép xuống dòng tự nhiên */
+        word-break: normal;         /* Không bẻ gãy từ một cách tùy tiện */
+        hyphens: manual;            /* Chỉ ngắt từ khi có dấu gạch nối */
+        
+        /* Đảm bảo nền ôm trọn text */
+        width: fit-content;
+        min-width: 20px; /* Đảm bảo không quá nhỏ */
+        max-width: 100%;
+    }
+    
+    /* Tối ưu cho ngôn ngữ không dùng dấu cách */
+    #chat-widget-container .chat-msg-bubble:lang(vi),
+    #chat-widget-container .chat-msg-bubble:lang(th),
+    #chat-widget-container .chat-msg-bubble:lang(ja),
+    #chat-widget-container .chat-msg-bubble:lang(ko),
+    #chat-widget-container .chat-msg-bubble:lang(zh) {
+        word-break: keep-all;       /* Giữ nguyên từ không ngắt */
+        word-wrap: normal;          /* Không bọc từ */
     }
     
     #chat-widget-container .msg-container.me .chat-msg-bubble { 
-        background: var(--chat-primary-grad); color: white; border-bottom-right-radius: 4px;
+        background: var(--chat-primary-grad); 
+        color: white; 
+        border-bottom-right-radius: 4px;
         text-align: left;
+        align-self: flex-end;
     }
     
     #chat-widget-container .msg-container.them .chat-msg-bubble { 
-        background: white; color: var(--chat-text); border: 1px solid #e2e8f0; border-bottom-left-radius: 4px;
+        background: white; 
+        color: var(--chat-text); 
+        border: 1px solid #e2e8f0; 
+        border-bottom-left-radius: 4px;
+        align-self: flex-start;
     }
 
     /* --- 3 DOTS OPTIONS MENU --- */
@@ -188,10 +211,6 @@
     #chat-widget-container .msg-options-menu {
         position: absolute;
         top: 100%;
-        /* SỬA: Vì dots ở bên trái text (cho Me), menu nên align left hay right? 
-           Nếu dots bên trái text, nó nằm giữa màn hình hơn, nên để right: auto, left: 0 hoặc ngược lại tùy ngữ cảnh.
-           Mặc định 'right:0' sẽ bung sang trái của nút dot.
-        */
         right: auto; 
         left: 0; /* Menu bung ra từ bên trái nút */
         
@@ -338,6 +357,11 @@
         #chat-widget-container { right: 0; bottom: 0; width: 100%; pointer-events: none; }
         #chat-widget-container .chat-window, #chat-widget-container .chat-toggle { pointer-events: auto; }
         #chat-widget-container .chat-toggle { margin: 0 0 20px 20px; }
+        
+        /* Mobile optimization for text bubbles */
+        #chat-widget-container .chat-msg-bubble {
+            max-width: 90%;
+        }
     }
 </style>
 

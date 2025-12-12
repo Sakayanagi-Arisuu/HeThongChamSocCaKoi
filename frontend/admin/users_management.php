@@ -6,6 +6,7 @@ if (!isset($_SESSION['username'])) {
 }
 
 require_once '../../includes/db.php';
+require_once '../../includes/check_login.php';
 $username = $_SESSION['username'];
 $st = $conn->prepare("SELECT Role FROM Users WHERE Username=?");
 $st->bind_param("s", $username);

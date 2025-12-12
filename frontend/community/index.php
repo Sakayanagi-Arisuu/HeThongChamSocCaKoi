@@ -1,9 +1,9 @@
 <?php
-require_once '../../includes/check_login.php';
-session_start();
-if (!isset($_SESSION['username'])) {
-  header("Location: /HeThongChamSocCaKoi/frontend/auth/login.php"); exit;
-}
+// require_once '../../includes/check_login.php';
+// session_start();
+// if (!isset($_SESSION['username'])) {
+//   header("Location: /HeThongChamSocCaKoi/frontend/auth/login.php"); exit;
+// }
 $page_title = "Cộng đồng Koi";
 include '../../includes/header.php';
 $active_menu = 'community';

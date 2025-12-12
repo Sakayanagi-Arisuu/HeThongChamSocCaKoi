@@ -1559,7 +1559,19 @@ $(function () {
       }
     });
   }
-
+  function checkUrlParams() {
+      // Parse Query String
+      const urlParams = new URLSearchParams(window.location.search);
+      const planId = urlParams.get('plan_id');
+      
+      // Nếu có plan_id trên URL, tự động mở modal chi tiết
+      if (planId) {
+          // Xóa param khỏi URL để tránh mở lại khi reload (Optional, giữ lại cũng không sao)
+          // window.history.replaceState(null, null, window.location.pathname); 
+          
+          openPlanDetail(planId);
+      }
+  }
   // ===========================================================================
   // 10. INITIALIZATION & EVENT BINDINGS (KHỞI TẠO)
   // ===========================================================================
@@ -1675,7 +1687,8 @@ $(function () {
 
   updateManualSourceUI();
   renderManualMeals();
-
+  // [NEW] Kiểm tra URL xem có yêu cầu mở Plan cụ thể không (Deep Linking)
+  checkUrlParams();
   // Logic tự mở nếu user cài đặt
   const shouldAuto = (localStorage.getItem(SKEY.autoOpen) || "no") === "yes";
   if (shouldAuto) {

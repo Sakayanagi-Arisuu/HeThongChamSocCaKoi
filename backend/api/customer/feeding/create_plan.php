@@ -1,6 +1,6 @@
 <?php
 // FILE: backend/api/customer/feeding/create_plan.php
-// VERSION: V3.1 - SUPPORT CUSTOM PLANNING DATE (FOR TOMORROW)
+// VERSION: V3.2 - FIX MANUAL PRO MEAL TIME
 header('Content-Type: application/json; charset=utf-8');
 if (session_status() === PHP_SESSION_NONE) session_start();
 require_once '../../../../includes/db.php';
@@ -46,14 +46,14 @@ if ($chkActive->get_result()->fetch_assoc()) {
 }
 
 // ---------- Chuẩn bị dữ liệu ----------
-$f         = $input;
+$f = $input;
 $objective = $f['objective'] ?? 'growth';
-$mode      = $f['mode'] ?? 'ai';
-$source    = ($mode === 'manual') ? 'manual' : 'ai';
+$mode = $f['mode'] ?? 'ai';
+$source = ($mode === 'manual') ? 'manual' : 'ai';
 
 // Ghi chú & Recommendation
 $userNote = trim($f['note'] ?? '');
-$aiRec    = trim($f['recommendation'] ?? '');
+$aiRec = trim($f['recommendation'] ?? '');
 if ($userNote && $aiRec) {
     $note = $userNote . "\n\n---\nGợi ý AI:\n" . $aiRec;
 } else {
@@ -79,11 +79,11 @@ if (!empty($f['feed_type']) && in_array($f['feed_type'], ['floating','sinking','
 
 // Input data
 $feedRatePct = floatval($f['feed_rate_pct'] ?? 0);
-$dailyFeed   = floatval($f['daily_feed_g']   ?? 0);
-$fishCount   = intval($f['fish_count']       ?? 0);
-$avgWeight   = floatval($f['avg_weight']     ?? 0);
-$proteinPct  = isset($f['protein_pct']) ? floatval($f['protein_pct']) : null;
-$waterTemp   = isset($f['water_temp'])  ? floatval($f['water_temp'])  : null;
+$dailyFeed = floatval($f['daily_feed_g'] ?? 0);
+$fishCount = intval($f['fish_count'] ?? 0);
+$avgWeight = floatval($f['avg_weight'] ?? 0);
+$proteinPct = isset($f['protein_pct']) ? floatval($f['protein_pct']) : null;
+$waterTemp = isset($f['water_temp']) ? floatval($f['water_temp']) : null;
 
 // [MỚI V3.1] Nhận ngày áp dụng từ Client (planning_date)
 // Định dạng yêu cầu: YYYY-MM-DD
@@ -111,9 +111,9 @@ if ($feedRatePct < 0 || $dailyFeed < 0 || $fishCount <= 0 || $avgWeight <= 0) {
 // ---------- INSERT FeedingPlan ----------
 // [UPDATE] Thêm cột PlanningDate và WeatherCondition
 $sqlInsert = "
-    INSERT INTO FeedingPlan 
+    INSERT INTO FeedingPlan
     (PondID, Objective, FeedRatePct, DailyFeedGrams, FishCount, AvgWeight,
-     ProteinPct, WaterTemp, FeedType, Note, Source, WeatherCondition, PlanningDate)
+    ProteinPct, WaterTemp, FeedType, Note, Source, WeatherCondition, PlanningDate)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
 ";
 
@@ -142,39 +142,64 @@ if (!$stmt->execute()) {
 $planId = $conn->insert_id;
 
 // =======================================================================
-// [FIX 2] TẠO EVENTS (LUÔN TẠO ĐỦ 3 CỮ ĐỂ NHẬP BÙ)
+// [FIX V3.2] TẠO EVENTS THEO LỊCH MANUAL PRO NẾU CÓ
 // =======================================================================
-
-$split = $f['split'] ?? [0.4, 0.3, 0.3];
-// Mốc giờ chuẩn: Sáng 8h, Trưa 13h, Chiều 17h
-$stdTimes = ['08:00','13:00','17:00', '21:00']; 
 
 $st = $conn->prepare("
     INSERT INTO FeedingEvent (PlanID, FeedIndex, ScheduledAt, AmountExpected)
     VALUES (?, ?, ?, ?)
 ");
 
-// Nếu dailyFeed = 0 (do weather danger), ta vẫn tạo event nhưng amount = 0 để ghi nhận lịch sử là "Hôm nay ngừng ăn"
+// Kiểm tra xem có dữ liệu Manual Meals được gửi lên không
+$manualMeals = $f['manual_meals'] ?? null;
+
 if ($dailyFeed == 0) {
-    // Tạo 1 event duy nhất đại diện cho cả ngày ngừng ăn
+    // Trường hợp đặc biệt: Ngừng ăn
     $scheduledAt = $planningDate . " 08:00";
     $zero = 0;
     $idx = 1;
     $st->bind_param("iisd", $planId, $idx, $scheduledAt, $zero);
     $st->execute();
+} elseif ($source === 'manual' && is_array($manualMeals) && count($manualMeals) > 0) {
+    // Trường hợp 1: Manual Pro (Ưu tiên lịch và tỷ lệ của người dùng)
+    $totalRatio = array_sum(array_column($manualMeals, 'ratio'));
+    $factor = $totalRatio > 0 ? 1 / $totalRatio : 0; // Tỷ lệ chuẩn hóa
+
+    foreach ($manualMeals as $i => $meal) {
+        $ratio = floatval($meal['ratio'] ?? 0);
+        $mealTime = trim($meal['time'] ?? '00:00'); // Lấy giờ tùy chỉnh
+
+        if ($ratio <= 0 || $mealTime === '00:00') continue; // Bỏ qua cữ 0% hoặc không có giờ
+
+        // Tính lại amount dựa trên tỷ lệ chuẩn hóa
+        $pct = $ratio * $factor;
+        $amt = round($dailyFeed * $pct, 2);
+        $idx = $i + 1; // Index 1-based
+
+        // ScheduledAt phải ghép theo PlanningDate và MealTime tùy chỉnh
+        $scheduledAt = $planningDate . " " . $mealTime . ":00"; // Thêm giây
+
+        $st->bind_param("iisd", $planId, $idx, $scheduledAt, $amt);
+        $st->execute();
+    }
+
 } else {
+    // Trường hợp 2: AI Mode (Dùng split mặc định hoặc từ AI tính toán)
+    $split = $f['split'] ?? [0.4, 0.3, 0.3];
+    $stdTimes = ['08:00','13:00','17:00', '21:00'];
+
     foreach ($split as $i => $pct) {
         $pct = floatval($pct);
         if ($pct <= 0) continue;
-    
+
         $mealTime = $stdTimes[$i] ?? '08:00'; // Giờ dự kiến
-        
-        // [LOGIC QUAN TRỌNG] ScheduledAt phải ghép theo PlanningDate (ngày mai nếu được chọn), không phải ngày hiện tại
-        $scheduledAt = $planningDate . " " . $mealTime; 
-        
-        $amt  = round($dailyFeed * $pct, 2);
-        $idx  = $i + 1;
-    
+
+        // ScheduledAt phải ghép theo PlanningDate (ngày mai nếu được chọn), không phải ngày hiện tại
+        $scheduledAt = $planningDate . " " . $mealTime . ":00"; // Thêm giây
+
+        $amt = round($dailyFeed * $pct, 2);
+        $idx = $i + 1;
+
         $st->bind_param("iisd", $planId, $idx, $scheduledAt, $amt);
         $st->execute();
     }
