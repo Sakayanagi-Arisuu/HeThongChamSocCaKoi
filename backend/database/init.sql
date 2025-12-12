@@ -548,111 +548,327 @@ CREATE TABLE FeedingInsight (
 -- 6. CỘNG ĐỒNG (SOCIAL NETWORK MINI)
 -- =======================================================================================
 
-CREATE TABLE CommunityPost (
-    PostID INT AUTO_INCREMENT PRIMARY KEY,
-    UserID INT NOT NULL,
-    Content TEXT NOT NULL,
-    Privacy ENUM('public','followers','private') NOT NULL DEFAULT 'public',
-    Status ENUM('active','hidden','deleted') NOT NULL DEFAULT 'active',
-    OriginalPostID INT DEFAULT NULL,
-    CommentCount INT NOT NULL DEFAULT 0,
-    ReactionCount INT NOT NULL DEFAULT 0,
-    ShareCount INT NOT NULL DEFAULT 0,
-    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UpdatedAt DATETIME DEFAULT NULL,
-    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    FOREIGN KEY (OriginalPostID) REFERENCES CommunityPost(PostID) ON DELETE SET NULL,
-    INDEX (UserID),
-    INDEX (Status)
+CREATE TABLE IF NOT EXISTS CommunityPost (
+  PostID INT AUTO_INCREMENT PRIMARY KEY,
+  UserID INT NOT NULL,
+  Content TEXT NOT NULL,
+  Privacy ENUM('public','followers','private') NOT NULL DEFAULT 'public',
+  Status ENUM('active','hidden','deleted') NOT NULL DEFAULT 'active',
+  OriginalPostID INT DEFAULT NULL,                 -- nếu là bài share thì trỏ về Post gốc
+  CommentCount INT NOT NULL DEFAULT 0,
+  ReactionCount INT NOT NULL DEFAULT 0,
+  ShareCount INT NOT NULL DEFAULT 0,
+  CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UpdatedAt DATETIME DEFAULT NULL,
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  FOREIGN KEY (OriginalPostID) REFERENCES CommunityPost(PostID) ON DELETE SET NULL,
+  INDEX (UserID, CreatedAt),
+  INDEX (OriginalPostID),
+  INDEX (Status)
+);
+  ALTER TABLE CommunityPost 
+  ADD COLUMN IsReported TINYINT(1) DEFAULT 0 AFTER ShareCount,
+  ADD COLUMN ReportCount INT DEFAULT 0 AFTER IsReported,
+  ADD COLUMN IsHiddenByAdmin TINYINT(1) DEFAULT 0 AFTER ReportCount,
+  ADD COLUMN HiddenByAdminID INT DEFAULT NULL AFTER IsHiddenByAdmin,
+  ADD COLUMN HiddenReason TEXT DEFAULT NULL AFTER HiddenByAdminID,
+  ADD COLUMN HiddenAt DATETIME DEFAULT NULL AFTER HiddenReason,   
+  ADD COLUMN IsLocked TINYINT(1) DEFAULT 0 AFTER HiddenAt,
+  ADD COLUMN LockedByAdminID INT DEFAULT NULL AFTER IsLocked,
+  ADD COLUMN LockReason TEXT DEFAULT NULL AFTER LockedByAdminID,
+  ADD COLUMN LockedAt DATETIME DEFAULT NULL AFTER LockReason,
+  ADD FOREIGN KEY (HiddenByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
+  ADD FOREIGN KEY (LockedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
+  ADD INDEX (IsReported),
+  ADD INDEX (IsHiddenByAdmin),
+  ADD INDEX (IsLocked),
+  ADD COLUMN IsPinned TINYINT(1) DEFAULT 0 AFTER IsLocked,
+  ADD COLUMN PinnedByAdminID INT DEFAULT NULL AFTER IsPinned,
+  ADD COLUMN PinnedAt DATETIME DEFAULT NULL AFTER PinnedByAdminID,
+  ADD COLUMN UnpinnedAt DATETIME DEFAULT NULL AFTER PinnedAt,
+  ADD COLUMN PinReason TEXT DEFAULT NULL AFTER UnpinnedAt,
+  ADD FOREIGN KEY (PinnedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
+  ADD INDEX idx_pinned (IsPinned, PinnedAt),
+  ADD COLUMN is_original_deleted TINYINT(1) DEFAULT 0 
+  COMMENT 'Đánh dấu bài gốc đã bị xóa (chỉ áp dụng cho bài chia sẻ)',
+  ADD COLUMN original_content TEXT NULL AFTER is_original_deleted,
+  ADD COLUMN original_created_at DATETIME NULL AFTER original_content,
+  ADD COLUMN original_user_id INT NULL AFTER original_created_at,
+  ADD COLUMN original_username VARCHAR(100) NULL AFTER original_user_id,
+  ADD COLUMN original_fullname VARCHAR(255) NULL AFTER original_username,
+  ADD COLUMN original_avatar VARCHAR(500) NULL AFTER original_fullname,
+  ADD COLUMN original_role VARCHAR(50) NULL AFTER original_avatar,
+  ADD INDEX idx_pinned_by_admin (PinnedByAdminID);
+
+-- Media đính kèm bài viết (ảnh / video)
+CREATE TABLE IF NOT EXISTS CommunityPostMedia (
+  MediaID INT AUTO_INCREMENT PRIMARY KEY,
+  PostID INT NOT NULL,
+  MediaType ENUM('image','video') NOT NULL,
+  FilePath VARCHAR(255) NOT NULL,
+  ThumbnailPath VARCHAR(255) DEFAULT NULL,
+  SortOrder INT DEFAULT 0,
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
+  INDEX (PostID),
+  INDEX (MediaType)
 );
 
-CREATE TABLE CommunityPostMedia (
-    MediaID INT AUTO_INCREMENT PRIMARY KEY,
-    PostID INT NOT NULL,
-    MediaType ENUM('image','video') NOT NULL,
-    FilePath VARCHAR(255) NOT NULL,
-    ThumbnailPath VARCHAR(255) DEFAULT NULL,
-    SortOrder INT DEFAULT 0,
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
-    INDEX (PostID)
+-- Reaction cho bài viết
+CREATE TABLE IF NOT EXISTS CommunityReaction (
+  ReactionID INT AUTO_INCREMENT PRIMARY KEY,
+  PostID INT NOT NULL,
+  UserID INT NOT NULL,
+  Type ENUM('like','love','care','haha','wow','sad','angry') NOT NULL DEFAULT 'like',
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  UNIQUE KEY uniq_post_user (PostID, UserID),
+  INDEX (PostID),
+  INDEX (UserID)
 );
 
-CREATE TABLE CommunityReaction (
-    ReactionID INT AUTO_INCREMENT PRIMARY KEY,
-    PostID INT NOT NULL,
-    UserID INT NOT NULL,
-    Type ENUM('like','love','care','wow','sad','angry') NOT NULL DEFAULT 'like',
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
-    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    UNIQUE KEY uniq_post_user (PostID, UserID),
-    INDEX (PostID)
+-- Bình luận
+CREATE TABLE IF NOT EXISTS CommunityComment (
+  CommentID INT AUTO_INCREMENT PRIMARY KEY,
+  PostID INT NOT NULL,
+  UserID INT NOT NULL,
+  ParentCommentID INT DEFAULT NULL,  -- cho reply 1 cấp
+  Content TEXT NOT NULL,
+  Status ENUM('active','hidden','deleted') NOT NULL DEFAULT 'active',
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  FOREIGN KEY (ParentCommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
+  INDEX (PostID),
+  INDEX (UserID),
+  INDEX (ParentCommentID)
 );
 
-CREATE TABLE CommunityComment (
-    CommentID INT AUTO_INCREMENT PRIMARY KEY,
-    PostID INT NOT NULL,
-    UserID INT NOT NULL,
-    ParentCommentID INT DEFAULT NULL,
-    Content TEXT NOT NULL,
-    Status ENUM('active','hidden','deleted') NOT NULL DEFAULT 'active',
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
-    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    FOREIGN KEY (ParentCommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
-    INDEX (PostID)
+ALTER TABLE CommunityComment 
+ADD COLUMN ImageURL VARCHAR(500) DEFAULT NULL AFTER Content,
+ADD COLUMN HasImage TINYINT(1) DEFAULT 0 AFTER ImageURL;
+
+-- Reaction cho bình luận (giống facebook, có thể dùng sau)
+CREATE TABLE IF NOT EXISTS CommunityCommentReaction (
+  ReactionID INT AUTO_INCREMENT PRIMARY KEY,
+  CommentID INT NOT NULL,
+  UserID INT NOT NULL,
+  Type ENUM('like','love','care','haha','wow','sad','angry') NOT NULL DEFAULT 'like',
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
+  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  UNIQUE KEY uniq_comment_user (CommentID, UserID),
+  INDEX (CommentID),
+  INDEX (UserID)
 );
 
-CREATE TABLE CommunityCommentReaction (
-    ReactionID INT AUTO_INCREMENT PRIMARY KEY,
-    CommentID INT NOT NULL,
-    UserID INT NOT NULL,
-    Type ENUM('like','love','care','wow','sad','angry') NOT NULL DEFAULT 'like',
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
-    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    UNIQUE KEY uniq_comment_user (CommentID, UserID)
+-- Theo dõi người dùng (follower/following)
+CREATE TABLE IF NOT EXISTS CommunityFollow (
+  FollowerID INT NOT NULL,
+  FollowingID INT NOT NULL,
+  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (FollowerID, FollowingID),
+  FOREIGN KEY (FollowerID) REFERENCES Users(UserID) ON DELETE CASCADE,
+  FOREIGN KEY (FollowingID) REFERENCES Users(UserID) ON DELETE CASCADE
 );
 
-CREATE TABLE CommunityFollow (
-    FollowerID INT NOT NULL,
-    FollowingID INT NOT NULL,
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (FollowerID, FollowingID),
-    FOREIGN KEY (FollowerID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    FOREIGN KEY (FollowingID) REFERENCES Users(UserID) ON DELETE CASCADE
-);
-
-CREATE TABLE CommunityNotification (
+  -- Thông báo
+  CREATE TABLE CommunityNotification (
     NotificationID INT AUTO_INCREMENT PRIMARY KEY,
-    UserID INT NOT NULL,
-    ActorID INT DEFAULT NULL,
-    Type ENUM('post_reaction','comment','comment_reaction','share','follow') NOT NULL,
+    UserID INT NOT NULL,   
+    ActorID INT DEFAULT NULL, 
+    Type ENUM(
+      'post_reaction',
+      'comment', 
+      'comment_reaction', 
+      'share', 
+      'follow', 
+      'comment_reported',    
+      'comment_deleted',      
+      'user_banned',
+      'post_reported',        -- THÊM
+      'user_warned',          -- THÊM
+      'ban_appeal',
+      'post_pinned',          
+      'post_unpinned'
+    ) NOT NULL,
     PostID INT DEFAULT NULL,
     CommentID INT DEFAULT NULL,
+    Message TEXT DEFAULT NULL,
     IsRead TINYINT(1) NOT NULL DEFAULT 0,
     CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
     FOREIGN KEY (ActorID) REFERENCES Users(UserID) ON DELETE SET NULL,
     FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
     FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
-    INDEX (UserID, IsRead)
+    INDEX (UserID, IsRead),
+    INDEX (PostID),
+    INDEX (CommentID),
+    INDEX (Type)
+  );
+-- Thêm bảng này vào database
+CREATE TABLE IF NOT EXISTS CommunityHiddenComment (
+    HiddenID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,           -- Người dùng ẩn comment
+    CommentID INT NOT NULL,        -- Comment bị ẩn
+    HiddenAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
+    UNIQUE KEY uniq_user_comment (UserID, CommentID),
+    INDEX (UserID),
+    INDEX (CommentID)
 );
-
-CREATE TABLE CommunityReport (
+-- 1. BẢNG BÁO CÁO COMMENT
+CREATE TABLE IF NOT EXISTS CommunityReport (
     ReportID INT AUTO_INCREMENT PRIMARY KEY,
+    CommentID INT NOT NULL,
     ReporterID INT NOT NULL,
-    TargetType ENUM('post','comment') NOT NULL,
-    TargetID INT NOT NULL,
-    Reason VARCHAR(255) DEFAULT NULL,
-    Status ENUM('pending','reviewed','ignored','resolved') NOT NULL DEFAULT 'pending',
+    Reason TEXT NOT NULL,
+    ReportType ENUM('spam', 'abuse', 'inappropriate', 'other') DEFAULT 'other',
+    Status ENUM('pending', 'reviewed', 'dismissed') DEFAULT 'pending',
+    AdminNotes TEXT DEFAULT NULL,
+    ReviewedBy INT DEFAULT NULL,
+    ReviewedAt DATETIME DEFAULT NULL,
     CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    ResolvedBy INT DEFAULT NULL,
-    ResolvedAt DATETIME DEFAULT NULL,
+    FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
     FOREIGN KEY (ReporterID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    FOREIGN KEY (ResolvedBy) REFERENCES Users(UserID) ON DELETE SET NULL,
-    INDEX (TargetType, TargetID)
+    FOREIGN KEY (ReviewedBy) REFERENCES Users(UserID) ON DELETE SET NULL,
+    INDEX (Status),
+    INDEX (CommentID),
+    INDEX (ReporterID)
+);
+-- 2. BẢNG CẤM CHAT USER
+-- ===================================
+-- CẤM NGƯỜI DÙNG VÀ KHIẾU NẠI
+-- ===================================
+CREATE TABLE IF NOT EXISTS UserBan (
+    BanID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    BannedBy INT NOT NULL,
+    Reason TEXT NOT NULL,
+    BanType ENUM('comment_only', 'post_only', 'full_ban') DEFAULT 'comment_only',
+    BanDuration INT NOT NULL DEFAULT 7 COMMENT 'Số ngày bị cấm (0 = vĩnh viễn)',
+    Message TEXT DEFAULT NULL,
+    AppealReason TEXT DEFAULT NULL,
+    AppealStatus ENUM('none', 'pending', 'reviewed', 'approved', 'rejected') DEFAULT 'none',
+    AppealResponse TEXT DEFAULT NULL,
+    AppealSubmittedAt DATETIME DEFAULT NULL,
+    AppealReviewedAt DATETIME DEFAULT NULL,
+    AppealReviewedBy INT DEFAULT NULL,
+    HasAppeal TINYINT(1) DEFAULT 0,
+    Scope ENUM('community', 'chat', 'all') DEFAULT 'community',
+    IsTemporary TINYINT(1) DEFAULT 1,
+    IsActive TINYINT(1) DEFAULT 1,
+    PostID INT DEFAULT NULL,
+    CommentID INT DEFAULT NULL,
+    BannedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    ExpiresAt DATETIME DEFAULT NULL,
+    UnbanAt DATETIME GENERATED ALWAYS AS (
+        CASE 
+            WHEN BanDuration = 0 THEN NULL
+            ELSE DATE_ADD(BannedAt, INTERVAL BanDuration DAY)
+        END
+    ) STORED,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (BannedBy) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (AppealReviewedBy) REFERENCES Users(UserID) ON DELETE SET NULL,
+    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE SET NULL,
+    FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE SET NULL,
+    INDEX (UserID),
+    INDEX (IsActive),
+    INDEX (BanType),
+    INDEX (Scope),
+    INDEX idx_appeal_status (AppealStatus),
+    INDEX idx_has_appeal (HasAppeal)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2. Xóa bảng UserChatBan cũ nếu tồn tại (sau khi đã sao lưu dữ liệu nếu cần)
+DROP TABLE IF EXISTS UserChatBan;
+CREATE TABLE IF NOT EXISTS AdminActionLog (
+    LogID INT AUTO_INCREMENT PRIMARY KEY,
+    AdminID INT NOT NULL,
+    ActionType ENUM('delete_comment', 'ban_user', 'dismiss_report', 'delete_and_ban', 'report_created') NOT NULL,
+    TargetUserID INT DEFAULT NULL,
+    CommentID INT DEFAULT NULL,
+    ReportID INT DEFAULT NULL,
+    Details TEXT,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (AdminID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (TargetUserID) REFERENCES Users(UserID) ON DELETE SET NULL,
+    FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE SET NULL,
+    FOREIGN KEY (ReportID) REFERENCES CommunityReport(ReportID) ON DELETE SET NULL,
+    INDEX (AdminID),
+    INDEX (TargetUserID),
+    INDEX (CreatedAt)
+);
+-- CẬP NHẬT BẢNG AdminActionLog
+  ALTER TABLE AdminActionLog 
+  MODIFY COLUMN ActionType ENUM(
+      'delete_comment', 
+      'ban_user', 
+      'dismiss_report', 
+      'delete_and_ban',
+      'report_created',
+      'delete_post',
+      'hide_post',
+      'lock_post',
+      'unlock_post',
+      'warn_user',
+      'delete_post_report',
+      'dismiss_post_report',
+      'ban_appeal_created',    
+      'ban_appeal_reviewed',
+      'pin_post',       
+      'unpin_post'   
+  ) NOT NULL;
+
+  ALTER TABLE AdminActionLog
+  ADD COLUMN PostID INT DEFAULT NULL AFTER CommentID,
+  ADD FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE SET NULL;
+
+-- Quản lý báo cáo bài viết
+CREATE TABLE IF NOT EXISTS CommunityPostReport (
+    ReportID INT AUTO_INCREMENT PRIMARY KEY,
+    PostID INT NOT NULL,
+    ReporterID INT NOT NULL,
+    Reason TEXT NOT NULL,
+    ReportType ENUM('spam', 'abuse', 'inappropriate', 'copyright', 'other') DEFAULT 'other',
+    Status ENUM('pending', 'reviewed', 'dismissed') DEFAULT 'pending',
+    AdminNotes TEXT DEFAULT NULL,
+    ReviewedBy INT DEFAULT NULL,
+    ReviewedAt DATETIME DEFAULT NULL,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
+    FOREIGN KEY (ReporterID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (ReviewedBy) REFERENCES Users(UserID) ON DELETE SET NULL,
+    UNIQUE KEY uniq_user_post_report (ReporterID, PostID),
+    INDEX (Status),
+    INDEX (PostID),
+    INDEX (ReporterID)
+);
+-- Cảnh cáo người dùng
+CREATE TABLE IF NOT EXISTS UserWarning (
+    WarningID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    AdminID INT NOT NULL,
+    WarningType ENUM('post_violation', 'comment_violation', 'spam', 'inappropriate_content', 'harassment', 'other') NOT NULL,
+    PostID INT DEFAULT NULL,
+    CommentID INT DEFAULT NULL,
+    Reason TEXT NOT NULL,
+    Severity ENUM('low', 'medium', 'high', 'critical') DEFAULT 'medium',
+    IsAcknowledged TINYINT(1) DEFAULT 0,
+    AcknowledgedAt DATETIME DEFAULT NULL,
+    ExpiresAt DATETIME DEFAULT NULL,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (AdminID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE SET NULL,
+    FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE SET NULL,
+    INDEX (UserID),
+    INDEX (IsAcknowledged),
+    INDEX (ExpiresAt)
 );
 
 -- =======================================================================================
