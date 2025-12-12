@@ -4,100 +4,131 @@ ini_set('display_errors', '0');
 require_once '../../../../includes/db.php';
 header('Content-Type: application/json; charset=utf-8');
 session_start();
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-function fail($m, $c = 400) {
-  http_response_code($c);
-  echo json_encode(['success' => false, 'error' => $m], JSON_UNESCAPED_UNICODE);
+// 🟢 HÀM TRẢ VỀ LỖI CHUẨN
+function json_error($message, $code = 400) {
+  http_response_code($code);
+  echo json_encode(['success' => false, 'error' => $message], JSON_UNESCAPED_UNICODE);
   exit;
 }
 
-try {
-  if (!isset($_SESSION['username'])) fail('Chưa đăng nhập', 401);
+// 🟢 HÀM TRẢ VỀ THÀNH CÔNG
+function json_success($data = []) {
+  echo json_encode(array_merge(['success' => true], $data), JSON_UNESCAPED_UNICODE);
+  exit;
+}
 
-  $username = $_SESSION['username'];
-  
-  // Lấy thông tin user
+// 🟢 KIỂM TRA ĐĂNG NHẬP
+if (!isset($_SESSION['username'])) {
+  json_error('Chưa đăng nhập', 401);
+}
+
+$username = $_SESSION['username'];
+$commentId = (int)($_POST['comment_id'] ?? 0);
+
+if ($commentId <= 0) {
+  json_error('Thiếu comment_id', 400);
+}
+
+try {
+  // 🟢 LẤY THÔNG TIN USER HIỆN TẠI
   $stmt = $conn->prepare("SELECT UserID, Role FROM Users WHERE Username = ?");
   $stmt->bind_param("s", $username);
   $stmt->execute();
   $user = $stmt->get_result()->fetch_assoc();
+  $stmt->close();
   
-  if (!$user) fail('Không tìm thấy tài khoản', 404);
+  if (!$user) {
+    json_error('Tài khoản không tồn tại', 404);
+  }
   
   $currentUserId = (int)$user['UserID'];
-  $currentUserRole = $user['Role'] ?? 'user';
-
-  // Lấy comment_id
-  $commentId = isset($_POST['comment_id']) ? (int)$_POST['comment_id'] : 0;
-  if ($commentId <= 0) fail('Thiếu comment_id');
-
-  // Kiểm tra comment
+  $currentUserRole = strtolower(trim($user['Role'] ?? 'user'));
+  
+  // 🟢 LẤY THÔNG TIN COMMENT
   $stmt = $conn->prepare("
-    SELECT c.CommentID, c.UserID, c.PostID, 
-           p.UserID AS PostOwnerID
+    SELECT c.UserID, c.PostID, p.UserID AS PostOwnerID 
     FROM CommunityComment c
     JOIN CommunityPost p ON c.PostID = p.PostID
     WHERE c.CommentID = ?
   ");
+  
   $stmt->bind_param("i", $commentId);
   $stmt->execute();
   $comment = $stmt->get_result()->fetch_assoc();
+  $stmt->close();
   
-  if (!$comment) fail('Bình luận không tồn tại', 404);
-
+  if (!$comment) {
+    json_error('Bình luận không tồn tại', 404);
+  }
+  
   $commentUserId = (int)$comment['UserID'];
   $postId = (int)$comment['PostID'];
   $postOwnerId = (int)$comment['PostOwnerID'];
-
-  // Kiểm tra quyền
+  
+  // 🟢 KIỂM TRA QUYỀN
   $canDelete = false;
   
+  // Quyền xóa:
+  // 1. Chủ comment
   if ($commentUserId === $currentUserId) {
     $canDelete = true;
-  } elseif ($postOwnerId === $currentUserId) {
+  }
+  // 2. Chủ bài viết
+  elseif ($postOwnerId === $currentUserId) {
     $canDelete = true;
-  } elseif ($currentUserRole === 'admin') {
+  }
+  // 3. Admin
+  elseif ($currentUserRole === 'admin') {
     $canDelete = true;
   }
   
   if (!$canDelete) {
-    fail('Bạn không có quyền xóa bình luận này', 403);
+    json_error('Bạn không có quyền xóa bình luận này', 403);
   }
-
-  // XÓA VĨNH VIỄN
-  // 1. Xóa comment
+  
+  // 🟢 XÓA COMMENT
   $stmt = $conn->prepare("DELETE FROM CommunityComment WHERE CommentID = ?");
   $stmt->bind_param("i", $commentId);
-  $stmt->execute();
-
-  // 2. Xóa các reaction của comment (nếu có bảng này)
+  
+  if (!$stmt->execute()) {
+    throw new Exception('Không thể xóa bình luận');
+  }
+  $stmt->close();
+  
+  // 🟢 XÓA REACTION (NẾU CÓ)
   $stmt = $conn->prepare("DELETE FROM CommunityCommentReaction WHERE CommentID = ?");
-  $stmt->bind_param("i", $commentId);
-  $stmt->execute();
-
-  // 3. Cập nhật số lượng comment của bài viết
-  $stmt = $conn->prepare("SELECT COUNT(*) AS Cnt FROM CommunityComment WHERE PostID = ?");
+  if ($stmt) {
+    $stmt->bind_param("i", $commentId);
+    $stmt->execute();
+    $stmt->close();
+  }
+  
+  // 🟢 CẬP NHẬT SỐ LƯỢNG COMMENT
+  $stmt = $conn->prepare("SELECT COUNT(*) AS total FROM CommunityComment WHERE PostID = ?");
   $stmt->bind_param("i", $postId);
   $stmt->execute();
-  $row = $stmt->get_result()->fetch_assoc();
-  $totalComments = (int)($row['Cnt'] ?? 0);
-
-  $updateStmt = $conn->prepare("UPDATE CommunityPost SET CommentCount = ? WHERE PostID = ?");
-  $updateStmt->bind_param("ii", $totalComments, $postId);
-  $updateStmt->execute();
-
-  // 4. Trả kết quả
-  echo json_encode([
-    'success' => true,
+  $result = $stmt->get_result();
+  $row = $result->fetch_assoc();
+  $totalComments = (int)$row['total'];
+  $stmt->close();
+  
+  $stmt = $conn->prepare("UPDATE CommunityPost SET CommentCount = ? WHERE PostID = ?");
+  $stmt->bind_param("ii", $totalComments, $postId);
+  $stmt->execute();
+  $stmt->close();
+  
+  // 🟢 TRẢ KẾT QUẢ
+  json_success([
     'message' => 'Đã xóa bình luận thành công',
     'post_id' => $postId,
+    'comment_id' => $commentId,
     'total_comments' => $totalComments,
-    'comment_id' => $commentId
-  ], JSON_UNESCAPED_UNICODE);
-
-} catch (Throwable $e) {
+    'deleted_by_admin' => ($currentUserRole === 'admin')
+  ]);
+  
+} catch (Exception $e) {
   error_log("Delete comment error: " . $e->getMessage());
-  fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
+  json_error('Lỗi hệ thống: ' . $e->getMessage(), 500);
 }
 ?>

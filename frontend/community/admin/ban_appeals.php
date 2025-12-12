@@ -1,4 +1,3 @@
-[file content begin]
 <?php
 // /HeThongChamSocCaKoi/frontend/community/admin/ban_appeals.php
 require_once '../../../includes/auth.php';
@@ -10,7 +9,7 @@ if ($_SESSION['role'] !== 'Admin') {
     exit;
 }
 
-$pageTitle = "Quản lý khiếu nại lệnh cấm";
+$pageTitle = "Xử lý khiếu nại lệnh cộng đồng";
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -423,529 +422,614 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
         }
         
         /* ============ MODAL HORIZONTAL LAYOUT - FIX ============ */
-#appeal-modal {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.7);
-    z-index: 10000;
-    overflow-y: auto; /* THÊM DÒNG NÀY */
-}
+        #appeal-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 10000;
+            overflow-y: auto;
+        }
 
-#appeal-modal .modal-content {
-    position: relative; /* THAY ĐỔI TỪ absolute SANG relative */
-    width: 95%;
-    max-width: 1400px;
-    min-height: 600px; /* THÊM MIN HEIGHT */
-    max-height: 90vh; /* GIỚI HẠN CHIỀU CAO */
-    background: white;
-    border-radius: 20px;
-    overflow: hidden;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-    display: flex;
-    flex-direction: column;
-    margin: 30px auto; /* CANH GIỮA VÀ CÓ KHOẢNG CÁCH TRÊN DƯỚI */
-}
+        #appeal-modal .modal-content {
+            position: relative;
+            width: 95%;
+            max-width: 1400px;
+            min-height: 600px;
+            max-height: 90vh;
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            margin: 30px auto;
+        }
 
-/* Header - FIXED */
-#appeal-modal .modal-header {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-    color: white;
-    padding: 20px 30px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-shrink: 0;
-    border-bottom: 3px solid rgba(255,255,255,0.1);
-    position: sticky;
-    top: 0;
-    z-index: 10;
-}
+        /* Header - FIXED */
+        #appeal-modal .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+            border-bottom: 3px solid rgba(255,255,255,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
 
-#appeal-modal .modal-header h2 {
-    margin: 0;
-    font-size: 22px;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
+        #appeal-modal .modal-header h2 {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
 
-#appeal-modal .modal-close-btn {
-    background: rgba(255, 255, 255, 0.2);
-    border: none;
-    font-size: 30px;
-    cursor: pointer;
-    color: white;
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    transition: all 0.3s;
-}
+        #appeal-modal .modal-close-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            font-size: 30px;
+            cursor: pointer;
+            color: white;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.3s;
+        }
 
-#appeal-modal .modal-close-btn:hover {
-    background: rgba(255, 255, 255, 0.3);
-    transform: rotate(90deg);
-}
+        #appeal-modal .modal-close-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: rotate(90deg);
+        }
 
-/* Body - SCROLLABLE HORIZONTAL LAYOUT */
-#appeal-modal .modal-body {
-    flex: 1;
-    padding: 0;
-    overflow: hidden;
-    display: flex;
-    min-height: 400px; /* THÊM MIN HEIGHT */
-}
+        /* Body - SCROLLABLE HORIZONTAL LAYOUT */
+        #appeal-modal .modal-body {
+            flex: 1;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            min-height: 400px;
+        }
 
-/* LEFT PANEL - User Info */
-#appeal-modal .modal-left-panel {
-    width: 35%;
-    background: #f8f9fa;
-    border-right: 2px solid #e9ecef;
-    overflow-y: auto;
-    padding: 25px;
-    min-height: 100%; /* ĐẢM BẢO CHIỀU CAO */
-}
+        /* LEFT PANEL - User Info */
+        #appeal-modal .modal-left-panel {
+            width: 35%;
+            background: #f8f9fa;
+            border-right: 2px solid #e9ecef;
+            overflow-y: auto;
+            padding: 25px;
+            min-height: 100%;
+        }
 
-/* RIGHT PANEL - Ban Details */
-#appeal-modal .modal-right-panel {
-    width: 65%;
-    overflow-y: auto;
-    padding: 25px;
-    min-height: 100%; /* ĐẢM BẢO CHIỀU CAO */
-}
+        /* RIGHT PANEL - Ban Details */
+        #appeal-modal .modal-right-panel {
+            width: 65%;
+            overflow-y: auto;
+            padding: 25px;
+            min-height: 100%;
+        }
 
-/* User Card Compact */
-#appeal-modal .user-card-compact {
-    background: white;
-    border-radius: 15px;
-    padding: 25px;
-    text-align: center;
-    box-shadow: 0 5px 20px rgba(0,0,0,0.08);
-    margin-bottom: 25px;
-    min-height: 300px; /* THÊM MIN HEIGHT */
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-}
+        /* User Card Compact */
+        #appeal-modal .user-card-compact {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+            margin-bottom: 25px;
+            min-height: 300px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
 
-#appeal-modal .user-avatar-large {
-    width: 120px;
-    height: 120px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 5px solid #667eea;
-    background: white;
-    margin: 0 auto 20px;
-    box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
-}
+        #appeal-modal .user-avatar-large {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 5px solid #667eea;
+            background: white;
+            margin: 0 auto 20px;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.3);
+        }
 
-#appeal-modal .user-name-large {
-    font-size: 28px;
-    font-weight: 800;
-    color: #333;
-    margin-bottom: 5px;
-    word-break: break-word;
-}
+        #appeal-modal .user-name-large {
+            font-size: 28px;
+            font-weight: 800;
+            color: #333;
+            margin-bottom: 5px;
+            word-break: break-word;
+        }
 
-#appeal-modal .user-username-large {
-    font-size: 18px;
-    color: #667eea;
-    font-weight: 600;
-    margin-bottom: 20px;
-    word-break: break-word;
-}
+        #appeal-modal .user-username-large {
+            font-size: 18px;
+            color: #667eea;
+            font-weight: 600;
+            margin-bottom: 20px;
+            word-break: break-word;
+        }
 
-/* Meta Grid Compact */
-#appeal-modal .meta-grid-compact {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 15px;
-    margin-top: 20px;
-    flex: 1;
-}
+        /* Meta Grid Compact */
+        #appeal-modal .meta-grid-compact {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+            margin-top: 20px;
+            flex: 1;
+        }
 
-#appeal-modal .meta-item-compact {
-    background: white;
-    padding: 15px;
-    border-radius: 10px;
-    border-left: 4px solid #667eea;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.05);
-    text-align: left;
-}
+        #appeal-modal .meta-item-compact {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.05);
+            text-align: left;
+        }
 
-#appeal-modal .meta-label-compact {
-    font-size: 12px;
-    color: #888;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    font-weight: 700;
-    margin-bottom: 5px;
-}
+        #appeal-modal .meta-label-compact {
+            font-size: 12px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
 
-#appeal-modal .meta-value-compact {
-    font-size: 16px;
-    font-weight: 700;
-    color: #333;
-    word-break: break-word;
-}
+        #appeal-modal .meta-value-compact {
+            font-size: 16px;
+            font-weight: 700;
+            color: #333;
+            word-break: break-word;
+        }
 
-/* Ban Info Card */
-#appeal-modal .ban-card-compact {
-    background: white;
-    border-radius: 15px;
-    padding: 25px;
-    margin-bottom: 25px;
-    border: 2px solid #e3e9ff;
-    box-shadow: 0 8px 30px rgba(102, 126, 234, 0.1);
-    min-height: 300px; /* THÊM MIN HEIGHT */
-}
+        /* Ban Info Card */
+        #appeal-modal .ban-card-compact {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 2px solid #e3e9ff;
+            box-shadow: 0 8px 30px rgba(102, 126, 234, 0.1);
+            min-height: 300px;
+        }
 
-#appeal-modal .ban-header-compact {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    flex-wrap: wrap;
-    gap: 15px;
-}
+        #appeal-modal .ban-header-compact {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
 
-#appeal-modal .ban-title-compact {
-    font-size: 24px;
-    font-weight: 800;
-    color: #333;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    word-break: break-word;
-}
+        #appeal-modal .ban-title-compact {
+            font-size: 24px;
+            font-weight: 800;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            word-break: break-word;
+        }
 
-/* Status Grid */
-#appeal-modal .status-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 15px;
-    margin: 20px 0;
-}
+        /* Status Grid */
+        #appeal-modal .status-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin: 20px 0;
+        }
 
-#appeal-modal .status-item {
-    background: white;
-    padding: 15px;
-    border-radius: 10px;
-    text-align: center;
-    border: 2px solid #e9ecef;
-    min-height: 60px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-}
+        #appeal-modal .status-item {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            border: 2px solid #e9ecef;
+            min-height: 60px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
 
-#appeal-modal .status-label {
-    font-size: 12px;
-    color: #888;
-    text-transform: uppercase;
-    font-weight: 700;
-    margin-bottom: 5px;
-}
+        #appeal-modal .status-label {
+            font-size: 12px;
+            color: #888;
+            text-transform: uppercase;
+            font-weight: 700;
+            margin-bottom: 5px;
+        }
 
-#appeal-modal .status-value {
-    font-size: 16px; /* GIẢM XUỐNG ĐỂ VỪA */
-    font-weight: 800;
-    color: #333;
-    word-break: break-word;
-}
+        #appeal-modal .status-value {
+            font-size: 16px;
+            font-weight: 800;
+            color: #333;
+            word-break: break-word;
+        }
 
-/* Reason Box Compact */
-#appeal-modal .reason-box-compact {
-    background: #ffebee;
-    padding: 20px;
-    border-radius: 10px;
-    border-left: 5px solid #f44336;
-    margin: 20px 0;
-}
+        /* Reason Box Compact */
+        #appeal-modal .reason-box-compact {
+            background: #ffebee;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 5px solid #f44336;
+            margin: 20px 0;
+        }
 
-#appeal-modal .reason-title-compact {
-    font-size: 16px;
-    font-weight: 700;
-    color: #d32f2f;
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
+        #appeal-modal .reason-title-compact {
+            font-size: 16px;
+            font-weight: 700;
+            color: #d32f2f;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
 
-#appeal-modal .reason-text-compact {
-    font-size: 14px;
-    line-height: 1.6;
-    color: #333;
-    padding: 15px;
-    background: white;
-    border-radius: 8px;
-    border: 1px solid #ffcdd2;
-    max-height: 150px;
-    overflow-y: auto;
-}
+        #appeal-modal .reason-text-compact {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #333;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #ffcdd2;
+            max-height: 150px;
+            overflow-y: auto;
+        }
 
-/* Content Sections */
-#appeal-modal .content-section {
-    margin: 25px 0;
-    padding: 20px;
-    border-radius: 10px;
-    background: #f8f9fa;
-    min-height: 150px;
-}
+        /* Content Sections */
+        #appeal-modal .content-section {
+            margin: 25px 0;
+            padding: 20px;
+            border-radius: 10px;
+            background: #f8f9fa;
+            min-height: 150px;
+        }
 
-#appeal-modal .section-title-compact {
-    font-size: 18px;
-    font-weight: 700;
-    color: #333;
-    margin-bottom: 15px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-bottom: 10px;
-    border-bottom: 2px solid #e9ecef;
-}
+        #appeal-modal .section-title-compact {
+            font-size: 18px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e9ecef;
+        }
 
-#appeal-modal .content-box-compact {
-    background: white;
-    padding: 20px;
-    border-radius: 8px;
-    border: 1px solid #e9ecef;
-    max-height: 150px; /* GIẢM XUỐNG */
-    overflow-y: auto;
-    font-size: 14px;
-    line-height: 1.6;
-    min-height: 80px;
-}
+        #appeal-modal .content-box-compact {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+            max-height: 150px;
+            overflow-y: auto;
+            font-size: 14px;
+            line-height: 1.6;
+            min-height: 80px;
+        }
 
-/* Footer Compact */
-#appeal-modal .modal-footer {
-    padding: 20px 30px;
-    background: #f8f9fa;
-    border-top: 2px solid #e9ecef;
-    display: flex;
-    gap: 15px;
-    justify-content: flex-end;
-    flex-shrink: 0;
-    flex-wrap: wrap; /* THÊM DÒNG NÀY */
-}
+        /* Footer Compact */
+        #appeal-modal .modal-footer {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-top: 2px solid #e9ecef;
+            display: flex;
+            gap: 15px;
+            justify-content: flex-end;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+        }
 
-#appeal-modal .btn-modal-compact {
-    padding: 12px 25px;
-    border: none;
-    border-radius: 10px;
-    cursor: pointer;
-    font-weight: 700;
-    font-size: 14px;
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    transition: all 0.3s;
-    min-width: 150px;
-    justify-content: center;
-    white-space: nowrap; /* KHÔNG XUỐNG DÒNG */
-}
+        #appeal-modal .btn-modal-compact {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 14px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+            min-width: 150px;
+            justify-content: center;
+            white-space: nowrap;
+        }
 
-#appeal-modal .btn-modal-compact:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 20px rgba(0,0,0,0.2);
-}
+        #appeal-modal .btn-modal-compact:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
 
-/* Button Colors */
-#appeal-modal .btn-approve-xl {
-    background: linear-gradient(135deg, #4caf50, #2e7d32);
-    color: white;
-}
+        /* Button Colors */
+        #appeal-modal .btn-approve-xl {
+            background: linear-gradient(135deg, #4caf50, #2e7d32);
+            color: white;
+        }
 
-#appeal-modal .btn-reject-xl {
-    background: linear-gradient(135deg, #f44336, #c62828);
-    color: white;
-}
+        #appeal-modal .btn-reject-xl {
+            background: linear-gradient(135deg, #f44336, #c62828);
+            color: white;
+        }
 
-#appeal-modal .btn-unban-xl {
-    background: linear-gradient(135deg, #ff9800, #ff5722);
-    color: white;
-}
+        #appeal-modal .btn-unban-xl {
+            background: linear-gradient(135deg, #ff9800, #ff5722);
+            color: white;
+        }
 
-#appeal-modal .btn-close-xl {
-    background: #555;
-    color: white;
-}
+        #appeal-modal .btn-close-xl {
+            background: #555;
+            color: white;
+        }
 
-/* Timeline Compact */
-#appeal-modal .timeline-compact {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 20px 0;
-    padding: 15px;
-    background: #f8f9fa;
-    border-radius: 10px;
-    flex-wrap: wrap; /* THÊM DÒNG NÀY */
-    gap: 10px; /* THÊM KHOẢNG CÁCH */
-}
+        /* Timeline Compact */
+        #appeal-modal .timeline-compact {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
 
-#appeal-modal .timeline-item {
-    text-align: center;
-    flex: 1;
-    min-width: 100px;
-}
+        #appeal-modal .timeline-item {
+            text-align: center;
+            flex: 1;
+            min-width: 100px;
+        }
 
-#appeal-modal .timeline-arrow {
-    font-size: 24px;
-    color: #667eea;
-}
+        #appeal-modal .timeline-arrow {
+            font-size: 24px;
+            color: #667eea;
+        }
 
-/* Responsive */
-@media (max-width: 1200px) {
-    #appeal-modal .modal-content {
-        width: 98%;
-        margin: 20px auto;
-    }
-    
-    #appeal-modal .modal-left-panel {
-        width: 40%;
-    }
-    
-    #appeal-modal .modal-right-panel {
-        width: 60%;
-    }
-}
+        /* Responsive */
+        @media (max-width: 1200px) {
+            #appeal-modal .modal-content {
+                width: 98%;
+                margin: 20px auto;
+            }
+            
+            #appeal-modal .modal-left-panel {
+                width: 40%;
+            }
+            
+            #appeal-modal .modal-right-panel {
+                width: 60%;
+            }
+        }
 
-@media (max-width: 992px) {
-    #appeal-modal .modal-body {
-        flex-direction: column;
-    }
-    
-    #appeal-modal .modal-left-panel,
-    #appeal-modal .modal-right-panel {
-        width: 100%;
-        border-right: none;
-        border-bottom: 2px solid #e9ecef;
-        min-height: auto;
-    }
-    
-    #appeal-modal .modal-left-panel {
-        max-height: 50vh;
-        overflow-y: auto;
-    }
-    
-    #appeal-modal .modal-right-panel {
-        max-height: 50vh;
-        overflow-y: auto;
-    }
-    
-    /* Điều chỉnh nút quay lại cho tablet */
-    .back-to-index-btn {
-        top: 80px;
-        left: 15px;
-        padding: 10px 20px;
-        font-size: 14px;
-    }
-}
+        @media (max-width: 992px) {
+            #appeal-modal .modal-body {
+                flex-direction: column;
+            }
+            
+            #appeal-modal .modal-left-panel,
+            #appeal-modal .modal-right-panel {
+                width: 100%;
+                border-right: none;
+                border-bottom: 2px solid #e9ecef;
+                min-height: auto;
+            }
+            
+            #appeal-modal .modal-left-panel {
+                max-height: 50vh;
+                overflow-y: auto;
+            }
+            
+            #appeal-modal .modal-right-panel {
+                max-height: 50vh;
+                overflow-y: auto;
+            }
+            
+            /* Điều chỉnh nút quay lại cho tablet */
+            .back-to-index-btn {
+                top: 80px;
+                left: 15px;
+                padding: 10px 20px;
+                font-size: 14px;
+            }
+        }
 
-@media (max-width: 768px) {
-    #appeal-modal .modal-header h2 {
-        font-size: 18px;
-        flex-wrap: wrap;
-    }
-    
-    #appeal-modal .modal-header {
-        padding: 15px 20px;
-        flex-direction: column;
-        gap: 15px;
-        text-align: center;
-    }
-    
-    #appeal-modal .modal-close-btn {
-        position: absolute;
-        top: 15px;
-        right: 15px;
-    }
-    
-    #appeal-modal .modal-body {
-        padding: 0;
-    }
-    
-    #appeal-modal .modal-left-panel,
-    #appeal-modal .modal-right-panel {
-        padding: 20px;
-    }
-    
-    #appeal-modal .user-avatar-large {
-        width: 80px;
-        height: 80px;
-    }
-    
-    #appeal-modal .user-name-large {
-        font-size: 22px;
-    }
-    
-    #appeal-modal .user-username-large {
-        font-size: 16px;
-    }
-    
-    #appeal-modal .status-grid {
-        grid-template-columns: 1fr;
-    }
-    
-    #appeal-modal .modal-footer {
-        flex-direction: column;
-        padding: 15px;
-        gap: 10px;
-    }
-    
-    #appeal-modal .btn-modal-compact {
-        width: 100%;
-        min-width: 100%;
-    }
-    
-    #appeal-modal .timeline-compact {
-        flex-direction: column;
-        gap: 15px;
-    }
-    
-    #appeal-modal .timeline-arrow {
-        transform: rotate(90deg);
-    }
-    
-    /* Điều chỉnh nút quay lại cho mobile */
-    .back-to-index-btn {
-        top: 70px;
-        left: 10px;
-        padding: 8px 15px;
-        font-size: 13px;
-        border-radius: 25px;
-    }
-    
-    .back-to-index-btn .material-icons {
-        font-size: 16px;
-    }
-    
-    .appeals-header {
-        padding: 20px;
-        flex-direction: column;
-        gap: 20px;
-        text-align: center;
-    }
-    
-    .appeals-header h1 {
-        font-size: 22px;
-    }
-    
-    .appeal-stats {
-        width: 100%;
-        justify-content: center;
-        flex-wrap: wrap;
-    }
-}
+        @media (max-width: 768px) {
+            #appeal-modal .modal-header h2 {
+                font-size: 18px;
+                flex-wrap: wrap;
+            }
+            
+            #appeal-modal .modal-header {
+                padding: 15px 20px;
+                flex-direction: column;
+                gap: 15px;
+                text-align: center;
+            }
+            
+            #appeal-modal .modal-close-btn {
+                position: absolute;
+                top: 15px;
+                right: 15px;
+            }
+            
+            #appeal-modal .modal-body {
+                padding: 0;
+            }
+            
+            #appeal-modal .modal-left-panel,
+            #appeal-modal .modal-right-panel {
+                padding: 20px;
+            }
+            
+            #appeal-modal .user-avatar-large {
+                width: 80px;
+                height: 80px;
+            }
+            
+            #appeal-modal .user-name-large {
+                font-size: 22px;
+            }
+            
+            #appeal-modal .user-username-large {
+                font-size: 16px;
+            }
+            
+            #appeal-modal .status-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            #appeal-modal .modal-footer {
+                flex-direction: column;
+                padding: 15px;
+                gap: 10px;
+            }
+            
+            #appeal-modal .btn-modal-compact {
+                width: 100%;
+                min-width: 100%;
+            }
+            
+            #appeal-modal .timeline-compact {
+                flex-direction: column;
+                gap: 15px;
+            }
+            
+            #appeal-modal .timeline-arrow {
+                transform: rotate(90deg);
+            }
+            
+            /* Điều chỉnh nút quay lại cho mobile */
+            .back-to-index-btn {
+                top: 70px;
+                left: 10px;
+                padding: 8px 15px;
+                font-size: 13px;
+                border-radius: 25px;
+            }
+            
+            .back-to-index-btn .material-icons {
+                font-size: 16px;
+            }
+            
+            .appeals-header {
+                padding: 20px;
+                flex-direction: column;
+                gap: 20px;
+                text-align: center;
+            }
+            
+            .appeals-header h1 {
+                font-size: 22px;
+            }
+            
+            .appeal-stats {
+                width: 100%;
+                justify-content: center;
+                flex-wrap: wrap;
+            }
+        }
+
+        /* Toast Notification Styles */
+        .toast-notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 10000;
+            background: white;
+            border-radius: 10px;
+            padding: 15px 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            max-width: 400px;
+            transform: translateX(120%);
+            transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            border-left: 5px solid;
+        }
+
+        .toast-notification.show {
+            transform: translateX(0);
+        }
+
+        .toast-success {
+            border-left-color: #4caf50;
+            background: #f1f8e9;
+        }
+
+        .toast-error {
+            border-left-color: #f44336;
+            background: #ffebee;
+        }
+
+        .toast-info {
+            border-left-color: #2196f3;
+            background: #e3f2fd;
+        }
+
+        .toast-icon {
+            font-size: 24px;
+        }
+
+        .toast-success .toast-icon {
+            color: #4caf50;
+        }
+
+        .toast-error .toast-icon {
+            color: #f44336;
+        }
+
+        .toast-info .toast-icon {
+            color: #2196f3;
+        }
+
+        .toast-content {
+            flex: 1;
+        }
+
+        .toast-title {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 3px;
+            color: #333;
+        }
+
+        .toast-message {
+            font-size: 13px;
+            color: #666;
+            line-height: 1.4;
+        }
+
+        .toast-close {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: #999;
+            padding: 0;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
     </style>
 </head>
 <body>
@@ -954,14 +1038,14 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
     <!-- NÚT QUAY LẠI TRANG INDEX -->
     <a href="../index.php" class="back-to-index-btn">
         <span class="material-icons">arrow_back</span>
-        Quay lại Trang chủ
+        Về Trang Cộng Đồng
     </a>
     
     <div class="appeals-container">
         <div class="appeals-header">
             <h1>
                 <span class="material-icons">gavel</span>
-                Quản lý khiếu nại lệnh cấm
+                Xử lý khiếu nại cộng đồng
             </h1>
             <div class="appeal-stats">
                 <div class="stat-item">
@@ -1047,11 +1131,63 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
             <!-- Nội dung modal sẽ được load bằng JS -->
         </div>
     </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container"></div>
     
     <script>
         // Biến global
         const BASE_URL = window.BASE_URL || '/HeThongChamSocCaKoi';
         let currentFilter = 'all';
+        
+        // Toast Notification System
+        function showToast(title, message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toastId = 'toast-' + Date.now();
+            
+            const toast = document.createElement('div');
+            toast.className = `toast-notification toast-${type}`;
+            toast.id = toastId;
+            
+            const icons = {
+                success: 'check_circle',
+                error: 'error',
+                info: 'info'
+            };
+            
+            toast.innerHTML = `
+                <span class="material-icons toast-icon">${icons[type]}</span>
+                <div class="toast-content">
+                    <div class="toast-title">${title}</div>
+                    <div class="toast-message">${message}</div>
+                </div>
+                <button class="toast-close" onclick="removeToast('${toastId}')">
+                    <span class="material-icons">close</span>
+                </button>
+            `;
+            
+            container.appendChild(toast);
+            
+            // Show animation
+            setTimeout(() => {
+                toast.classList.add('show');
+            }, 10);
+            
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                removeToast(toastId);
+            }, 5000);
+        }
+        
+        function removeToast(toastId) {
+            const toast = document.getElementById(toastId);
+            if (toast) {
+                toast.classList.remove('show');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }
+        }
         
         // Load danh sách khiếu nại
         async function loadAppeals(filter = 'all') {
@@ -1072,40 +1208,20 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
                     </tr>
                 `;
                 
-                console.log('=== DEBUG: Fetching appeals from API ===');
                 const response = await fetch(`${BASE_URL}/backend/api/community/admin/get_all_appeals.php?filter=${filter}`);
-                console.log('API Response status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error('Lỗi kết nối đến máy chủ');
+                }
                 
                 const data = await response.json();
-                console.log('=== DEBUG: Full API Response ===', data);
                 
                 if (data.success && data.data && data.data.length > 0) {
-                    console.log('=== DEBUG: User Data from API ===');
-                    data.data.forEach((appeal, index) => {
-                        console.log(`User ${index + 1}:`, {
-                            BanID: appeal.BanID,
-                            UserID: appeal.UserID,
-                            UserFullName: appeal.UserFullName,
-                            UserUsername: appeal.UserUsername,
-                            UserEmail: appeal.UserEmail,
-                            UserAvatar: appeal.UserAvatar,
-                            'Type of UserFullName': typeof appeal.UserFullName,
-                            'Is UserFullName empty?': !appeal.UserFullName,
-                            'UserFullName value': `"${appeal.UserFullName}"`
-                        });
-                    });
-                    
                     // Cập nhật thống kê
                     updateStats(data.data);
                     
                     // Render bảng
                     tbody.innerHTML = data.data.map(appeal => {
-                        // Debug từng user
-                        console.log(`Rendering user ${appeal.UserID}:`, {
-                            name: appeal.UserFullName,
-                            username: appeal.UserUsername
-                        });
-                        
                         return `
                         <tr data-ban-id="${appeal.BanID}" data-status="${appeal.AppealStatus}">
                             <td>
@@ -1191,7 +1307,6 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
                     noAppealsMsg.style.display = 'none';
                     
                 } else {
-                    console.log('No appeals data or empty array');
                     tbody.innerHTML = '';
                     tbody.style.display = 'none';
                     noAppealsMsg.style.display = 'block';
@@ -1200,25 +1315,33 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
                 
             } catch (error) {
                 console.error('Error loading appeals:', error);
-                alert('Lỗi tải danh sách khiếu nại: ' + error.message);
+                showToast('Lỗi tải dữ liệu', 'Không thể tải danh sách khiếu nại. Vui lòng thử lại sau.', 'error');
+                
+                // Hiển thị thông báo lỗi trong bảng
+                const tbody = document.getElementById('appeals-tbody');
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" style="text-align: center; padding: 40px; color: #f44336;">
+                            <span class="material-icons" style="font-size: 48px; margin-bottom: 15px; display: block;">error</span>
+                            <h3>Lỗi kết nối</h3>
+                            <p>Không thể tải danh sách khiếu nại. Vui lòng kiểm tra kết nối và thử lại.</p>
+                            <button onclick="loadAppeals(currentFilter)" style="margin-top: 15px; padding: 10px 20px; background: #2196f3; color: white; border: none; border-radius: 5px; cursor: pointer;">
+                                <span class="material-icons" style="vertical-align: middle; margin-right: 5px;">refresh</span>
+                                Thử lại
+                            </button>
+                        </td>
+                    </tr>
+                `;
             }
         }
         
         // Hàm lấy tên hiển thị
         function getDisplayName(appeal) {
-            // Ưu tiên UserFullName, nếu không có thì dùng UserUsername
             let displayName = appeal.UserFullName || appeal.UserUsername || 'Người dùng';
             
-            // Nếu tên là 'Người dùng' hoặc trống, thử dùng username
             if (!displayName || displayName === 'Người dùng' || displayName === 'NULL' || displayName === 'null') {
                 displayName = appeal.UserUsername || `User #${appeal.UserID}`;
             }
-            
-            console.log(`getDisplayName for user ${appeal.UserID}:`, {
-                UserFullName: appeal.UserFullName,
-                UserUsername: appeal.UserUsername,
-                result: displayName
-            });
             
             return displayName;
         }
@@ -1235,10 +1358,10 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
             document.getElementById('approved-count').textContent = approved;
             document.getElementById('rejected-count').textContent = rejected;
         }
+        
         // Xem chi tiết khiếu nại
         async function viewAppealDetail(banId) {
             try {
-                console.log(`Fetching appeal detail for ban ID: ${banId}`);
                 const response = await fetch(`${BASE_URL}/backend/api/community/admin/get_appeal.php?ban_id=${banId}`);
                 const data = await response.json();
                 
@@ -1468,11 +1591,11 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
                     document.getElementById('appeal-modal').style.display = 'block';
                     
                 } else {
-                    alert('Không thể tải chi tiết khiếu nại: ' + (data.error || 'Lỗi không xác định'));
+                    showToast('Lỗi tải dữ liệu', 'Không thể tải chi tiết khiếu nại. Vui lòng thử lại.', 'error');
                 }
             } catch (error) {
                 console.error('Error loading appeal detail:', error);
-                alert('Lỗi tải chi tiết khiếu nại: ' + error.message);
+                showToast('Lỗi kết nối', 'Không thể kết nối đến máy chủ để tải chi tiết.', 'error');
             }
         }
 
@@ -1488,16 +1611,14 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
         
         // Xử lý khiếu nại
         async function processAppeal(banId, action) {
-        const actionText = action === 'approve' ? 'duyệt' : 'từ chối';
-        
-        if (!confirm(`Bạn có chắc muốn ${actionText} khiếu nại #${banId}?`)) {
-            return;
-        }
-        
+            const actionText = action === 'approve' ? 'duyệt' : 'từ chối';
+            const actionTitle = action === 'approve' ? 'DUYỆT' : 'TỪ CHỐI';
+            
+            if (!confirm(`Bạn có chắc muốn ${actionText} khiếu nại #${banId}?`)) {
+                return;
+            }
+            
             try {
-                console.log(`=== PROCESS APPEAL ===`);
-                console.log(`Ban ID: ${banId}, Action: ${action}`);
-                
                 const response = await fetch(`${BASE_URL}/backend/api/community/admin/process_appeal.php`, {
                     method: 'POST',
                     headers: {
@@ -1506,81 +1627,72 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
                     body: `ban_id=${banId}&action=${action}`
                 });
                 
-                console.log('Response status:', response.status);
-                console.log('Response headers:', response.headers);
-                
                 const text = await response.text();
-                console.log('Raw response:', text);
-                
                 let data;
+                
                 try {
                     data = JSON.parse(text);
                 } catch (e) {
-                    console.error('JSON parse error:', e);
-                    alert('❌ Lỗi định dạng phản hồi từ máy chủ');
+                    showToast('Lỗi hệ thống', 'Phản hồi từ máy chủ không đúng định dạng.', 'error');
                     return;
                 }
                 
-                console.log('Parsed data:', data);
-                
                 if (data.success) {
-                    alert(`✅ Đã ${actionText} khiếu nại thành công`);
+                    const successMessage = action === 'approve' 
+                        ? `Đã duyệt khiếu nại #${banId} thành công. Người dùng đã được mở chặn.` 
+                        : `Đã từ chối khiếu nại #${banId} thành công.`;
+                    
+                    showToast(`✅ ${actionTitle} THÀNH CÔNG`, successMessage, 'success');
                     closeModal();
                     loadAppeals(currentFilter);
                 } else {
-                    alert(`❌ Lỗi: ${data.error || 'Không thể xử lý'}`);
+                    const errorMessage = data.error || 'Không thể xử lý yêu cầu. Vui lòng thử lại sau.';
+                    showToast('❌ LỖI XỬ LÝ', errorMessage, 'error');
                 }
             } catch (error) {
                 console.error('Network error:', error);
-                alert('❌ Lỗi kết nối: ' + error.message);
+                showToast('❌ LỖI KẾT NỐI', 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.', 'error');
             }
         }
         
         // Xóa lệnh cấm
-       async function removeBan(banId) {
-        if (!confirm('Bạn có chắc muốn mở chặn ngay lập tức? Lệnh cấm sẽ được vô hiệu hóa ngay.')) {
-            return;
-        }
-        
-        try {
-            console.log(`=== REMOVE BAN ===`);
-            console.log(`Ban ID: ${banId}`);
-            
-            const response = await fetch(`${BASE_URL}/backend/api/community/admin/remove_ban.php`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: `ban_id=${banId}`
-            });
-            
-            console.log('Response status:', response.status);
-            const text = await response.text();
-            console.log('Raw response:', text);
-            
-            let data;
-            try {
-                data = JSON.parse(text);
-            } catch (e) {
-                console.error('JSON parse error:', e);
-                alert('❌ Lỗi định dạng phản hồi từ máy chủ');
+        async function removeBan(banId) {
+            if (!confirm('Bạn có chắc muốn mở chặn ngay lập tức? Lệnh cấm sẽ được vô hiệu hóa ngay.')) {
                 return;
             }
             
-            console.log('Parsed data:', data);
-            
-            if (data.success) {
-                alert('✅ Đã mở chặn thành công');
-                closeModal();
-                loadAppeals(currentFilter);
-            } else {
-                alert(`❌ Lỗi: ${data.error || 'Không thể mở chặn'}`);
+            try {
+                const response = await fetch(`${BASE_URL}/backend/api/community/admin/remove_ban.php`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    body: `ban_id=${banId}`
+                });
+                
+                const text = await response.text();
+                let data;
+                
+                try {
+                    data = JSON.parse(text);
+                } catch (e) {
+                    showToast('Lỗi hệ thống', 'Phản hồi từ máy chủ không đúng định dạng.', 'error');
+                    return;
+                }
+                
+                if (data.success) {
+                    showToast('✅ MỞ CHẶN THÀNH CÔNG', `Đã mở chặn cho người dùng thành công. Lệnh cấm #${banId} đã bị vô hiệu hóa.`, 'success');
+                    closeModal();
+                    loadAppeals(currentFilter);
+                } else {
+                    const errorMessage = data.error || 'Không thể mở chặn. Vui lòng thử lại sau.';
+                    showToast('❌ LỖI MỞ CHẶN', errorMessage, 'error');
+                }
+            } catch (error) {
+                console.error('Network error:', error);
+                showToast('❌ LỖI KẾT NỐI', 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối mạng.', 'error');
             }
-        } catch (error) {
-            console.error('Network error:', error);
-            alert('❌ Lỗi kết nối: ' + error.message);
         }
-    }
         
         // Đóng modal
         function closeModal() {
@@ -1620,8 +1732,6 @@ $pageTitle = "Quản lý khiếu nại lệnh cấm";
         
         // ============ HÀM XỬ LÝ AVATAR ============
         function getAvatarUrl(avatarPath, username) {
-            console.log('getAvatarUrl called:', { avatarPath, username });
-            
             const avatarFile = avatarPath || '';
             
             // Nếu là tên file avatar mặc định

@@ -92,6 +92,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
 // Xoá 1 ảnh
 function removePreviewImage(index) {
+    // Giải phóng URL trước khi xóa (tùy chọn, để tránh memory leak)
+    const file = window.SELECTED_FILES[index];
+    if (file && file._url) {
+        URL.revokeObjectURL(file._url);
+    }
+    
     window.SELECTED_FILES.splice(index, 1);
     
     // Gọi renderCreatePreview để cập nhật UI
@@ -139,15 +145,13 @@ function setupOldComposerEvents() {
         form.addEventListener("submit", submitCommunityPost);
     }
 }
-
-// ========= PREVIEW MEDIA KHI ĐĂNG BÀI =========
 function renderCreatePreview() {
     const wrap = document.getElementById("community-media-preview");
     if (!wrap) return;
 
     const files = window.SELECTED_FILES;
     
-    // Xóa nút "Hủy tất cả" cũ trước khi render
+    // Xóa nút "Hủy tất cả" cũ
     const oldClearBtn = document.querySelector('.clear-all-preview');
     if (oldClearBtn) oldClearBtn.remove();
     
@@ -158,41 +162,39 @@ function renderCreatePreview() {
     if (files.length === 0) {
         wrap.style.display = "none";
         wrap.style.marginTop = "0";
-        return; // DỪNG Ở ĐÂY nếu không có file
+        return;
     }
     
     wrap.style.display = "grid";
     wrap.style.marginTop = "10px";
 
-    // Render layout - GIỮ NGUYÊN GRID CŨ
+    // Render layout
     if (files.length === 1) {
         wrap.classList.add("grid-1");
         renderCreateMediaItem(files[0], 0, wrap);
-        
     } else if (files.length === 2) {
         wrap.classList.add("grid-2");
         files.forEach((file, i) => renderCreateMediaItem(file, i, wrap));
-        
     } else if (files.length === 3) {
         wrap.classList.add("grid-3");
         files.forEach((file, i) => renderCreateMediaItem(file, i, wrap));
-        
     } else if (files.length === 4) {
         wrap.classList.add("grid-4");
         files.forEach((file, i) => renderCreateMediaItem(file, i, wrap));
-        
+    } else if (files.length === 5) {
+        wrap.classList.add("grid-5");
+        files.forEach((file, i) => renderCreateMediaItem(file, i, wrap));
+    } else if (files.length === 6) {
+        wrap.classList.add("grid-6-fixed");
+        files.forEach((file, i) => renderCreateMediaItem(file, i, wrap));
     } else {
-        wrap.classList.add("grid-many");
+        wrap.classList.add("grid-6-fixed");
         
         files.slice(0, 6).forEach((file, i) => {
             const isLast = i === 5;
             const remaining = files.length - 6;
             
-            // KIỂM TRA FILE TỒN TẠI
-            if (!file || typeof file !== 'object') {
-                console.warn('File không hợp lệ, bỏ qua:', file);
-                return;
-            }
+            if (!file || typeof file !== 'object') return;
             
             const itemDiv = document.createElement("div");
             itemDiv.className = `media-preview-item ${isLast ? 'overlay-item' : ''}`;
@@ -203,7 +205,6 @@ function renderCreatePreview() {
             });
             
             const url = URL.createObjectURL(file);
-            // SỬ DỤNG HÀM KIỂM TRA AN TOÀN
             const isVideo = isVideoFileSafe(file);
             
             itemDiv.innerHTML = `
@@ -224,29 +225,68 @@ function renderCreatePreview() {
         });
     }
     
-    // Chỉ thêm nút "Hủy tất cả" khi có file
+    // 🟢 TẠO NÚT "HỦY TẤT CẢ" VỚI VỊ TRÍ CỐ ĐỊNH
     if (files.length > 0) {
         const clearAllBtn = document.createElement("button");
         clearAllBtn.className = "clear-all-preview";
         clearAllBtn.type = "button";
-        clearAllBtn.innerHTML = "✕ Hủy tất cả ảnh";
+        clearAllBtn.innerHTML = "✕ Hủy tất cả";
+        clearAllBtn.title = "Xóa tất cả ảnh đã chọn";
         
         clearAllBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            
-            window.SELECTED_FILES = [];
-            
-            // GỌI LẠI renderCreatePreview để tự động xóa nút và preview
-            renderCreatePreview();
-            
-            return false;
-        });
+        e.preventDefault();
+        e.stopPropagation();
         
-        wrap.parentNode.insertBefore(clearAllBtn, wrap.nextSibling);
+        // GỌI HÀM RESET THAY VÌ CHỈ XÓA ẢNH
+        resetComposerForm();
+        
+        return false;
+    });
+        
+        // 🟢 THÊM VÀO wrapper thay vì sau preview
+        const wrapper = wrap.parentElement;
+        if (wrapper) {
+            wrap.parentElement.style.position = "relative";
+            wrap.parentElement.appendChild(clearAllBtn);
+        } else {
+            // Fallback nếu không có wrapper
+            wrap.parentNode.insertBefore(clearAllBtn, wrap.nextSibling);
+        }
     }
 }
-
+function resetComposerForm() {
+    // Reset textarea
+    const hiddenTextarea = document.getElementById("hidden-community-content");
+    const facebookInput = document.querySelector('.facebook-input');
+    
+    if (hiddenTextarea) hiddenTextarea.value = "";
+    if (facebookInput) facebookInput.value = "";
+    
+    // Reset SELECTED_FILES và giải phóng bộ nhớ
+    window.SELECTED_FILES.forEach(file => {
+        if (file && file._url) {
+            try {
+                URL.revokeObjectURL(file._url);
+            } catch (e) {
+                console.warn("Không thể giải phóng URL:", e);
+            }
+            delete file._url;
+        }
+    });
+    
+    window.SELECTED_FILES = [];
+    
+    // Reset preview
+    renderCreatePreview();
+    
+    // Ẩn composer cũ nếu đang hiển thị
+    const oldComposer = document.querySelector('.community-composer:not(.facebook-style)');
+    if (oldComposer && oldComposer.style.display === 'block') {
+        oldComposer.style.display = 'none';
+    }
+    
+    console.log("✅ Composer đã được reset hoàn toàn");
+}
 // Nếu bạn đã có hàm này trong community-post-create.js, cập nhật nó:
 function setupUserProfileLinksInModal() {
     const username = window.CURRENT_USERNAME;
@@ -286,14 +326,18 @@ function setupUserProfileLinksInModal() {
         nameElement.title = `Xem trang cá nhân của ${window.CURRENT_FULLNAME || username}`;
     }
 }
-
-// Gọi hàm khi mở modal
-// Gọi hàm khi mở modal
+// ========= HÀM MỞ MODAL VỚI CÀI ĐẶT MẶC ĐỊNH =========
 function openPostModal() {
     const modal = document.getElementById("post-modal");
     if (modal) {
         // 🟢 ĐẢM BẢO RESET TRƯỚC KHI HIỂN THỊ
         resetModalCompletely();
+        
+        // 🟢 CÀI ĐẶT MẶC ĐỊNH LÀ "CÔNG KHAI"
+        const privacySelect = document.getElementById("modal-privacy");
+        if (privacySelect) {
+            privacySelect.value = "public";
+        }
         
         modal.style.display = "flex";
         
@@ -373,7 +417,6 @@ function resetModal() {
     // 🟢 RESET MẢNG FILES
     window.SELECTED_FILES = [];
 }
-
 // 🟢 HÀM MỚI: Reset hoàn toàn (gọi khi đóng modal)
 function resetModalCompletely() {
     resetModal();
@@ -384,8 +427,12 @@ function resetModalCompletely() {
         // Reset tất cả input trong modal
         const inputs = modal.querySelectorAll('input, textarea, select');
         inputs.forEach(input => {
-            if (input.type !== 'file') {
+            if (input.type !== 'file' && input.id !== 'modal-privacy') {
                 input.value = '';
+            }
+            if (input.id === 'modal-privacy') {
+                // 🟢 SET LẠI VỀ "CÔNG KHAI" KHI RESET
+                input.value = 'public';
             }
             if (input.type === 'checkbox' || input.type === 'radio') {
                 input.checked = false;
@@ -403,10 +450,15 @@ function resetModalCompletely() {
         const form = modal.querySelector('form');
         if (form) {
             form.reset();
+            // 🟢 SET LẠI PRIVACY SAU KHI RESET FORM
+            const privacySelect = form.querySelector('#modal-privacy');
+            if (privacySelect) {
+                privacySelect.value = 'public';
+            }
         }
     }
     
-    console.log("✅ Modal đã được reset hoàn toàn");
+    console.log("✅ Modal đã được reset hoàn toàn về mặc định (Công khai)");
 }
 
 // Thiết lập sự kiện cho modal
@@ -458,8 +510,6 @@ function handleModalFileSelect(files) {
     const fileInput = document.getElementById("modal-media");
     if (fileInput) fileInput.value = "";
 }
-
-// Render preview trong modal - 6+ LOGIC
 function renderModalPreview() {
     const preview = document.getElementById("modal-media-preview");
     if (!preview) return;
@@ -473,10 +523,6 @@ function renderModalPreview() {
     
     if (files.length === 0) {
         preview.style.display = "none";
-        preview.style.height = "0";
-        preview.style.padding = "0";
-        preview.style.margin = "0";
-        preview.style.border = "none";
         return;
     }
     
@@ -487,7 +533,7 @@ function renderModalPreview() {
     preview.style.borderTop = "1px solid #eee";
     preview.className = "modal-media-grid";
     
-    // QUAN TRỌNG: Sửa logic class grid - 6 ảnh riêng
+    // Grid classes
     if (files.length === 1) {
         preview.classList.add("grid-1");
     } else if (files.length === 2) {
@@ -499,46 +545,24 @@ function renderModalPreview() {
     } else if (files.length === 5) {
         preview.classList.add("grid-5");
     } else if (files.length === 6) {
-        // 6 ảnh: grid riêng, không overlay
-        preview.classList.add("grid-6");
+        preview.classList.add("grid-6-fixed");
     } else {
-        // 7+ ảnh: dùng grid-many (có overlay trên ảnh thứ 6)
-        preview.classList.add("grid-many");
+        preview.classList.add("grid-6-fixed");
     }
-    
-    // LOGIC HIỂN THỊ MỚI:
-    // - 1-6 ảnh: hiển thị tất cả
-    // - 7+ ảnh: chỉ hiển thị 6 ảnh, ảnh thứ 6 có overlay +N
-    const totalFiles = files.length;
-    let displayCount;
-    let showOverlay = false;
-    let overlayCount = 0;
-    let overlayIndex = -1; // Vị trí ảnh có overlay
-    
-    if (totalFiles <= 6) {
-        // 1-6 ảnh: hiển thị tất cả
-        displayCount = totalFiles;
-        showOverlay = false;
-    } else {
-        // 7+ ảnh: chỉ hiển thị 6 ảnh
-        displayCount = 6;
-        showOverlay = true;
-        overlayCount = totalFiles - 6; // Số ảnh bị ẩn
-        overlayIndex = 5; // Ảnh thứ 6 (index 5) có overlay
-    }
-    
-    console.log(`Modal: Total ${totalFiles}, Display ${displayCount}, Overlay: ${showOverlay ? 'on img #' + (overlayIndex + 1) + ' (+'+overlayCount+')' : 'none'}`);
     
     // Render các ảnh
+    const totalFiles = files.length;
+    let displayCount = totalFiles <= 6 ? totalFiles : 6;
+    const showOverlay = totalFiles > 6;
+    const overlayCount = totalFiles - 6;
+    
     for (let i = 0; i < displayCount; i++) {
         const file = files[i];
-        // Chỉ ảnh thứ 6 (index 5) mới có overlay khi có 7+ ảnh
-        const shouldShowOverlay = showOverlay && i === overlayIndex && overlayCount > 0;
+        const shouldShowOverlay = showOverlay && i === 5 && overlayCount > 0;
         
         const item = document.createElement("div");
-        item.className = "modal-media-item";
+        item.className = `modal-media-item ${shouldShowOverlay ? 'overlay-item' : ''}`;
         
-        // Tạo URL
         let url;
         if (file._url) {
             url = file._url;
@@ -549,17 +573,18 @@ function renderModalPreview() {
         
         const isVideo = isVideoFileSafe(file);
         
-        // Tạo element
         let mediaElement;
         if (isVideo) {
             mediaElement = document.createElement("video");
             mediaElement.src = url;
             mediaElement.muted = true;
             mediaElement.controls = false;
+            mediaElement.className = "feed-video-thumb";
         } else {
             mediaElement = document.createElement("img");
             mediaElement.src = url;
             mediaElement.alt = "Preview";
+            mediaElement.className = "feed-image-thumb";
         }
         
         mediaElement.style.width = "100%";
@@ -567,16 +592,13 @@ function renderModalPreview() {
         mediaElement.style.objectFit = "cover";
         item.appendChild(mediaElement);
         
-        // QUAN TRỌNG: Chỉ thêm overlay nếu là ảnh thứ 6 và có từ 7 ảnh trở lên
         if (shouldShowOverlay) {
             const overlay = document.createElement("div");
             overlay.className = "more-overlay";
             overlay.innerHTML = `<div class="more-text">+${overlayCount}</div>`;
             item.appendChild(overlay);
-            console.log(`Added overlay +${overlayCount} to image #${i + 1}`);
         }
         
-        // Nút xóa
         const removeBtn = document.createElement("button");
         removeBtn.className = "modal-remove-media";
         removeBtn.innerHTML = "×";
@@ -586,7 +608,6 @@ function renderModalPreview() {
         };
         item.appendChild(removeBtn);
         
-        // Xem ảnh khi click
         item.addEventListener('click', function(e) {
             if (!e.target.classList.contains('modal-remove-media') && 
                 !e.target.classList.contains('more-overlay')) {
@@ -597,40 +618,52 @@ function renderModalPreview() {
         preview.appendChild(item);
     }
     
-    // Thêm nút hủy tất cả
+    // 🟢 TẠO NÚT "HỦY TẤT CẢ" TRONG MODAL - VỊ TRÍ CỐ ĐỊNH
     if (files.length > 0) {
         const clearBtn = document.createElement("button");
         clearBtn.className = "modal-clear-all";
         clearBtn.type = "button";
-        clearBtn.textContent = "✕ Hủy tất cả ảnh";
+        clearBtn.textContent = "✕ Hủy tất cả";
+        clearBtn.title = "Xóa tất cả ảnh đã chọn";
         
         clearBtn.addEventListener('click', function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            
-            // Giải phóng URLs
-            window.SELECTED_FILES.forEach(file => {
-                if (file._url) {
-                    URL.revokeObjectURL(file._url);
-                    delete file._url;
-                }
-            });
-            
-            window.SELECTED_FILES = [];
-            renderModalPreview();
+        e.preventDefault();
+        e.stopPropagation();
+        
+        // Giải phóng URL objects để tránh memory leak
+        window.SELECTED_FILES.forEach(file => {
+            if (file._url) {
+                URL.revokeObjectURL(file._url);
+                delete file._url;
+            }
         });
         
-        preview.parentNode.insertBefore(clearBtn, preview.nextSibling);
+        // Xóa tất cả files ngay lập tức
+        window.SELECTED_FILES = [];
+        renderModalPreview();
+        
+        // Focus vào textarea trong modal
+        const modalTextarea = document.getElementById("modal-content");
+        if (modalTextarea) modalTextarea.focus();
+    });
+        
+        // 🟢 THÊM VÀO wrapper của modal preview
+        const preview = document.getElementById("modal-media-preview");
+        if (preview) {
+            preview.style.position = "relative";
+            preview.parentNode.appendChild(clearBtn);
+        } else {
+            preview.parentNode.insertBefore(clearBtn, preview.nextSibling);
+        }
     }
 }
-
-// Hàm xóa ảnh - cập nhật để giải phóng URL
 function removeModalImage(index) {
     const file = window.SELECTED_FILES[index];
     
     // Giải phóng URL
     if (file && file._url) {
         URL.revokeObjectURL(file._url);
+        delete file._url;
     }
     
     // Xóa khỏi mảng
@@ -638,8 +671,11 @@ function removeModalImage(index) {
     
     // Render lại
     renderModalPreview();
+    
+    // Focus vào textarea
+    const modalTextarea = document.getElementById("modal-content");
+    if (modalTextarea) modalTextarea.focus();
 }
-
 // Gửi bài từ modal - KHÔNG HIỆN ALERT
 async function submitModalPost() {
     const content = document.getElementById("modal-content").value.trim();
@@ -867,6 +903,32 @@ async function submitCommunityPost(e) {
         alert("Lỗi kết nối, vui lòng thử lại!");
     }
 }
+function removeClearButtons() {
+    const clearBtn = document.querySelector('.clear-all-preview');
+    if (clearBtn) {
+        clearBtn.style.opacity = "0";
+        clearBtn.style.transform = "translateY(20px)";
+        setTimeout(() => {
+            if (clearBtn.parentNode) clearBtn.remove();
+        }, 300);
+    }
+    
+    const modalClearBtn = document.querySelector('.modal-clear-all');
+    if (modalClearBtn) {
+        modalClearBtn.style.opacity = "0";
+        modalClearBtn.style.transform = "scale(0.8)";
+        setTimeout(() => {
+            if (modalClearBtn.parentNode) modalClearBtn.remove();
+        }, 300);
+    }
+    
+    // Xóa class từ composer
+    const composer = document.querySelector('.community-composer.old-composer');
+    if (composer) {
+        composer.classList.remove('has-images');
+    }
+}
+
 function openPreviewMediaViewer(startIndex = 0) {
     const files = window.SELECTED_FILES;
     if (!files || files.length === 0) return;

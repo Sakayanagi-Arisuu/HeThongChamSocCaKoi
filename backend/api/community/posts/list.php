@@ -69,8 +69,9 @@ try {
                        p.original_content, p.original_created_at,
                        p.original_user_id, p.original_username, 
                        p.original_fullname, p.original_avatar, p.original_role,
-                       (SELECT 1 FROM CommunityFollow f 
-                        WHERE f.FollowerID = ? AND f.FollowingID = u.UserID LIMIT 1) AS IsFollowing
+                       -- 🟢 SỬA: Sử dụng CASE để trả về 1 hoặc 0 thay vì NULL
+                       (SELECT CASE WHEN EXISTS (SELECT 1 FROM CommunityFollow f 
+                        WHERE f.FollowerID = ? AND f.FollowingID = u.UserID) THEN 1 ELSE 0 END) AS IsFollowing
                 FROM CommunityPost p
                 JOIN Users u ON p.UserID = u.UserID
                 WHERE u.Username = ?
@@ -90,6 +91,7 @@ try {
         if (!$stmt) {
             fail('Lỗi chuẩn bị truy vấn user scope: ' . $conn->error, 500);
         }
+        // 🟢 SỬA: Thêm một tham số ? nữa cho IsFollowing (total 6 params)
         $stmt->bind_param("ssiiii", $currentUserId, $targetUsername, $currentUserId, $currentUserId, $offset, $limit);
     } 
     elseif ($scope === 'following') {
@@ -100,7 +102,9 @@ try {
                        p.original_content, p.original_created_at,
                        p.original_user_id, p.original_username, 
                        p.original_fullname, p.original_avatar, p.original_role,
-                       1 AS IsFollowing
+                       -- 🟢 SỬA: Thêm query để kiểm tra follow (không dùng 1 AS IsFollowing)
+                       (SELECT CASE WHEN EXISTS (SELECT 1 FROM CommunityFollow f2 
+                        WHERE f2.FollowerID = ? AND f2.FollowingID = u.UserID) THEN 1 ELSE 0 END) AS IsFollowing
                 FROM CommunityPost p
                 JOIN Users u ON p.UserID = u.UserID
                 JOIN CommunityFollow f ON f.FollowerID = ? AND f.FollowingID = p.UserID
@@ -113,7 +117,8 @@ try {
         if (!$stmt) {
             fail('Lỗi chuẩn bị truy vấn following scope: ' . $conn->error, 500);
         }
-        $stmt->bind_param("iii", $currentUserId, $offset, $limit);
+        // 🟢 SỬA: Thêm một tham số ? nữa (total 4 params)
+        $stmt->bind_param("iiii", $currentUserId, $currentUserId, $offset, $limit);
     } 
     else {
         // Feed bình thường
@@ -123,8 +128,9 @@ try {
                        p.original_content, p.original_created_at,
                        p.original_user_id, p.original_username, 
                        p.original_fullname, p.original_avatar, p.original_role,
-                       (SELECT 1 FROM CommunityFollow f 
-                        WHERE f.FollowerID = ? AND f.FollowingID = u.UserID LIMIT 1) AS IsFollowing
+                       -- 🟢 SỬA: Sử dụng CASE để trả về 1 hoặc 0 thay vì NULL
+                       (SELECT CASE WHEN EXISTS (SELECT 1 FROM CommunityFollow f 
+                        WHERE f.FollowerID = ? AND f.FollowingID = u.UserID) THEN 1 ELSE 0 END) AS IsFollowing
                 FROM CommunityPost p
                 JOIN Users u ON p.UserID = u.UserID
                 WHERE (p.Status IS NULL OR p.Status IN ('active', 'public', 'approved'))
@@ -136,6 +142,7 @@ try {
         if (!$stmt) {
             fail('Lỗi chuẩn bị truy vấn all scope: ' . $conn->error, 500);
         }
+        // 🟢 SỬA: Số lượng params vẫn là 4
         $stmt->bind_param("iiii", $currentUserId, $currentUserId, $offset, $limit);
     }
 
@@ -246,7 +253,9 @@ try {
                 'FullName'  => $post['FullName'],
                 'Username'  => $post['Username'],
                 'AvatarURL' => $post['AvatarURL'],
-                'Role'      => $post['Role']
+                'Role'      => $post['Role'],
+                // 🟢 QUAN TRỌNG: Thêm IsFollowing vào user info
+                'IsFollowing' => isset($post['IsFollowing']) ? (int)$post['IsFollowing'] : 0
             ];
 
             /* --- MEDIA LIST --- */
@@ -385,7 +394,8 @@ try {
                 'UpdatedAt'        => $post['UpdatedAt'],
                 'IsPinned'         => isset($post['IsPinned']) ? (int)$post['IsPinned'] : 0,
                 'isOwner'          => ($currentUserId === (int)$post['UserID']),
-                'isFollowing'      => !empty($post['IsFollowing']),
+                // 🟢 QUAN TRỌNG: Lấy IsFollowing từ database
+                'isFollowing'      => isset($post['IsFollowing']) ? ((int)$post['IsFollowing'] === 1) : false,
                 // 🟢 THÊM CÁC TRƯỜNG ORIGINAL VÀO OUTPUT
                 'is_original_deleted' => $isOriginalDeleted,
                 'original_content' => $post['original_content'] ?? null,

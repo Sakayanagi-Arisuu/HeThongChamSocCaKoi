@@ -1,3 +1,4 @@
+// community-user.js
 document.addEventListener("DOMContentLoaded", () => {
   console.log("🚀 community-user.js loaded");
   console.log("🎯 TARGET_USERNAME from PHP:", TARGET_USERNAME);
@@ -239,9 +240,7 @@ window.renderPostCard = function(post) {
   // Ngược lại sử dụng hàm gốc
   return originalRenderPostCard ? originalRenderPostCard(post) : '';
 };
-
 // 🟢 HÀM RENDER POST CARD CHO USER POSTS
-// 🟢 HÀM RENDER POST CARD CHO USER POSTS (ĐÃ CẬP NHẬT)
 function renderPostCardUser(post) {
   const user = post.user || {};
   const name = displayName(user);
@@ -577,7 +576,7 @@ function renderPostCardUser(post) {
         ${
           comments.total > 0
             ? `<span class="stat-item comment-count clickable"
-                  onclick="toggleComments(${post.PostID})">
+                  onclick="if(window.toggleComments)window.toggleComments(${post.PostID})">
                   ${comments.total} bình luận
               </span>`
             : ""
@@ -600,7 +599,7 @@ function renderPostCardUser(post) {
                 .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
           </div>
         </div>
-        <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
+        <button class="post-action-btn" onclick="if(window.toggleComments)window.toggleComments(${post.PostID})">
           <span class="material-icons">chat_bubble_outline</span>
           <span>Bình luận</span>
         </button>
@@ -609,6 +608,8 @@ function renderPostCardUser(post) {
           <span>Chia sẻ</span>
         </button>
       </div>
+      
+      <!-- 🟢 SỬ DỤNG COMMENT SYSTEM TỪ COMMUNITY-COMMENTS.JS -->
       <div class="comments-wrapper" 
             id="comments-${post.PostID}" 
             data-loaded="0" 
@@ -619,24 +620,24 @@ function renderPostCardUser(post) {
           <div class="comment-filter">
             <button type="button" class="comment-filter-btn"
                     id="comment-filter-btn-${post.PostID}"
-                    onclick="toggleCommentFilterMenu(${post.PostID})">
+                    onclick="if(window.toggleCommentFilterMenu)window.toggleCommentFilterMenu(${post.PostID})">
               <span id="comment-filter-text-${post.PostID}">Hot nhất</span>
               <span class="material-icons">expand_more</span>
             </button>
             <div class="comment-filter-menu" id="comment-filter-menu-${post.PostID}">
-              <button onclick="changeCommentFilter(${post.PostID}, 'hot')">
+              <button onclick="if(window.changeCommentFilter)window.changeCommentFilter(${post.PostID}, 'hot')">
                 <strong>Hot nhất</strong><br>
                 <small>Hiển thị bình luận được yêu thích nhiều nhất trước tiên.</small>
               </button>
-              <button onclick="changeCommentFilter(${post.PostID}, 'newest')">
+              <button onclick="if(window.changeCommentFilter)window.changeCommentFilter(${post.PostID}, 'newest')">
                 <strong>Mới nhất</strong><br>
                 <small>Hiển thị các bình luận mới nhất trước tiên.</small>
               </button>
-              <button onclick="changeCommentFilter(${post.PostID}, 'following')">
+              <button onclick="if(window.changeCommentFilter)window.changeCommentFilter(${post.PostID}, 'following')">
                 <strong>Người bạn đang theo dõi</strong><br>
                 <small>Chỉ hiển thị bình luận từ người bạn theo dõi.</small>
               </button>
-              <button onclick="changeCommentFilter(${post.PostID}, 'all')">
+              <button onclick="if(window.changeCommentFilter)window.changeCommentFilter(${post.PostID}, 'all')">
                 <strong>Tất cả bình luận</strong><br>
                 <small>Hiển thị tất cả bình luận, bao gồm cả nội dung có thể là spam.</small>
               </button>
@@ -645,7 +646,8 @@ function renderPostCardUser(post) {
 
           <div class="comment-list" id="comment-list-${post.PostID}"></div>
 
-          <form class="comment-form" onsubmit="submitComment(event, ${post.PostID})">
+          <!-- 🟢 SỬA LẠI COMMENT FORM ĐỂ NÚT GỬI NẰM BÊN PHẢI -->
+          <form class="comment-form" onsubmit="event.preventDefault(); if(window.submitComment)window.submitComment(event, ${post.PostID})">
             <input type="text" name="comment" placeholder="Viết bình luận..." autocomplete="off">
             <button type="submit" class="comment-send-btn">
               <span class="material-icons">send</span>
@@ -773,7 +775,7 @@ function renderPostCardUser(post) {
       ${
         comments.total > 0
             ? `<span class="stat-item comment-count clickable"
-                  onclick="toggleComments(${post.PostID})">
+                  onclick="if(window.toggleComments)window.toggleComments(${post.PostID})">
                   ${comments.total} bình luận
               </span>`
             : ""
@@ -797,7 +799,7 @@ function renderPostCardUser(post) {
             .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
         </div>
       </div>
-      <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
+      <button class="post-action-btn" onclick="if(window.toggleComments)window.toggleComments(${post.PostID})">
         <span class="material-icons">chat_bubble_outline</span><span>Bình luận</span>
       </button>
       <button class="post-action-btn" onclick="sharePost(${post.PostID})">
@@ -805,28 +807,29 @@ function renderPostCardUser(post) {
       </button>
     </div>
 
+    <!-- 🟢 SỬ DỤNG COMMENT SYSTEM TỪ COMMUNITY-COMMENTS.JS -->
     <div class="comments-wrapper" id="comments-${post.PostID}" data-loaded="0" data-mode="top" data-open="0" style="display:none;">
       <div class="comment-filter">
           <button type="button" class="comment-filter-btn"
                   id="comment-filter-btn-${post.PostID}"
-                  onclick="toggleCommentFilterMenu(${post.PostID})">
+                  onclick="if(window.toggleCommentFilterMenu)window.toggleCommentFilterMenu(${post.PostID})">
             <span id="comment-filter-text-${post.PostID}">Hot nhất</span>
             <span class="material-icons">expand_more</span>
           </button>
           <div class="comment-filter-menu" id="comment-filter-menu-${post.PostID}">
-            <button onclick="changeCommentFilter(${post.PostID}, 'hot')">
+            <button onclick="if(window.changeCommentFilter)window.changeCommentFilter(${post.PostID}, 'hot')">
               <strong>Hot nhất</strong><br>
               <small>Hiển thị bình luận được yêu thích nhiều nhất trước tiên.</small>
             </button>
-            <button onclick="changeCommentFilter(${post.PostID}, 'newest')">
+            <button onclick="if(window.changeCommentFilter)window.changeCommentFilter(${post.PostID}, 'newest')">
               <strong>Mới nhất</strong><br>
               <small>Hiển thị các bình luận mới nhất trước tiên.</small>
             </button>
-            <button onclick="changeCommentFilter(${post.PostID}, 'following')">
+            <button onclick="if(window.changeCommentFilter)window.changeCommentFilter(${post.PostID}, 'following')">
               <strong>Người bạn đang theo dõi</strong><br>
               <small>Chỉ hiển thị bình luận từ người bạn theo dõi.</small>
             </button>
-            <button onclick="changeCommentFilter(${post.PostID}, 'all')">
+            <button onclick="if(window.changeCommentFilter)window.changeCommentFilter(${post.PostID}, 'all')">
               <strong>Tất cả bình luận</strong><br>
               <small>Hiển thị tất cả bình luận, bao gồm cả nội dung có thể là spam.</small>
             </button>
@@ -834,7 +837,9 @@ function renderPostCardUser(post) {
         </div>
 
       <div class="comment-list" id="comment-list-${post.PostID}"></div>
-      <form class="comment-form" onsubmit="submitComment(event, ${post.PostID})">
+      
+      <!-- 🟢 SỬA LẠI COMMENT FORM ĐỂ NÚT GỬI NẰM BÊN PHẢI -->
+      <form class="comment-form" onsubmit="event.preventDefault(); if(window.submitComment)window.submitComment(event, ${post.PostID})">
         <input type="text" name="comment" placeholder="Viết bình luận..." autocomplete="off">
         <button type="submit" class="comment-send-btn"><span class="material-icons">send</span></button>
       </form>
@@ -862,758 +867,7 @@ async function deletePostUser(postId) {
         alert("Lỗi: " + err.message);
     }
 }
-function toggleComments(postId) {
-    const wrap = document.getElementById(`comments-${postId}`);
-    if (!wrap) return;
 
-    const isOpen = wrap.dataset.open === "1";
-
-    if (!isOpen) {
-        wrap.style.display = "block";
-        wrap.dataset.open = "1";
-
-        const mode = wrap.dataset.mode || "hot";
-        loadComments(postId, mode);
-    } else {
-        wrap.style.display = "none";
-        wrap.dataset.open = "0";
-    }
-}
-
-// 🔹 Load Comments
-async function loadComments(postId, mode = "hot") {
-    const wrap = document.getElementById(`comments-${postId}`);
-    const listEl = document.getElementById(`comment-list-${postId}`);
-    if (!wrap || !listEl) return;
-
-    wrap.dataset.mode = mode;
-    listEl.innerHTML = `<p class="comment-loading">Đang tải bình luận...</p>`;
-
-    try {
-        const res = await fetch(`${BASE_URL}/backend/api/community/comments/list.php?post_id=${postId}`);
-        const data = await res.json();
-        if (data.error) throw new Error(data.error);
-
-        const list = data.comments || [];
-        
-        // 🟢 ĐẢM BẢO COMMENT STORE TỒN TẠI
-        if (!window.commentStore) window.commentStore = {};
-        window.commentStore[postId] = list;
-
-        renderCommentsForPost(postId, list, mode);
-        wrap.dataset.loaded = "1";
-    } catch (err) {
-        listEl.innerHTML = `<p class="comment-error">${escapeHtml(err.message)}</p>`;
-    }
-}
-
-// 🔹 Render Comments
-function renderCommentsForPost(postId, comments, mode) {
-    const listEl = document.getElementById(`comment-list-${postId}`);
-    if (!listEl) return;
-
-    const sorted = sortComments(comments, mode);
-    listEl.innerHTML = sorted.map((c) => renderCommentItem(c, postId)).join("");
-}
-
-// 🔹 Sort Comments
-function sortComments(comments, mode) {
-    let arr = Array.isArray(comments) ? [...comments] : [];
-
-    switch (mode) {
-        case "hot":
-            arr.sort((a, b) => {
-                const ra = (a.reactions && a.reactions.total) || 0;
-                const rb = (b.reactions && b.reactions.total) || 0;
-                return rb - ra;
-            });
-            break;
-
-        case "newest":
-            arr.sort(
-                (a, b) => new Date(b.CreatedAt).getTime() - new Date(a.CreatedAt).getTime()
-            );
-            break;
-
-        case "following":
-            arr = arr.filter((c) => c.user && c.user.IsFollowed);
-            break;
-
-        case "all":
-        default:
-            arr.sort(
-                (a, b) => new Date(a.CreatedAt).getTime() - new Date(b.CreatedAt).getTime()
-            );
-            break;
-    }
-
-    return arr;
-}
-
-// 🔹 Submit Comment
-function submitComment(e, postId) {
-    e.preventDefault();
-    const input = e.target.querySelector('input[name="comment"]');
-    if (!input) return;
-
-    const content = input.value.trim();
-    if (!content) return;
-
-    fetch(`${BASE_URL}/backend/api/community/comments/create.php`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        },
-        body: `post_id=${encodeURIComponent(postId)}&content=${encodeURIComponent(content)}`,
-    })
-        .then((res) => res.json())
-        .then((data) => {
-            if (!data.success) throw new Error(data.error || "Không thể gửi bình luận.");
-
-            input.value = "";
-
-            // Cập nhật số bình luận
-            const postEl = document.querySelector(`[data-post-id="${postId}"]`);
-            if (postEl && typeof data.total !== "undefined") {
-                let countSpan = postEl.querySelector(".comment-count");
-                if (!countSpan) {
-                    const stats = postEl.querySelector(".post-stats");
-                    countSpan = document.createElement("span");
-                    countSpan.className = "stat-item comment-count clickable";
-                    countSpan.onclick = () => toggleComments(postId);
-                    stats.appendChild(countSpan);
-                }
-                countSpan.textContent = `${data.total} bình luận`;
-            }
-
-            // Reload comments
-            const wrap = document.getElementById(`comments-${postId}`);
-            const mode = wrap ? wrap.dataset.mode || "hot" : "hot";
-            
-            // 🟢 ĐẢM BẢO COMMENT STORE TỒN TẠI TRƯỚC KHI XÓA
-            if (window.commentStore) {
-                delete window.commentStore[postId];
-            }
-            loadComments(postId, mode);
-        })
-        .catch((err) => alert("Lỗi: " + err.message));
-}
-
-// 🔹 Change Comment Filter
-async function changeCommentFilter(postId, mode) {
-    const wrap = document.getElementById(`comments-${postId}`);
-    if (!wrap) return;
-
-    wrap.dataset.mode = mode;
-
-    const textMap = {
-        hot: "Hot nhất",
-        newest: "Mới nhất",
-        following: "Người bạn đang theo dõi",
-        all: "Tất cả bình luận",
-    };
-
-    const label = document.getElementById(`comment-filter-text-${postId}`);
-    if (label) label.textContent = textMap[mode] || textMap.hot;
-
-    const menu = document.getElementById(`comment-filter-menu-${postId}`);
-    if (menu) menu.classList.remove("open");
-
-    // 🟢 ĐẢM BẢO COMMENT STORE TỒN TẠI TRƯỚC KHI KIỂM TRA
-    if (!window.commentStore || !window.commentStore[postId]) {
-        await loadComments(postId, mode);
-    } else {
-        renderCommentsForPost(postId, window.commentStore[postId], mode);
-    }
-}
-// 🟢 THÊM CÁC HÀM COMMENT BỊ THIẾU
-function toggleCommentFilterMenu(postId) {
-    const menu = document.getElementById(`comment-filter-menu-${postId}`);
-    if (!menu) return;
-
-    // Đóng các menu khác nếu đang mở
-    document.querySelectorAll(".comment-filter-menu.open").forEach((m) => {
-        if (m !== menu) m.classList.remove("open");
-    });
-
-    menu.classList.toggle("open");
-}
-
-// 🟢 THÊM HÀM CHO REACTION COMMENT
-function openCommentReactionPicker(commentId, ev) {
-    const picker = document.getElementById(`cmt-react-picker-${commentId}`);
-    if (picker) picker.classList.add("show");
-}
-
-function closeCommentReactionPicker(commentId) {
-    const picker = document.getElementById(`cmt-react-picker-${commentId}`);
-    if (picker) picker.classList.remove("show");
-}
-
-function chooseCommentReaction(commentId, type) {
-    toggleCommentReaction(commentId, type);
-    closeCommentReactionPicker(commentId);
-}
-
-// 🟢 THÊM HÀM CHO REPLY SYSTEM
-function showReplyBox(commentId, postId) {
-    const box = document.getElementById(`reply-box-${commentId}`);
-    if (!box) return;
-
-    box.style.display = "block";
-
-    const input = box.querySelector(".reply-input");
-    if (!input) return;
-
-    input.focus();
-
-    const nameEl = document.querySelector(`#comment-${commentId} .comment-name`);
-    const fullName = nameEl?.innerText || "";
-    const username = fullName.replace(/\s+/g, "").toLowerCase();
-
-    if (input.innerText.trim() === "") {
-        insertReplyTag(input, fullName, username);
-    }
-
-    loadReplies(commentId);
-}
-
-async function submitReply(postId, parentId) {
-    const input = document.getElementById(`reply-input-${parentId}`);
-    if (!input) return;
-
-    const content = input.textContent.trim();
-    if (!content) return;
-
-    const res = await fetch("/HeThongChamSocCaKoi/backend/api/community/comments/reply.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: `post_id=${postId}&parent_id=${parentId}&content=${encodeURIComponent(content)}`
-    });
-
-    const data = await res.json();
-    if (!data.success) {
-        alert(data.error);
-        return;
-    }
-
-    input.innerHTML = "";
-    loadReplies(parentId);
-}
-
-async function loadReplies(parentId) {
-    const wrap = document.querySelector(`#comment-${parentId} > .comment-body > .reply-list`);
-    if (!wrap) return;
-
-    const btn = document.querySelector(`#comment-${parentId} .view-replies`);
-    if (btn) btn.remove();
-
-    wrap.innerHTML = "Đang tải...";
-
-    const res = await fetch(`/HeThongChamSocCaKoi/backend/api/community/comments/replies.php?comment_id=${parentId}`);
-    const data = await res.json();
-
-    if (!data.success) {
-        wrap.innerHTML = "Lỗi tải phản hồi";
-        return;
-    }
-
-    wrap.innerHTML = data.replies.map(renderReplyItem).join("");
-}
-
-function insertReplyTag(div, fullName, username) {
-    const tag = document.createElement("span");
-    tag.className = "reply-tag";
-    tag.dataset.username = username;
-    tag.innerHTML = `<b>${fullName}</b>`;
-    tag.contentEditable = "false";
-
-    const space = document.createTextNode(" ");
-
-    const sel = window.getSelection();
-    const range = sel.getRangeAt(0);
-
-    range.insertNode(space);
-    range.insertNode(tag);
-
-    range.setStartAfter(space);
-    range.setEndAfter(space);
-    sel.removeAllRanges();
-    sel.addRange(range);
-}
-
-// 🟢 THÊM HÀM RENDER REPLY ITEM
-function renderReplyItem(r) {
-    const u = r.user || {};
-    const name = displayName(u);
-    const avatarText = name[0].toUpperCase();
-
-    const avatarUrl = buildAvatarURL(u) || null;
-
-    const sum = r.reactions?.summary || {};
-    const total = r.reactions?.total || 0;
-
-    const reactIconMap = {
-        like: `${BASE_URL}/assets/images/like.png`,
-        love: `${BASE_URL}/assets/images/love.png`,
-        care: `${BASE_URL}/assets/images/care.png`,
-        haha: `${BASE_URL}/assets/images/haha.png`,
-        wow: `${BASE_URL}/assets/images/wow.png`,
-        sad: `${BASE_URL}/assets/images/sad.png`,
-        angry: `${BASE_URL}/assets/images/angry.png`,
-    };
-
-    const reactTextMapLocal = {
-        like: "Thích",
-        love: "Yêu thích",
-        care: "Thương thương",
-        haha: "Haha",
-        wow: "Wow",
-        sad: "Buồn",
-        angry: "Tức giận",
-    };
-
-    const reactColorMapLocal = {
-        like: "#2078f4",
-        love: "#f53b57",
-        care: "#f7b125",
-        haha: "#f7b125",
-        wow: "#f7b125",
-        sad: "#f7b125",
-        angry: "#e03023",
-    };
-
-    const userReact = r.reactions?.user || null;
-    const reactLabel = userReact ? reactTextMapLocal[userReact] : "Thích";
-    const reactColor = userReact ? reactColorMapLocal[userReact] : "#6b6b6b";
-
-    return `
-    <div class="comment-item reply-level" id="comment-${r.CommentID}">
-        <div class="comment-avatar">
-            ${avatarUrl ? `
-                <img class="comment-avatar-img"
-                     src="${avatarUrl}"
-                     onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
-            ` : ""}
-            <div class="avatar-circle" style="${avatarUrl ? "display:none;" : ""}">
-                ${avatarText}
-            </div>
-        </div>
-
-        <div class="comment-body">
-            <div class="comment-bubble">
-                <div class="comment-name">${name}</div>
-                <div class="comment-text">${escapeHtml(r.Content)}</div>
-            </div>
-
-            <div class="comment-footer">
-                <div class="comment-meta">
-                    <span class="comment-time">${r.CreatedAt ? r.CreatedAt.slice(0, 16) : ""}</span>
-
-                    <div class="cmt-like-wrap">
-                        <span class="cmt-action cmt-action-like ${userReact ? "active" : ""}"
-                              style="color: ${reactColor}"
-                              onmouseenter="openCommentReactionPicker(${r.CommentID}, event)"
-                              onclick="toggleCommentReaction(${r.CommentID}, 'like')">
-                            ${reactLabel}
-                        </span>
-
-                        <div class="cmt-react-picker"
-                             id="cmt-react-picker-${r.CommentID}"
-                             onmouseleave="closeCommentReactionPicker(${r.CommentID})">
-                             ${['like','love','care','haha','wow','sad','angry'].map(t => `
-                                <button class="cmt-react-emoji"
-                                        onclick="event.stopPropagation(); chooseCommentReaction(${r.CommentID}, '${t}')">
-                                    <img src="${BASE_URL}/assets/images/${t}.png">
-                                </button>
-                             `).join("")}
-                        </div>
-                    </div>
-
-                    <span class="cmt-action"
-                          onclick="showReplyBox(${r.CommentID}, ${r.PostID})">
-                        Trả lời
-                    </span>
-                </div>
-
-                <div class="comment-react-right" id="cmt-react-reply-${r.CommentID}">
-                    ${Object.entries(sum)
-                        .sort((a,b)=>b[1]-a[1])
-                        .slice(0,3)
-                        .map(([t]) => `
-                            <img class="cmt-react-icon"
-                                 src="${reactIconMap[t]}"
-                                 onmouseenter="showCommentReactionUsersTooltip(${r.CommentID}, '${t}', event)"
-                                 onmouseleave="hideReactionUsersTooltip()"
-                                 onclick="openCommentReactionUserModal(${r.CommentID}, '${t}')">
-                        `).join("")}
-                    ${total > 0 ? `<span class="react-total">${total}</span>` : ""}
-                </div>
-            </div>
-
-            ${r.ReplyCount > 0 ? `
-                <div class="view-replies reply-child" onclick="loadReplies(${r.CommentID})">
-                    Xem ${r.ReplyCount} phản hồi
-                </div>
-            ` : ""}
-
-            <div class="reply-list" id="reply-list-${r.CommentID}"></div>
-
-            <div class="reply-box" id="reply-box-${r.CommentID}" style="display:none; margin-left:45px;">
-                <div class="reply-input" id="reply-input-${r.CommentID}" contenteditable="true"></div>
-                <button class="reply-send-btn" onclick="submitReply(${r.PostID}, ${r.CommentID})">
-                    <span class="material-icons">send</span>
-                </button>
-            </div>
-        </div>
-    </div>`;
-}
-
-// 🟢 THÊM SỰ KIỆN CLICK CHO REPLY TAG
-document.addEventListener("click", e => {
-    if (e.target.classList.contains("reply-tag")) {
-        const username = e.target.dataset.username;
-        openUserProfile(username);
-    }
-});
-// 🟢 THÊM CÁC HÀM XỬ LÝ MENU 3 CHẤM
-function togglePostMenu(postId) {
-    // Đóng tất cả menu khác trước
-    document.querySelectorAll(".post-menu-dropdown").forEach(menu => {
-        if (menu.id !== `post-menu-${postId}`) {
-            menu.style.display = "none";
-        }
-    });
-    
-    const menu = document.getElementById(`post-menu-${postId}`);
-    if (menu) {
-        menu.style.display = (menu.style.display === "block") ? "none" : "block";
-    }
-}
-
-// 🟢 Đóng menu khi click ra ngoài
-document.addEventListener("click", (e) => {
-    if (!e.target.closest(".post-menu")) {
-        document.querySelectorAll(".post-menu-dropdown").forEach(menu => {
-            menu.style.display = "none";
-        });
-    }
-});
-
-// 🟢 HÀM MỞ MODAL XÓA BÀI VIẾT
-function openDeletePostModal(postId) {
-    // Xóa modal cũ nếu có
-    const old = document.getElementById("delete-post-modal");
-    if (old) old.remove();
-
-    const modal = document.createElement("div");
-    modal.id = "delete-post-modal";
-    modal.className = "delete-post-modal";
-
-    modal.innerHTML = `
-        <div class="dp-overlay" onclick="closeDeletePostModal()"></div>
-        <div class="dp-box">
-            <div class="dp-title">Xóa bài viết?</div>
-            <div class="dp-text">Bạn có chắc chắn muốn xóa bài viết này không? Hành động này không thể hoàn tác.</div>
-            <div class="dp-footer">
-                <button class="dp-btn cancel" onclick="closeDeletePostModal()">Hủy</button>
-                <button class="dp-btn delete" onclick="confirmDeletePost(${postId})">Xóa</button>
-            </div>
-        </div>
-    `;
-
-    document.body.appendChild(modal);
-}
-
-// 🟢 HÀM ĐÓNG MODAL XÓA
-function closeDeletePostModal() {
-    const modal = document.getElementById("delete-post-modal");
-    if (modal) modal.remove();
-}
-
-// 🟢 HÀM XÁC NHẬN XÓA BÀI VIẾT
-async function confirmDeletePost(postId) {
-    try {
-        const res = await fetch(`${BASE_URL}/backend/api/community/posts/delete.php`, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: `post_id=${postId}`
-        });
-
-        const data = await res.json();
-
-        if (!data.success) {
-            alert("Lỗi: " + data.error);
-            return;
-        }
-
-        closeDeletePostModal();
-        // Reload lại trang user posts
-        loadUserPosts(TARGET_USERNAME);
-    } catch (error) {
-        alert("Lỗi khi xóa bài viết: " + error.message);
-    }
-}
-async function editPost(postId) {
-    console.log("🟡 community-user.js - editPost called for:", postId);
-    
-    // Đóng menu
-    document.querySelectorAll(".post-menu-dropdown").forEach(menu => {
-        menu.style.display = "none";
-    });
-    
-    // Gọi hàm editPost từ community-post-edit.js (đã được cập nhật)
-    if (typeof window.editPost === "function") {
-        window.editPost(postId, false); // false = không phải trang detail
-    } else {
-        console.error("❌ Hàm editPost chưa được load!");
-        alert("Tính năng chỉnh sửa chưa sẵn sàng. Vui lòng tải lại trang.");
-    }
-}
-function changePrivacy(postId) {
-    console.log("🟡 community-user.js - changePrivacy called for:", postId);
-    
-    // Đóng menu
-    document.querySelectorAll(".post-menu-dropdown").forEach(menu => {
-        menu.style.display = "none";
-    });
-    
-    // Gọi hàm changePrivacy từ community-post-edit.js
-    if (typeof window.changePrivacy === "function") {
-        window.changePrivacy(postId);
-    } else {
-        console.error("❌ Hàm changePrivacy chưa được load!");
-        alert("Tính năng thay đổi quyền riêng tư chưa sẵn sàng.");
-    }
-}
-// 🟢 HÀM MỞ MODAL PRIVACY
-function openPrivacyModal(postId, currentPrivacy) {
-    const old = document.getElementById("privacy-modal");
-    if (old) old.remove();
-
-    const modal = document.createElement("div");
-    modal.id = "privacy-modal";
-    modal.className = "privacy-modal";
-
-    const list = [
-        { key: "public", icon: "🌍", label: "Công khai", desc: "Bất kỳ ai cũng có thể xem" },
-        { key: "followers", icon: "👥", label: "Người theo dõi", desc: "Chỉ những người theo dõi bạn" },
-        { key: "private", icon: "🔒", label: "Chỉ mình tôi", desc: "Chỉ có bạn mới xem được" }
-    ];
-
-    modal.innerHTML = `
-        <div class="pm-overlay" onclick="closePrivacyModal()"></div>
-        <div class="pm-box">
-            <div class="pm-header">
-                Chọn đối tượng
-                <span class="pm-close" onclick="closePrivacyModal()">✕</span>
-            </div>
-            <div class="pm-list">
-                ${list.map(item => `
-                    <div class="pm-item ${item.key === currentPrivacy ? "selected" : ""}"
-                        onclick="selectPrivacy('${item.key}')">
-                        <div class="pm-left-icon">${item.icon}</div>
-                        <div class="pm-text">
-                            <div class="pm-label">${item.label}</div>
-                            <div class="pm-desc">${item.desc}</div>
-                        </div>
-                        <div class="pm-radio">
-                            <span class="circle"></span>
-                        </div>
-                    </div>
-                `).join("")}
-            </div>
-            <div class="pm-footer">
-                <button class="pm-btn cancel" onclick="closePrivacyModal()">Hủy</button>
-                <button class="pm-btn save" onclick="savePrivacy(${postId})">Lưu</button>
-            </div>
-        </div>
-    `;
-
-    document.body.appendChild(modal);
-    window.SELECTED_PRIVACY = currentPrivacy;
-}
-
-// 🟢 HÀM CHỌN PRIVACY
-function selectPrivacy(v) {
-    window.SELECTED_PRIVACY = v;
-    document.querySelectorAll(".pm-item").forEach(el => {
-        el.classList.remove("selected");
-    });
-    const selected = document.querySelector(`.pm-item[onclick="selectPrivacy('${v}')"]`);
-    if (selected) selected.classList.add("selected");
-}
-
-// 🟢 HÀM LƯU PRIVACY
-async function savePrivacy(postId) {
-    console.log("🟡 community-user.js - savePrivacy called for:", postId);
-    
-    // Gọi hàm savePrivacy từ community-post-edit.js
-    if (typeof window.savePrivacy === "function") {
-        window.savePrivacy(postId);
-    } else {
-        console.error("❌ Hàm savePrivacy chưa được load!");
-        alert("Không thể cập nhật quyền riêng tư.");
-    }
-}
-
-// 🟢 HÀM ĐÓNG MODAL PRIVACY
-function closePrivacyModal() {
-    const m = document.getElementById("privacy-modal");
-    if (m) m.remove();
-}
-// 🟢 HÀM CẬP NHẬT UI BÀI VIẾT NGAY LẬP TỨC (DÙNG CHO USER POSTS)
-async function updatePostUIUser(postId, newContent, newPrivacy) {
-    console.log("🟡 community-user.js - Updating post UI for:", postId);
-    
-    const postElement = document.querySelector(`[data-post-id="${postId}"]`);
-    if (!postElement) {
-        console.error("❌ Không tìm thấy post element");
-        return;
-    }
-    
-    // 1. Cập nhật content
-    const contentElement = postElement.querySelector(".post-content");
-    if (contentElement) {
-        contentElement.textContent = newContent;
-    }
-    
-    // 2. Cập nhật shared caption (nếu là bài chia sẻ)
-    const sharedCaption = postElement.querySelector(".shared-caption");
-    if (sharedCaption) {
-        sharedCaption.textContent = newContent;
-    }
-    
-    // 3. Cập nhật privacy trong data attribute
-    postElement.setAttribute("data-privacy", newPrivacy);
-    
-    // 4. Cập nhật thời gian chỉnh sửa
-    const timeElement = postElement.querySelector(".post-time");
-    if (timeElement) {
-        const now = new Date();
-        const formattedTime = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')} (đã chỉnh sửa)`;
-        timeElement.textContent = formattedTime;
-    }
-    
-    // 5. Thêm hiệu ứng highlight
-    postElement.classList.add("post-updated");
-    setTimeout(() => {
-        postElement.classList.remove("post-updated");
-    }, 2000);
-    
-    console.log("✅ Post UI updated in user posts page");
-}
-// 🟢 HÀM LOAD MEDIA CŨ
-function loadOldMedia(postId) {
-    const wrap = document.getElementById("edit-media-list");
-    if (!wrap) return;
-    
-    wrap.innerHTML = "Đang tải media...";
-
-    fetch(`${BASE_URL}/backend/api/community/posts/get_media.php?post_id=${postId}`)
-        .then(res => res.json())
-        .then(data => {
-            if (!data.media || !data.media.length) {
-                wrap.innerHTML = `<p class="no-media">Không có media.</p>`;
-                return;
-            }
-
-            wrap.innerHTML = data.media.map(m => {
-                const fileURL = m.FilePath.startsWith("http")
-                    ? m.FilePath
-                    : window.location.origin + m.FilePath;
-
-                return `
-                    <div class="edit-media-item" data-id="${m.MediaID}">
-                        ${m.MediaType === "video"
-                            ? `<video src="${fileURL}" controls class="video-thumb"></video>`
-                            : `<img src="${fileURL}" class="image-thumb">`
-                        }
-                        <button class="remove-media-btn" onclick="removeEditMedia(this, ${m.MediaID})">✕</button>
-                    </div>
-                `;
-            }).join("");
-
-        })
-        .catch(err => {
-            wrap.innerHTML = `<p class="error">Lỗi load media.</p>`;
-        });
-}
-
-// 🟢 HÀM XÓA MEDIA KHI CHỈNH SỬA
-function removeEditMedia(btn, mediaId) {
-    if (!window.removedMedia) window.removedMedia = [];
-    window.removedMedia.push(mediaId);
-    btn.parentElement.remove();
-}
-
-// 🟢 HÀM GỬI CHỈNH SỬA
-async function submitEditPost(postId) {
-    console.log("🟡 community-user.js - submitEditPost called for:", postId);
-    
-    // Gọi hàm submitEditPost từ community-post-edit.js
-    if (typeof window.submitEditPost === "function") {
-        window.submitEditPost(postId);
-    } else {
-        console.error("❌ Hàm submitEditPost chưa được load!");
-        alert("Không thể cập nhật bài viết.");
-    }
-}
-
-// 🟢 HÀM TOGGLE PRIVACY SELECT
-function togglePrivacySelect() {
-    const box = document.getElementById("edit-privacy-dropdown");
-    if (box) {
-        box.style.display = (box.style.display === "block") ? "none" : "block";
-    }
-}
-
-// 🟢 HÀM SET PRIVACY
-function setPrivacy(value) {
-    const textMap = {
-        'public': 'Công khai',
-        'followers': 'Người theo dõi',
-        'private': 'Chỉ mình tôi'
-    };
-    const iconMap = {
-        'public': '🌍',
-        'followers': '👥', 
-        'private': '🔒'
-    };
-    
-    const textEl = document.getElementById("edit-privacy-text");
-    const iconEl = document.getElementById("edit-privacy-icon");
-    
-    if (textEl && iconEl) {
-        textEl.textContent = textMap[value] || 'Công khai';
-        iconEl.textContent = iconMap[value] || '🌍';
-    }
-    
-    // Đóng dropdown
-    const box = document.getElementById("edit-privacy-dropdown");
-    if (box) box.style.display = "none";
-}
-
-// 🟢 HÀM XÓA BÀI CHIA SẺ
-async function deletePost(postId) {
-    if (!confirm("Bạn có chắc muốn xóa bài chia sẻ này không?")) return;
-    
-    try {
-        const res = await fetch(`${BASE_URL}/backend/api/community/posts/delete.php`, {
-            method: "POST",
-            headers: {"Content-Type": "application/x-www-form-urlencoded"},
-            body: `post_id=${postId}`
-        });
-        
-        const data = await res.json();
-        if (!data.success) throw new Error(data.error || "Không thể xóa bài viết.");
-        
-        alert("✅ Bài viết đã được xóa!");
-        loadUserPosts(TARGET_USERNAME); // reload lại user posts
-    } catch (err) {
-        alert("Lỗi: " + err.message);
-    }
-}
 /* ========== POST EDIT FUNCTIONS FOR USER POSTS ========== */
 
 // 🟢 Hàm chỉnh sửa bài viết (tương tự editPost trong post-edit.js)
@@ -2225,486 +1479,6 @@ function closeAllPostMenus() {
     });
 }
 
-// 🟢 Thêm CSS cho menu và modal
-function addUserPostEditStyles() {
-    if (document.getElementById('user-post-edit-styles')) return;
-    
-    const style = document.createElement('style');
-    style.id = 'user-post-edit-styles';
-    style.textContent = `
-        /* Menu 3 chấm cho user posts */
-        .post-menu {
-            position: relative;
-            margin-left: auto;
-        }
-        
-        .post-menu-btn {
-            cursor: pointer;
-            color: #65676b;
-            padding: 8px;
-            border-radius: 50%;
-            transition: background 0.2s;
-        }
-        
-        .post-menu-btn:hover {
-            background: #f0f2f5;
-        }
-        
-        .post-menu-dropdown {
-            position: absolute;
-            right: 0;
-            top: 100%;
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.2);
-            min-width: 200px;
-            z-index: 1000;
-            display: none;
-        }
-        
-        .post-menu-item {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            width: 100%;
-            padding: 12px 16px;
-            border: none;
-            background: none;
-            cursor: pointer;
-            text-align: left;
-            font-size: 14px;
-            color: #050505;
-            transition: background 0.2s;
-        }
-        
-        .post-menu-item:hover {
-            background: #f0f2f5;
-        }
-        
-        .post-menu-item .material-icons {
-            font-size: 18px;
-            color: #65676b;
-        }
-        
-        .post-menu-item.edit .material-icons {
-            color: #1877f2;
-        }
-        
-        .post-menu-item.privacy .material-icons {
-            color: #f7b125;
-        }
-        
-        .post-menu-item.delete .material-icons {
-            color: #f02849;
-        }
-        
-        /* Edit modal cho user posts */
-        .edit-modal {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 9999;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .edit-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0,0,0,0.5);
-        }
-        
-        .edit-composer {
-            position: relative;
-            background: white;
-            border-radius: 8px;
-            width: 500px;
-            max-width: 90%;
-            max-height: 90vh;
-            overflow-y: auto;
-            z-index: 10000;
-        }
-        
-        .edit-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 16px;
-            border-bottom: 1px solid #ddd;
-        }
-        
-        .edit-header h3 {
-            margin: 0;
-            font-size: 18px;
-        }
-        
-        .edit-close {
-            background: none;
-            border: none;
-            font-size: 24px;
-            cursor: pointer;
-            color: #65676b;
-        }
-        
-        .edit-user-info {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 16px;
-        }
-        
-        .edit-user-avatar {
-            width: 40px;
-            height: 40px;
-            border-radius: 50%;
-            object-fit: cover;
-        }
-        
-        .edit-user-details {
-            flex: 1;
-        }
-        
-        .edit-username {
-            font-weight: 600;
-            margin-bottom: 4px;
-        }
-        
-        .edit-privacy-select {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            padding: 4px 8px;
-            background: #f0f2f5;
-            border-radius: 6px;
-            cursor: pointer;
-            width: fit-content;
-        }
-        
-        .edit-privacy-menu {
-            position: absolute;
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.2);
-            min-width: 200px;
-            z-index: 1001;
-        }
-        
-        .edit-privacy-option {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 12px;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-        
-        .edit-privacy-option:hover {
-            background: #f0f2f5;
-        }
-        
-        .privacy-icon {
-            font-size: 20px;
-        }
-        
-        .privacy-label {
-            font-weight: 600;
-        }
-        
-        .privacy-desc {
-            font-size: 12px;
-            color: #65676b;
-        }
-        
-        .edit-content-area {
-            padding: 0 16px 16px;
-        }
-        
-        .edit-textarea {
-            width: 100%;
-            min-height: 100px;
-            border: none;
-            resize: vertical;
-            font-size: 16px;
-            font-family: inherit;
-        }
-        
-        .edit-textarea:focus {
-            outline: none;
-        }
-        
-        .edit-footer-actions {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 16px;
-            border-top: 1px solid #ddd;
-        }
-        
-        .edit-add-media-btn {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 12px;
-            background: #f0f2f5;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-        
-        .edit-cancel-btn {
-            padding: 8px 16px;
-            background: #f0f2f5;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            margin-right: 8px;
-        }
-        
-        .edit-save-btn {
-            padding: 8px 24px;
-            background: #1877f2;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            font-weight: 600;
-        }
-        
-        .edit-save-btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-        
-        /* Privacy modal */
-        .privacy-modal {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 9999;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .pm-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0,0,0,0.5);
-        }
-        
-        .pm-box {
-            position: relative;
-            background: white;
-            border-radius: 8px;
-            width: 400px;
-            max-width: 90%;
-            z-index: 10000;
-        }
-        
-        .pm-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 16px;
-            border-bottom: 1px solid #ddd;
-            font-weight: 600;
-        }
-        
-        .pm-close {
-            cursor: pointer;
-            font-size: 20px;
-            color: #65676b;
-        }
-        
-        .pm-list {
-            padding: 8px 0;
-        }
-        
-        .pm-item {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 12px 16px;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-        
-        .pm-item:hover {
-            background: #f0f2f5;
-        }
-        
-        .pm-item.selected {
-            background: #f0f2f5;
-        }
-        
-        .pm-left-icon {
-            font-size: 20px;
-        }
-        
-        .pm-text {
-            flex: 1;
-        }
-        
-        .pm-label {
-            font-weight: 600;
-            margin-bottom: 2px;
-        }
-        
-        .pm-desc {
-            font-size: 12px;
-            color: #65676b;
-        }
-        
-        .pm-radio .circle {
-            display: inline-block;
-            width: 20px;
-            height: 20px;
-            border-radius: 50%;
-            border: 2px solid #ddd;
-        }
-        
-        .pm-item.selected .pm-radio .circle {
-            border-color: #1877f2;
-            background: #1877f2;
-            position: relative;
-        }
-        
-        .pm-item.selected .pm-radio .circle::after {
-            content: '';
-            position: absolute;
-            top: 5px;
-            left: 5px;
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: white;
-        }
-        
-        .pm-footer {
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            padding: 16px;
-            border-top: 1px solid #ddd;
-        }
-        
-        .pm-btn {
-            padding: 8px 16px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-weight: 600;
-        }
-        
-        .pm-btn.cancel {
-            background: #f0f2f5;
-            border: none;
-        }
-        
-        .pm-btn.save {
-            background: #1877f2;
-            color: white;
-            border: none;
-        }
-        
-        .pm-btn.save:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-        
-        /* Delete modal */
-        .delete-modal {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 9999;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        .delete-overlay {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(0,0,0,0.5);
-        }
-        
-        .delete-box {
-            position: relative;
-            background: white;
-            border-radius: 8px;
-            width: 400px;
-            max-width: 90%;
-            z-index: 10000;
-        }
-        
-        .delete-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 16px;
-            border-bottom: 1px solid #ddd;
-        }
-        
-        .delete-close {
-            cursor: pointer;
-            font-size: 20px;
-            color: #65676b;
-        }
-        
-        .delete-body {
-            padding: 24px 16px;
-            text-align: center;
-        }
-        
-        .delete-footer {
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            padding: 16px;
-            border-top: 1px solid #ddd;
-        }
-        
-        .delete-btn {
-            padding: 8px 16px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-weight: 600;
-        }
-        
-        .delete-btn.cancel {
-            background: #f0f2f5;
-            border: none;
-        }
-        
-        .delete-btn.confirm {
-            background: #f02849;
-            color: white;
-            border: none;
-        }
-    `;
-    
-    document.head.appendChild(style);
-}
-
-// 🟢 Thêm styles khi DOM loaded
-document.addEventListener('DOMContentLoaded', function() {
-    addUserPostEditStyles();
-});
 // 🟢 HÀM TOGGLE FOLLOW CHO USER POSTS - HOẠT ĐỘNG NGAY LẬP TỨC
 async function toggleFollow(userId) {
     const btn = document.querySelector(`[data-user-follow="${userId}"]`);
@@ -2920,3 +1694,414 @@ document.addEventListener("click", function(e) {
         }
     }
 });
+function addUserPostEditStyles() {
+    if (document.getElementById('user-post-edit-styles')) return;
+    
+    const style = document.createElement('style');
+    style.id = 'user-post-edit-styles';
+    style.textContent = `
+        /* ===== COMMENT FORM FACEBOOK STYLE ===== */
+        .comment-form {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            height: 36px !important;
+            position: relative !important;
+            margin-top: 6px;
+            align-items: center;
+            width: 100%;
+        }
+        
+        .comment-form input[name="comment"] {
+            flex: 1;
+            box-sizing: border-box;
+            border-radius: 999px;
+            border: 1px solid #ddd;
+            padding: 8px 45px 8px 14px;
+            font-size: 14px;
+            min-height: 36px;
+            background: #f0f2f5;
+            border: none;
+        }
+        
+        .comment-form input[name="comment"]:focus {
+            height: 36px !important;
+            line-height: 20px !important;
+            padding: 8px 45px 8px 12px !important;
+            box-sizing: border-box !important;
+            outline: none;
+            border-color: #1976d2;
+            box-shadow: 0 0 0 1px rgba(25,118,210,0.1);
+            background: white;
+        }
+        
+        /* Nút mũi tên nằm bên phải input */
+        .comment-send-btn {
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: #bcc0c4;
+            cursor: default;
+            pointer-events: none;
+            z-index: 10;
+            margin-left: 10px !important;
+        }
+        .comment-form {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            height: 36px !important;
+            position: relative !important;
+            margin-top: 6px;
+            align-items: center;
+            gap: 8px; /* 🟢 THÊM DÒNG NÀY - tạo khoảng cách giữa các phần tử */
+            }
+
+        .comment-add-image-btn {
+            margin-right: 28px !important; /* 🟢 THÊM DÒNG NÀY */
+            }
+        .comment-send-btn .material-icons {
+            font-size: 20px !important;
+            line-height: 1 !important;
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        
+        /* Có chữ => active: nền xanh, icon trắng, bấm được */
+        .comment-send-btn.active {
+            background: #1877f2;
+            color: #fff;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        
+        /* Hover effect */
+        .comment-send-btn.active:hover {
+            background: #166fe5;
+            transform: translateY(-50%) scale(1.05);
+        }
+        
+        /* ===== REPLY FORM FACEBOOK STYLE ===== */
+        .reply-box {
+            align-items: center !important;
+            justify-content: center !important;
+            height: 36px !important;
+            position: relative !important;
+            margin-left: 45px;
+            margin-top: 6px;
+            display: none;
+            position: relative;
+            width: calc(100% - 45px);
+        }
+        
+        .reply-input-wrapper {
+            position: relative !important;
+            display: flex !important;
+            align-items: center !important;
+            width: 100% !important;
+            background: #f0f2f5 !important;
+            border-radius: 20px !important;
+            border: 1px solid transparent !important;
+            min-height: 36px !important;
+            max-height: 120px !important;
+            padding-right: 0px !important;
+            transition: all 0.2s !important;
+        }
+        
+        .reply-input {
+            flex: 1 !important;
+            min-height: 36px !important;
+            max-height: 120px !important;
+            padding: 8px 12px !important;
+            background: transparent !important;
+            border: none !important;
+            font-size: 14px !important;
+            line-height: 1.5 !important;
+            outline: none !important;
+            overflow-y: auto !important;
+            resize: none !important;
+            margin: 0 !important;
+            box-sizing: border-box !important;
+        }
+        
+        .reply-input:focus {
+            background: white !important;
+            border-color: #1877f2 !important;
+            box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.1) !important;
+        }
+        
+        /* Container cho nút thêm ảnh và gửi */
+        .reply-buttons-container {
+            position: absolute !important;
+            right: 8px !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            display: flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            z-index: 10 !important;
+            height: 28px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        
+        /* Nút thêm ảnh */
+        .reply-add-image-btn {
+            width: 28px !important;
+            height: 28px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            background: transparent !important;
+            border: none !important;
+            color: #65676b !important;
+            cursor: pointer !important;
+            border-radius: 50% !important;
+            transition: all 0.2s !important;
+        }
+        
+        .reply-add-image-btn:hover {
+            background: rgba(0,0,0,0.05) !important;
+            color: #1877f2 !important;
+        }
+        
+        /* Nút gửi */
+        .reply-send-btn {
+           position: absolute !important;
+            right: 8px !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: none;
+            cursor: default;
+            pointer-events: none;
+            z-index: 10;
+            transition: all 0.2s ease;
+        }
+        
+        .reply-send-btn.active {
+            background: #1877f2 !important;
+            color: white !important;
+            cursor: pointer !important;
+            pointer-events: auto !important;
+        }
+        
+        .reply-send-btn.active:hover {
+            background: #166fe5 !important;
+            transform: scale(1.05) !important;
+        }
+        
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .comment-form input[name="comment"] {
+                padding: 8px 42px 8px 12px;
+            }
+            
+            .reply-input {
+                padding: 8px 42px 8px 10px !important;
+            }
+            
+            .comment-send-btn,
+            .reply-send-btn {
+                right: 6px;
+                width: 26px;
+                height: 26px;
+            }
+            
+            .reply-add-image-btn {
+                width: 26px !important;
+                height: 26px !important;
+                right: 35px !important;
+            }
+        }
+    `;
+    
+    document.head.appendChild(style);
+}
+
+// 🟢 Thêm styles khi DOM loaded
+document.addEventListener('DOMContentLoaded', function() {
+    addUserPostEditStyles();
+    
+    // 🟢 Đảm bảo comment system được kích hoạt
+    initializeCommentSystem();
+});
+
+// 🟢 KHỞI TẠO COMMENT SYSTEM CHO USER POSTS
+function initializeCommentSystem() {
+    console.log("🟡 Initializing comment system for user posts...");
+    
+    // Kiểm tra nếu các hàm comment đã được định nghĩa
+    if (typeof window.toggleComments !== 'undefined' && 
+        typeof window.submitComment !== 'undefined') {
+        console.log("✅ Comment system already loaded");
+        return;
+    }
+    
+    // Tạo placeholder functions để tránh lỗi
+    window.toggleComments = window.toggleComments || function(postId) {
+        const wrap = document.getElementById(`comments-${postId}`);
+        if (!wrap) return;
+
+        const isOpen = wrap.dataset.open === "1";
+
+        if (!isOpen) {
+            wrap.style.display = "block";
+            wrap.dataset.open = "1";
+
+            const mode = wrap.dataset.mode || "hot";
+            window.loadComments && window.loadComments(postId, mode);
+        } else {
+            wrap.style.display = "none";
+            wrap.dataset.open = "0";
+        }
+    };
+    
+    window.submitComment = window.submitComment || function(e, postId) {
+        e.preventDefault();
+        alert("Comment system đang tải...");
+    };
+    
+    window.toggleCommentFilterMenu = window.toggleCommentFilterMenu || function(postId) {
+        const menu = document.getElementById(`comment-filter-menu-${postId}`);
+        if (!menu) return;
+        menu.classList.toggle("open");
+    };
+    
+    window.changeCommentFilter = window.changeCommentFilter || function(postId, mode) {
+        const wrap = document.getElementById(`comments-${postId}`);
+        if (!wrap) return;
+        wrap.dataset.mode = mode;
+        const textMap = { hot: "Hot nhất", newest: "Mới nhất", following: "Người bạn đang theo dõi", all: "Tất cả bình luận" };
+        const label = document.getElementById(`comment-filter-text-${postId}`);
+        if (label) label.textContent = textMap[mode] || textMap.hot;
+        const menu = document.getElementById(`comment-filter-menu-${postId}`);
+        if (menu) menu.classList.remove("open");
+    };
+    
+    console.log("✅ Placeholder comment functions created");
+}
+
+// 🟢 HÀM LOAD COMMENTS FALLBACK (dùng khi community-comments.js chưa load)
+window.loadComments = window.loadComments || async function(postId, mode = "hot") {
+    const wrap = document.getElementById(`comments-${postId}`);
+    const listEl = document.getElementById(`comment-list-${postId}`);
+    if (!wrap || !listEl) return;
+
+    wrap.dataset.mode = mode;
+    listEl.innerHTML = `<p class="comment-loading">Đang tải bình luận...</p>`;
+
+    try {
+        const res = await fetch(`${BASE_URL}/backend/api/community/comments/list.php?post_id=${postId}`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+
+        const list = data.comments || [];
+        
+        // 🟢 ĐẢM BẢO COMMENT STORE TỒN TẠI
+        if (!window.commentStore) window.commentStore = {};
+        window.commentStore[postId] = list;
+
+        // Sử dụng renderCommentItem từ community-comments.js nếu có
+        if (window.renderCommentItem) {
+            renderCommentsForPost(postId, list, mode);
+        } else {
+            // Fallback render đơn giản
+            listEl.innerHTML = list.map(c => `
+                <div class="comment-item">
+                    <div class="comment-avatar">
+                        <div class="avatar-circle">${(c.user?.Username || "?")[0]}</div>
+                    </div>
+                    <div class="comment-bubble">
+                        <div class="comment-name">${escapeHtml(c.user?.Username || "Người dùng")}</div>
+                        <div class="comment-text">${escapeHtml(c.Content || "")}</div>
+                    </div>
+                </div>
+            `).join("");
+        }
+        
+        wrap.dataset.loaded = "1";
+    } catch (err) {
+        listEl.innerHTML = `<p class="comment-error">${escapeHtml(err.message)}</p>`;
+    }
+};
+
+// 🟢 HÀM RENDER COMMENTS FALLBACK
+function renderCommentsForPost(postId, comments, mode) {
+    const listEl = document.getElementById(`comment-list-${postId}`);
+    if (!listEl) return;
+
+    const sorted = sortComments(comments, mode);
+    
+    // Sử dụng renderCommentItem từ community-comments.js nếu có
+    if (window.renderCommentItem) {
+        listEl.innerHTML = sorted.map((c) => window.renderCommentItem(c, postId)).join("");
+    } else {
+        listEl.innerHTML = sorted.map(c => `
+            <div class="comment-item">
+                <div class="comment-avatar">
+                    <div class="avatar-circle">${(c.user?.Username || "?")[0]}</div>
+                </div>
+                <div class="comment-bubble">
+                    <div class="comment-name">${escapeHtml(c.user?.Username || "Người dùng")}</div>
+                    <div class="comment-text">${escapeHtml(c.Content || "")}</div>
+                </div>
+            </div>
+        `).join("");
+    }
+}
+
+// 🟢 HÀM SORT COMMENTS FALLBACK
+function sortComments(comments, mode) {
+    let arr = Array.isArray(comments) ? [...comments] : [];
+
+    switch (mode) {
+        case "hot":
+            arr.sort((a, b) => {
+                const ra = (a.reactions && a.reactions.total) || 0;
+                const rb = (b.reactions && b.reactions.total) || 0;
+                return rb - ra;
+            });
+            break;
+
+        case "newest":
+            arr.sort(
+                (a, b) => new Date(b.CreatedAt).getTime() - new Date(a.CreatedAt).getTime()
+            );
+            break;
+
+        case "following":
+            arr = arr.filter((c) => c.user && c.user.IsFollowed);
+            break;
+
+        case "all":
+        default:
+            arr.sort(
+                (a, b) => new Date(a.CreatedAt).getTime() - new Date(b.CreatedAt).getTime()
+            );
+            break;
+    }
+
+    return arr;
+}

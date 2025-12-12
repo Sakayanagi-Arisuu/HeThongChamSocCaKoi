@@ -321,11 +321,15 @@ function renderNotificationItem(n) {
             }
             break;
             
+        // Trong hàm renderNotificationItem, cập nhật các case sau:
+
         case 'comment':
             msg = `${actorName} đã bình luận về bài viết của bạn.`;
             icon = "💬";
             if (n.PostID) {
-                clickHandler = `onclick="window.location.href='${NOTIFICATION_BASE_URL}/frontend/community/post_detail.php?id=${n.PostID}'"`;
+                // 🟢 CẬP NHẬT: Thêm notificationId và gọi hàm mới
+                clickHandler = `onclick="handleCommentNotificationClick(${n.PostID}, ${n.CommentID || 'null'}, null, ${n.NotificationID})"`;
+                extraAttrs += ` data-post-id="${n.PostID}" data-comment-id="${n.CommentID || ''}" data-notification-id="${n.NotificationID}"`;
             }
             break;
             
@@ -333,7 +337,33 @@ function renderNotificationItem(n) {
             msg = `${actorName} đã bày tỏ cảm xúc về bình luận của bạn.`;
             icon = "❤️";
             if (n.PostID && n.CommentID) {
-                clickHandler = `onclick="window.location.href='${NOTIFICATION_BASE_URL}/frontend/community/post_detail.php?id=${n.PostID}&comment=${n.CommentID}'"`;
+                // 🟢 CẬP NHẬT: Dùng hàm riêng cho comment reaction
+                clickHandler = `onclick="handleCommentReactionNotificationClick(${n.PostID}, ${n.CommentID}, ${n.NotificationID})"`;
+                extraAttrs += ` data-post-id="${n.PostID}" data-comment-id="${n.CommentID}" data-notification-id="${n.NotificationID}"`;
+            }
+            break;
+            
+        // 🟢 THÊM CASE MỚI CHO COMMENT REPLY
+        case 'comment_reply':
+            msg = `${actorName} đã trả lời bình luận của bạn.`;
+            icon = "↩️";
+            extraClass = "reply-notification";
+            
+            // 🟢 QUAN TRỌNG: Lấy parent comment ID từ message hoặc database
+            let parentCommentId = null;
+            if (n.Message) {
+                try {
+                    const messageData = JSON.parse(n.Message);
+                    parentCommentId = messageData.parent_comment_id || null;
+                } catch(e) {
+                    console.log("⚠️ Message không phải JSON:", n.Message);
+                }
+            }
+            
+            if (n.PostID && n.CommentID) {
+                // Nếu có parentCommentId, truyền cả parentId
+                clickHandler = `onclick="handleCommentNotificationClick(${n.PostID}, ${n.CommentID}, ${parentCommentId || 'null'}, ${n.NotificationID})"`;
+                extraAttrs += ` data-post-id="${n.PostID}" data-comment-id="${n.CommentID}" data-parent-comment-id="${parentCommentId || ''}" data-notification-id="${n.NotificationID}"`;
             }
             break;
             
@@ -1143,7 +1173,74 @@ async function markAllNotificationsRead() {
         alert("Lỗi: " + err.message);
     }
 }
+async function handleCommentNotificationClick(postId, commentId = null, parentCommentId = null, notificationId = null) {
+    console.log('🟡 Handling comment notification click:', { postId, commentId, parentCommentId, notificationId });
+    
+    // 1. Đánh dấu thông báo đã đọc nếu có notificationId
+    if (notificationId && window.markNotificationAsRead) {
+        await window.markNotificationAsRead(notificationId);
+    }
+    
+    // 2. Xây dựng URL cho post detail
+    let url = `${NOTIFICATION_BASE_URL}/frontend/community/post_detail.php?id=${postId}`;
+    
+    // 3. Thêm tham số comment để auto-scroll
+    if (commentId) {
+        // Nếu có commentId, thêm vào URL để trang post_detail biết cần scroll đến comment nào
+        url += `&comment=${commentId}`;
+        
+        // Nếu là reply (có parentCommentId), thêm highlight để nhấn mạnh
+        if (parentCommentId && parentCommentId !== commentId) {
+            url += `&highlight=${commentId}`;
+        }
+    }
+    
+    console.log('🔗 Redirecting to:', url);
+    
+    // 4. Lưu thông tin vào sessionStorage để trang post_detail biết cần xử lý gì
+    if (notificationId) {
+        sessionStorage.setItem('pendingCommentNotification', JSON.stringify({
+            postId: postId,
+            commentId: commentId,
+            notificationId: notificationId,
+            timestamp: Date.now()
+        }));
+    }
+    
+    // 5. Chuyển hướng
+    window.location.href = url;
+}
+async function handleCommentReactionNotificationClick(postId, commentId, notificationId = null) {
+    console.log('🟡 Handling comment reaction notification:', { postId, commentId, notificationId });
+    
+    // Đánh dấu đã đọc
+    if (notificationId && window.markNotificationAsRead) {
+        await window.markNotificationAsRead(notificationId);
+    }
+    
+    // Tạo URL
+    const url = `${NOTIFICATION_BASE_URL}/frontend/community/post_detail.php?id=${postId}&comment=${commentId}`;
+    
+    // Lưu vào sessionStorage
+    if (notificationId) {
+        sessionStorage.setItem('pendingCommentNotification', JSON.stringify({
+            postId: postId,
+            commentId: commentId,
+            notificationId: notificationId,
+            isReaction: true,
+            timestamp: Date.now()
+        }));
+    }
+    
+    console.log('🔗 Redirecting to:', url);
+    window.location.href = url;
+}
 
+// Export functions
+if (typeof window !== 'undefined') {
+    window.handleCommentNotificationClick = handleCommentNotificationClick;
+    window.handleCommentReactionNotificationClick = handleCommentReactionNotificationClick;
+}
 // Trong hàm loadNotifications() hoặc renderNotificationItem():
 function markNotificationAsAcknowledged(notificationId) {
     // Gọi API đánh dấu notification đã đọc

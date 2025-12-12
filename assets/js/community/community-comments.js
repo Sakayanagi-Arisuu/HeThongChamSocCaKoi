@@ -167,37 +167,53 @@ function chooseCommentReaction(commentId, type) {
     toggleCommentReaction(commentId, type);
     closeCommentReactionPicker(commentId);
 }
-/* =======================
-   3. REPLY SYSTEM
-======================= */
 function showReplyBox(commentId, postId) {
-    const box = document.getElementById(`reply-box-${commentId}`);
-    if (!box) return;
+    console.log('🟡 Opening reply box for comment:', commentId, 'Post:', postId);
     
+    const box = document.getElementById(`reply-box-${commentId}`);
+    if (!box) {
+        console.error('❌ Reply box not found:', `reply-box-${commentId}`);
+        return;
+    }
+    
+    // 🟢 QUAN TRỌNG: Đóng tất cả reply box khác
+    document.querySelectorAll('.reply-box').forEach(replyBox => {
+        if (replyBox.id !== `reply-box-${commentId}`) {
+            replyBox.style.display = 'none';
+            replyBox.classList.remove('active');
+        }
+    });
+    
+    // Hiển thị reply box hiện tại
     box.style.display = "block";
+    box.classList.add('active');
+    
     const input = box.querySelector(".reply-input");
-    if (!input) return;
+    if (!input) {
+        console.error('❌ Reply input not found in box');
+        return;
+    }
     
     // Lấy thông tin người dùng từ comment gốc
     const commentElement = document.getElementById(`comment-${commentId}`);
     if (!commentElement) {
-        console.error("Không tìm thấy comment element:", commentId);
+        console.error("❌ Không tìm thấy comment element:", commentId);
         return;
     }
     
-    // 🟢 LẤY TÊN TỪ DATA ATTRIBUTE MỚI
+    // 🟢 LẤY TÊN TỪ DATA ATTRIBUTE
     const targetUserId = commentElement.dataset.userId;
     const targetUsername = commentElement.dataset.username;
-    const targetDisplayName = commentElement.dataset.displayname || commentElement.dataset.fullname;
+    const targetDisplayName = commentElement.dataset.fullname || commentElement.dataset.displayname;
     
-    console.log("🟡 Reply to:", { 
+    console.log("🟡 Reply to user:", { 
         userId: targetUserId, 
         username: targetUsername, 
         displayName: targetDisplayName 
     });
     
     // 🟢 TÊN HIỂN THỊ CUỐI CÙNG
-    let displayNameForTag = targetUsername || targetDisplayName || "Người dùng";
+    let displayNameForTag = targetDisplayName || targetUsername || "Người dùng";
     
     // 🟢 LOẠI BỎ "NGƯỜI DÙNG MỚI" HOÀN TOÀN
     if (displayNameForTag.includes("Người dùng mới") || 
@@ -215,130 +231,552 @@ function showReplyBox(commentId, postId) {
     input.innerHTML = '';
     input.textContent = '';
     
-    // TẠO TAG
+    // 🟢 FIX: CHỈ THÊM TAG HTML, KHÔNG THÊM TEXT CONTENT
     if (!isReplyingToSelf && displayNameForTag && targetUserId && targetUsername) {
-        const tagHTML = `<span class="user-mention" data-user-id="${targetUserId}" data-username="${targetUsername}" contenteditable="false" style="color:#385898;font-weight:600;cursor:pointer;display:inline;margin:0;padding:0;-webkit-user-select:none;user-select:none;">${displayNameForTag}</span> `;
+        // Chỉ tạo tag HTML
+        const tagHTML = `<span class="user-mention" data-user-id="${targetUserId}" data-username="${targetUsername}" contenteditable="false" style="color:#385898;font-weight:600;cursor:pointer;display:inline;margin:0;padding:0;-webkit-user-select:none;user-select:none;">${displayNameForTag}</span>`;
         
+        // 🟢 QUAN TRỌNG: Chỉ set innerHTML, KHÔNG thêm text content
         input.innerHTML = tagHTML;
-        console.log("✅ Đã thêm tag:", displayNameForTag);
+        
+        console.log("✅ Đã thêm tag (chỉ HTML):", displayNameForTag);
     } else if (isReplyingToSelf) {
-        console.log("✅ Reply chính mình");
+        console.log("✅ Reply chính mình - không thêm tag");
     }
     
-    // =============================================
-    // 🟢 PHẦN THÊM VÀO: UPLOAD ẢNH
-    // =============================================
-    
-    // 1. THÊM INPUT FILE ẨN
-    let fileInput = box.querySelector('.comment-image-input');
-    if (!fileInput) {
-        fileInput = document.createElement('input');
-        fileInput.type = 'file';
-        fileInput.accept = 'image/*';
-        fileInput.className = 'comment-image-input';
-        fileInput.id = `image-input-${commentId}`;
-        fileInput.style.display = 'none';
-        box.appendChild(fileInput);
-    }
-    
-    // 2. THÊM NÚT CHỌN ẢNH
-    let imageBtn = box.querySelector('.comment-add-image-btn');
-    if (!imageBtn) {
-        imageBtn = document.createElement('button');
-        imageBtn.type = 'button';
-        imageBtn.className = 'comment-add-image-btn reply-add-image-btn';
-        imageBtn.innerHTML = '<span class="material-icons" style="font-size:20px;">image</span>';
-        imageBtn.title = 'Thêm ảnh';
-        imageBtn.onclick = () => fileInput.click();
-        
-        // Chèn nút trước nút gửi
-        const sendBtn = box.querySelector('.reply-send-btn');
-        if (sendBtn) {
-            sendBtn.parentNode.insertBefore(imageBtn, sendBtn);
-        }
-    }
-    
-    // 3. THÊM PREVIEW CONTAINER
-    let previewContainer = box.querySelector('.image-preview-container');
-    if (!previewContainer) {
-        previewContainer = document.createElement('div');
-        previewContainer.className = 'image-preview-container';
-        previewContainer.style.display = 'none';
-        
-        // Chèn sau input box
-        const inputContainer = input.parentNode;
-        if (inputContainer) {
-            inputContainer.parentNode.insertBefore(previewContainer, inputContainer.nextSibling);
-        }
-    }
-    
-    // 4. XỬ LÝ KHI CHỌN ẢNH
-    fileInput.onchange = function(e) {
-        if (e.target.files && e.target.files[0]) {
-            const file = e.target.files[0];
-            
-            // Kiểm tra kích thước (5MB)
-            if (file.size > 5 * 1024 * 1024) {
-                alert('Kích thước ảnh tối đa 5MB');
-                fileInput.value = '';
-                return;
-            }
-            
-            // Kiểm tra loại file
-            const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-            if (!allowedTypes.includes(file.type)) {
-                alert('Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)');
-                fileInput.value = '';
-                return;
-            }
-            
-            // Hiển thị preview
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                previewContainer.innerHTML = `
-                    <div class="image-preview">
-                        <img src="${e.target.result}" alt="Preview">
-                        <button type="button" class="remove-image-btn" onclick="removeImagePreview(${commentId})">
-                            <span style="font-size:14px;font-weight:bold;">×</span>
-                        </button>
-                    </div>
-                    <div class="image-file-name" title="${file.name}">${file.name.length > 20 ? file.name.substring(0, 20) + '...' : file.name}</div>
-                `;
-                previewContainer.style.display = 'flex';
-            };
-            reader.readAsDataURL(file);
-        }
-    };
-    
-    // =============================================
-    // PHẦN CŨ GIỮ NGUYÊN
-    // =============================================
+    // 🟢 THÊM DÒNG NÀY: SETUP UPLOAD ẢNH CHO REPLY BOX
+    setupReplyImageUpload(commentId, postId);
     
     // Focus
-    input.focus();
-    
     setTimeout(() => {
+        input.focus();
+        
+        // Đặt cursor sau tag mention
         const sel = window.getSelection();
         const range = document.createRange();
         
-        range.selectNodeContents(input);
-        range.collapse(false);
+        // Nếu có tag mention, đặt cursor sau tag
+        const mentionTag = input.querySelector('.user-mention');
+        if (mentionTag) {
+            // Đặt cursor sau tag
+            range.setStartAfter(mentionTag);
+            range.setEndAfter(mentionTag);
+            
+            // 🟢 THÊM KHOẢNG TRẮNG SAU TAG
+            const spaceNode = document.createTextNode(' ');
+            mentionTag.parentNode.insertBefore(spaceNode, mentionTag.nextSibling);
+            range.setStartAfter(spaceNode);
+            range.setEndAfter(spaceNode);
+        } else {
+            // Nếu không có tag, đặt cursor ở cuối
+            range.selectNodeContents(input);
+            range.collapse(false);
+        }
         
         sel.removeAllRanges();
         sel.addRange(range);
         
+        // Cho phép Enter để xuống dòng
         input.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                document.execCommand('insertText', false, ' ');
+                document.execCommand('insertText', false, '\n');
             }
         });
+    }, 100);
+    
+    // 🟢 THÊM DÒNG NÀY: Kích hoạt nút gửi nếu có nội dung
+    updateReplySendButton(commentId);
+    
+    console.log('✅ Reply box opened successfully');
+}
+// ===== HÀM MỚI: CHỈ MỞ 1 REPLY BOX CHO COMMENT CON =====
+function openSingleReplyBox(commentId, postId) {
+    console.log('🟢 Opening single reply box for:', commentId);
+    
+    // Ẩn tất cả reply box đang mở
+    document.querySelectorAll('.reply-box').forEach(box => {
+        box.style.display = 'none';
+        box.classList.remove('active');
+    });
+    
+    // Hiện reply box của comment được click
+    const replyBox = document.getElementById(`reply-box-${commentId}`);
+    if (replyBox) {
+        replyBox.style.display = 'block';
+        replyBox.classList.add('active');
+        
+        // 🟢 THÊM DÒNG NÀY: Gọi hàm showReplyBox để setup đầy đủ
+        if (window.showReplyBox) {
+            window.showReplyBox(commentId, postId);
+        } else {
+            // Nếu không có showReplyBox, setup thủ công
+            setupReplyImageUpload(commentId, postId);
+            
+            // Focus vào input
+            setTimeout(() => {
+                const replyInput = replyBox.querySelector('.reply-input');
+                if (replyInput) {
+                    replyInput.focus();
+                }
+            }, 100);
+            
+            // Update nút gửi
+            updateReplySendButton(commentId);
+        }
+        
+        // Scroll vào view
+        replyBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        
+        console.log('✅ Single reply box opened');
+    } else {
+        console.error('❌ Reply box not found:', `reply-box-${commentId}`);
+    }
+}
+function updateReplySendButton(commentId) {
+    const box = document.getElementById(`reply-box-${commentId}`);
+    if (!box) return;
+    
+    const input = box.querySelector('.reply-input');
+    const fileInput = box.querySelector('.comment-image-input');
+    const sendBtn = box.querySelector('.reply-send-btn');
+    
+    if (!sendBtn) return;
+    
+    // Kiểm tra có nội dung text
+    let hasText = false;
+    if (input) {
+        const textContent = input.textContent || '';
+        hasText = textContent.trim().length > 0;
+    }
+    
+    // Kiểm tra có ảnh
+    const hasImage = fileInput && fileInput.files && fileInput.files.length > 0;
+    
+    // Active nếu có text HOẶC có ảnh
+    if (hasText || hasImage) {
+        sendBtn.classList.add('active');
+        sendBtn.disabled = false;
+    } else {
+        sendBtn.classList.remove('active');
+        sendBtn.disabled = true;
+    }
+}
+document.addEventListener('input', function(e) {
+    if (e.target.classList.contains('reply-input')) {
+        const replyInput = e.target;
+        const replyBox = replyInput.closest('.reply-box');
+        if (replyBox) {
+            const replyBoxId = replyBox.id;
+            const matches = replyBoxId.match(/reply-box-(\d+)/);
+            if (matches && matches[1]) {
+                const commentId = matches[1];
+                updateReplySendButton(commentId);
+            }
+        }
+    }
+});
+// Thêm vào file JavaScript của bạn
+document.addEventListener('click', function(e) {
+    // Kiểm tra nếu click vào nút "Trả lời" trong reply list (comment con)
+    if (e.target.classList.contains('cmt-action') && 
+        e.target.textContent.includes('Trả lời')) {
+        
+        // Tìm comment item chứa nút này
+        const commentItem = e.target.closest('.comment-item');
+        if (!commentItem) return;
+        
+        // Kiểm tra nếu là reply của comment con (có class reply-list)
+        const isReplyOfReply = commentItem.closest('.reply-list');
+        
+        if (isReplyOfReply) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            // Đóng tất cả reply box trong cùng reply list
+            const replyList = commentItem.closest('.reply-list');
+            if (replyList) {
+                replyList.querySelectorAll('.reply-box').forEach(box => {
+                    box.classList.remove('active');
+                });
+            }
+            
+            // Mở reply box của comment được click
+            const replyBox = commentItem.querySelector('.reply-box');
+            if (replyBox) {
+                replyBox.classList.add('active');
+                
+                // Focus vào input
+                const replyInput = replyBox.querySelector('.reply-input');
+                if (replyInput) {
+                    setTimeout(() => {
+                        replyInput.focus();
+                        // Scroll vào view
+                        replyInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    }, 100);
+                }
+            }
+        }
+    }
+    
+    // Đóng reply box khi click ra ngoài (cho reply của comment con)
+    if (!e.target.closest('.reply-box') && 
+        !e.target.closest('.reply-list .cmt-action')) {
+        document.querySelectorAll('.reply-list .reply-box').forEach(box => {
+            box.classList.remove('active');
+        });
+    }
+});
+
+// Thêm sự kiện cho input reply của comment con
+document.addEventListener('input', function(e) {
+    if (e.target.classList.contains('reply-input')) {
+        const replyBox = e.target.closest('.reply-box');
+        if (replyBox && replyBox.closest('.reply-list')) {
+            const sendBtn = replyBox.querySelector('.reply-send-btn');
+            if (sendBtn) {
+                // Kiểm tra nếu có nội dung (bao gồm cả tag mention)
+                const hasContent = e.target.textContent.trim().length > 0 || 
+                                 e.target.querySelector('.user-mention');
+                
+                if (hasContent) {
+                    sendBtn.classList.add('active');
+                } else {
+                    sendBtn.classList.remove('active');
+                }
+            }
+        }
+    }
+});
+// Thêm event listener cho reply input (gõ chữ)
+document.addEventListener('input', function(e) {
+    if (e.target.classList.contains('reply-input')) {
+        const replyInput = e.target;
+        const replyBox = replyInput.closest('.reply-box');
+        if (replyBox) {
+            const replyBoxId = replyBox.id;
+            const matches = replyBoxId.match(/reply-box-(\d+)/);
+            if (matches && matches[1]) {
+                const commentId = matches[1];
+                updateReplySendButton(commentId);
+            }
+        }
+    }
+});
+
+// Thêm event listener cho nút gửi reply (CLICK)
+document.addEventListener('click', function(e) {
+    // Kiểm tra click vào nút gửi reply
+    if (e.target.closest('.reply-send-btn')) {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        const sendBtn = e.target.closest('.reply-send-btn');
+        console.log('🟡 Reply send button clicked:', sendBtn);
+        
+        // Kiểm tra nếu nút đang active
+        if (sendBtn.classList.contains('active') && !sendBtn.disabled) {
+            const replyBox = sendBtn.closest('.reply-box');
+            if (!replyBox) {
+                console.error('❌ Cannot find reply box');
+                return;
+            }
+            
+            const replyBoxId = replyBox.id;
+            const matches = replyBoxId.match(/reply-box-(\d+)/);
+            
+            if (matches && matches[1]) {
+                const commentId = parseInt(matches[1]);
+                const postElement = replyBox.closest('.community-post');
+                let postId = null;
+                
+                // Tìm post ID
+                if (postElement) {
+                    postId = postElement.dataset.postId || postElement.getAttribute('data-post-id');
+                }
+                
+                // Nếu không tìm thấy trong dataset, thử tìm trong HTML
+                if (!postId) {
+                    const postIdElement = document.querySelector('[data-post-id]');
+                    if (postIdElement) {
+                        postId = postIdElement.dataset.postId;
+                    }
+                }
+                
+                if (postId) {
+                    console.log('🟡 Sending reply:', { postId, commentId });
+                    submitReply(postId, commentId);
+                } else {
+                    console.error('❌ Cannot find post ID');
+                    alert('Không tìm thấy bài viết');
+                }
+            } else {
+                console.error('❌ Cannot parse comment ID from reply box ID:', replyBoxId);
+            }
+        } else {
+            console.log('🟡 Send button is not active or is disabled');
+        }
+    }
+});
+
+// Thêm event listener cho Enter key trong reply input
+document.addEventListener('keydown', function(e) {
+    if (e.target.classList.contains('reply-input') && e.key === 'Enter' && e.ctrlKey) {
+        e.preventDefault();
+        
+        const replyInput = e.target;
+        const replyBox = replyInput.closest('.reply-box');
+        if (replyBox) {
+            const replyBoxId = replyBox.id;
+            const matches = replyBoxId.match(/reply-box-(\d+)/);
+            
+            if (matches && matches[1]) {
+                const commentId = parseInt(matches[1]);
+                const postElement = replyBox.closest('.community-post');
+                const postId = postElement ? postElement.dataset.postId : null;
+                
+                if (postId) {
+                    console.log('🟡 Ctrl+Enter pressed, sending reply');
+                    submitReply(postId, commentId);
+                }
+            }
+        }
+    }
+});
+function setupReplyImageUpload(commentId, postId) {
+    console.log('🟡 Setting up image upload for reply:', commentId);
+    
+    const box = document.getElementById(`reply-box-${commentId}`);
+    if (!box) return;
+    
+    const fileInput = box.querySelector('.comment-image-input');
+    const addImageBtn = box.querySelector('.reply-add-image-btn');
+    const previewContainer = box.querySelector('.reply-image-preview-container');
+    
+    // Setup nút thêm ảnh
+    if (addImageBtn && fileInput) {
+        addImageBtn.onclick = function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            fileInput.click();
+        };
+    }
+    
+    // Setup file input
+    if (fileInput) {
+        fileInput.onchange = function(e) {
+            if (e.target.files && e.target.files[0]) {
+                const file = e.target.files[0];
+                
+                // Kiểm tra giống comment
+                if (file.size > 5 * 1024 * 1024) {
+                    alert('Kích thước ảnh tối đa 5MB');
+                    fileInput.value = '';
+                    updateReplySendButton(commentId);
+                    return;
+                }
+                
+                const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+                if (!allowedTypes.includes(file.type)) {
+                    alert('Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)');
+                    fileInput.value = '';
+                    updateReplySendButton(commentId);
+                    return;
+                }
+                
+                // Hiển thị preview giống comment
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                if (previewContainer) {
+                    const imageUrl = e.target.result;
+                    previewContainer.innerHTML = `
+                        <div class="comment-image-preview">
+                            <div class="comment-image-wrapper" onclick="openSimpleImagePreview('${imageUrl}')">
+                                <img src="${imageUrl}" alt="Preview">
+                                <div class="comment-image-hover">
+                                    <span class="material-icons">zoom_in</span>
+                                </div>
+                            </div>
+                            <button type="button" class="comment-remove-image-btn" 
+                                    onclick="removeReplyImagePreview(${commentId})">
+                                <span class="material-icons">close</span>
+                            </button>
+                            <!-- 🟢 XÓA DÒNG HIỂN THỊ TÊN FILE -->
+                        </div>
+                    `;
+                    previewContainer.style.display = 'block';
+                    updateReplySendButton(commentId);
+                }
+            };
+                reader.readAsDataURL(file);
+            }
+        };
+    }
+    
+    console.log('✅ Image upload setup complete');
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const overlay = document.querySelector('.simple-image-overlay');
+        if (overlay) {
+            closeSimpleImagePreviewOnly();
+        }
+    }
+});
+function handleReplyImageUpload(commentId, postId, input) {
+    console.log('🟡 Uploading image for reply:', commentId);
+    
+    if (input.files && input.files[0]) {
+        const file = input.files[0];
+        
+        // Kiểm tra kích thước (5MB) - GIỐNG COMMENT
+        if (file.size > 5 * 1024 * 1024) {
+            alert('Kích thước ảnh tối đa 5MB');
+            input.value = '';
+            updateReplySendButton(commentId);
+            return;
+        }
+        
+        // Kiểm tra loại file - GIỐNG COMMENT
+        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+        if (!allowedTypes.includes(file.type)) {
+            alert('Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)');
+            input.value = '';
+            updateReplySendButton(commentId);
+            return;
+        }
+        
+        // Hiển thị preview - GIỐNG COMMENT
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const previewContainer = document.getElementById(`reply-preview-${commentId}`);
+            if (previewContainer) {
+                const imageUrl = e.target.result;
+                previewContainer.innerHTML = `
+                    <div class="comment-image-preview">
+                        <div class="comment-image-wrapper" onclick="openSimpleImagePreview('${imageUrl}')">
+                            <img src="${imageUrl}" alt="Preview">
+                            <div class="comment-image-hover">
+                                <span class="material-icons">zoom_in</span>
+                            </div>
+                        </div>
+                        <button type="button" class="comment-remove-image-btn" 
+                                onclick="removeReplyImagePreview(${commentId})">
+                            <span class="material-icons">close</span>
+                        </button>
+                        <!-- 🟢 XÓA DÒNG HIỂN THỊ TÊN FILE -->
+                    </div>
+                `;
+                previewContainer.style.display = 'block';
+                
+                // Kích hoạt nút gửi
+                updateReplySendButton(commentId);
+            }
+        };
+        reader.readAsDataURL(file);
+        
+        console.log('✅ Image selected for reply:', file.name);
+    }
+}
+function removeReplyImagePreview(commentId) {
+    console.log('🗑️ Removing reply image preview:', commentId);
+    
+    const box = document.getElementById(`reply-box-${commentId}`);
+    if (!box) return;
+    
+    const previewContainer = box.querySelector('.reply-image-preview-container');
+    const fileInput = box.querySelector('.comment-image-input');
+    
+    if (previewContainer) {
+        previewContainer.style.display = 'none';
+        previewContainer.innerHTML = '';
+    }
+    
+    if (fileInput) {
+        fileInput.value = '';
+    }
+    
+    updateReplySendButton(commentId);
+}
+
+// Hàm hiển thị toast thông báo
+function showToast(message, type = 'info') {
+    // Xóa toast cũ nếu có
+    const oldToast = document.querySelector('.toast-notification');
+    if (oldToast) oldToast.remove();
+    
+    const toast = document.createElement('div');
+    toast.className = `toast-notification ${type}`;
+    toast.innerHTML = `
+        <span class="material-icons" style="font-size:16px;margin-right:5px;">
+            ${type === 'success' ? 'check_circle' : 'info'}
+        </span>
+        <span>${message}</span>
+    `;
+    
+    document.body.appendChild(toast);
+    
+    // Animation hiển thị
+    setTimeout(() => {
+        toast.classList.add('show');
     }, 10);
     
-    // Tải replies nếu có
-    if (window.loadReplies) {
-        window.loadReplies(commentId);
-    }
+    // Tự động ẩn sau 2 giây
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => {
+            if (toast.parentNode) toast.remove();
+        }, 300);
+    }, 2000);
+}
+
+// Thêm CSS cho toast
+const toastCSS = `
+.toast-notification {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #333;
+    color: white;
+    padding: 12px 16px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    display: flex;
+    align-items: center;
+    z-index: 99999;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: all 0.3s ease;
+}
+
+.toast-notification.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.toast-notification.success {
+    background: #4caf50;
+}
+
+.toast-notification.info {
+    background: #2196f3;
+}
+
+.toast-notification.warning {
+    background: #ff9800;
+}
+
+.toast-notification.error {
+    background: #f44336;
+}
+`;
+
+// Thêm CSS vào head
+if (!document.getElementById('toast-css')) {
+    const style = document.createElement('style');
+    style.id = 'toast-css';
+    style.textContent = toastCSS;
+    document.head.appendChild(style);
 }
 // =============================================
 // 🟢 HÀM MỚI: XÓA PREVIEW ẢNH
@@ -359,130 +797,368 @@ function removeImagePreview(commentId) {
         fileInput.value = '';
     }
 }
+function handleCommentImageUpload(postId, input) {
+    console.log('🟡 Uploading image for comment:', postId);
+    
+    if (input.files && input.files[0]) {
+        const file = input.files[0];
+        
+        // Kiểm tra kích thước (5MB)
+        if (file.size > 5 * 1024 * 1024) {
+            alert('Kích thước ảnh tối đa 5MB');
+            input.value = '';
+            return;
+        }
+        
+        // Kiểm tra loại file
+        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+        if (!allowedTypes.includes(file.type)) {
+            alert('Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)');
+            input.value = '';
+            return;
+        }
+        
+        // Hiển thị preview
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const previewContainer = document.getElementById(`comment-preview-${postId}`);
+            if (previewContainer) {
+                const imageUrl = e.target.result;
+                previewContainer.innerHTML = `
+                    <div class="comment-image-preview">
+                        <div class="comment-image-wrapper" onclick="openSimpleImagePreview('${imageUrl}')">
+                            <img src="${imageUrl}" alt="Preview">
+                            <div class="comment-image-hover">
+                                <span class="material-icons">zoom_in</span>
+                            </div>
+                        </div>
+                        <button type="button" class="comment-remove-image-btn" 
+                                onclick="removeCommentImagePreview(${postId})">
+                            <span class="material-icons">close</span>
+                        </button>
+                        <!-- 🟢 XÓA DÒNG HIỂN THỊ TÊN FILE -->
+                    </div>
+                `;
+                previewContainer.style.display = 'block';
+                
+                // Kích hoạt nút gửi
+                const sendBtn = document.querySelector(`#comments-${postId} .comment-send-btn`);
+                if (sendBtn) {
+                    sendBtn.classList.add('active');
+                }
+            }
+        };
+        reader.readAsDataURL(file);
+        
+        console.log('✅ Image selected:', file.name);
+    }
+}
+
+// Hàm định dạng kích thước file
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
 async function submitReply(postId, parentId) {
+    console.log('🟡 Starting submitReply:', { postId, parentId });
+    
     const input = document.getElementById(`reply-input-${parentId}`);
     const fileInput = document.querySelector(`#reply-box-${parentId} .comment-image-input`);
     
-    if (!input) return;
+    if (!input) {
+        console.error('❌ Reply input not found');
+        alert('Không tìm thấy ô nhập phản hồi');
+        return;
+    }
     
-    console.log("🟡 Input HTML:", JSON.stringify(input.innerHTML));
+    console.log('🟡 Input HTML:', input.innerHTML);
+    console.log('🟡 Input text:', input.textContent);
+    
+    // 🟢 FIX: LẤY TOÀN BỘ HTML LÀM NỘI DUNG
+    let finalContent = input.innerHTML.trim();
     
     // Lấy tag mention nếu có
     const mentionTag = input.querySelector('.user-mention');
-    let finalContent = '';
+    let mentionedUserId = 0;
+    let mentionedUsername = '';
     
     if (mentionTag) {
-        const mentionedUserId = mentionTag.getAttribute('data-user-id') || 0;
-        const mentionedUsername = mentionTag.getAttribute('data-username') || '';
+        mentionedUserId = mentionTag.getAttribute('data-user-id') || 0;
+        mentionedUsername = mentionTag.getAttribute('data-username') || '';
         const mentionedName = mentionTag.textContent.trim();
         
-        // Lấy toàn bộ text
-        let allText = input.textContent || '';
+        console.log('🟡 Found mention tag:', { 
+            userId: mentionedUserId, 
+            username: mentionedUsername, 
+            name: mentionedName 
+        });
         
-        // Tìm vị trí của tên mention trong text
-        const nameIndex = allText.indexOf(mentionedName);
-        let message = '';
+        // 🟢 FIX: LOẠI BỎ TÊN TEXT TRÙNG VỚI TAG
+        // Kiểm tra nếu text content có chứa tên mention
+        const textContent = input.textContent || '';
         
-        if (nameIndex !== -1) {
-            // Lấy phần sau tên (bao gồm cả khoảng trắng đầu tiên)
-            message = allText.substring(nameIndex + mentionedName.length);
+        // Nếu text content có tên mention (có thể ở đầu hoặc giữa)
+        if (textContent.includes(mentionedName)) {
+            // Tạo regex để loại bỏ tên mention
+            const nameRegex = new RegExp(mentionedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
             
-            // 🟢 GIỮ LẠI KHOẢNG TRẮNG ĐẦU TIÊN (nếu có)
-            // Nhưng loại bỏ khoảng trắng thừa ở đầu
-            if (message.startsWith(' ')) {
-                // Giữ 1 khoảng trắng, loại bỏ khoảng trắng thừa sau đó
-                message = ' ' + message.substring(1).replace(/^\s+/, '');
-            } else {
-                // Không có khoảng trắng, giữ nguyên
-                message = message.replace(/^\s+/, '');
+            // Lấy HTML, loại bỏ text node chứa tên mention
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = finalContent;
+            
+            // Duyệt qua tất cả text nodes
+            const walker = document.createTreeWalker(tempDiv, NodeFilter.SHOW_TEXT, null, false);
+            let node;
+            const textNodes = [];
+            
+            while (node = walker.nextNode()) {
+                textNodes.push(node);
             }
-        }
-        
-        message = message.trim();
-        
-        console.log("🟡 Mention name:", mentionedName);
-        console.log("🟡 Message after:", JSON.stringify(message));
-        
-        if (message) {
-            // 🟢 THÊM KHOẢNG TRẮNG GIỮA TAG VÀ NỘI DUNG
-            finalContent = `<span class="user-mention" data-user-id="${mentionedUserId}" data-username="${mentionedUsername}">${mentionedName}</span> ${message}`;
-        } else {
-            // Chỉ có tag
-            finalContent = `<span class="user-mention" data-user-id="${mentionedUserId}" data-username="${mentionedUsername}">${mentionedName}</span>`;
+            
+            // Loại bỏ tên mention từ text nodes
+            textNodes.forEach(textNode => {
+                if (textNode.textContent.includes(mentionedName)) {
+                    textNode.textContent = textNode.textContent.replace(nameRegex, '').trim();
+                    
+                    // Nếu text node trống, xóa nó
+                    if (textNode.textContent === '') {
+                        textNode.parentNode.removeChild(textNode);
+                    }
+                }
+            });
+            
+            // Lấy HTML đã sửa
+            finalContent = tempDiv.innerHTML.trim();
+            
+            // Loại bỏ tag mention trùng nếu có
+            const allTags = tempDiv.querySelectorAll('.user-mention');
+            if (allTags.length > 1) {
+                // Chỉ giữ lại tag đầu tiên
+                const firstTag = allTags[0].outerHTML;
+                // Xóa tất cả tags
+                allTags.forEach(tag => tag.remove());
+                // Thêm lại tag đầu tiên vào đầu
+                tempDiv.innerHTML = firstTag + tempDiv.innerHTML;
+                finalContent = tempDiv.innerHTML.trim();
+            }
+            
+            console.log('🟡 Cleaned HTML (removed duplicate name):', finalContent);
         }
     } else {
-        // Không có tag
+        // Không có tag mention
         finalContent = input.textContent.trim();
     }
     
-    // 🟢 LOẠI BỎ KHOẢNG TRẮNG ĐẦU DÒNG (nhưng giữ khoảng trắng sau tag)
-    finalContent = finalContent.replace(/^[\s\u00A0]+/, '');
+    // 🟢 LOẠI BỎ TAG TRÙNG LẶP CUỐI CÙNG
+    const tempCheckDiv = document.createElement('div');
+    tempCheckDiv.innerHTML = finalContent;
+    const allMentionTags = tempCheckDiv.querySelectorAll('.user-mention');
     
-    console.log("🟡 Final content to send:", JSON.stringify(finalContent));
+    if (allMentionTags.length > 1) {
+        console.log('🟡 Detected duplicate mention tags:', allMentionTags.length);
+        
+        // Chỉ giữ lại tag đầu tiên
+        const firstTag = allMentionTags[0].outerHTML;
+        
+        // Xóa tất cả text nodes
+        const textWalker = document.createTreeWalker(tempCheckDiv, NodeFilter.SHOW_TEXT, null, false);
+        let textNode;
+        let allText = '';
+        
+        while (textNode = textWalker.nextNode()) {
+            allText += textNode.textContent + ' ';
+        }
+        
+        // Loại bỏ tên mention từ text
+        if (allMentionTags[0].textContent) {
+            const name = allMentionTags[0].textContent.trim();
+            allText = allText.replace(new RegExp(name, 'g'), '').trim();
+        }
+        
+        // Tạo lại content
+        finalContent = firstTag + (allText ? ' ' + allText : '');
+        
+        console.log('🟡 Fixed duplicate tags:', finalContent);
+    }
     
-    // =============================================
-    // 🟢 THAY ĐỔI: Kiểm tra có nội dung HOẶC ảnh
-    // =============================================
-    if (!finalContent.trim() && (!fileInput || !fileInput.files.length)) {
+    console.log('🟡 Final content to send:', finalContent);
+    
+    // Kiểm tra có nội dung HOẶC ảnh
+    const hasImage = fileInput && fileInput.files && fileInput.files.length > 0;
+    if (!finalContent && !hasImage) {
         alert('Vui lòng nhập nội dung hoặc chọn ảnh');
         return;
     }
     
-    // =============================================
-    // 🟢 THAY ĐỔI: Tạo FormData để gửi ảnh
-    // =============================================
+    // Tạo FormData để gửi ảnh
     const formData = new FormData();
     formData.append('post_id', postId);
     formData.append('parent_id', parentId);
-    formData.append('content', finalContent);
+    formData.append('content', finalContent || '');
     
-    if (mentionTag) {
-        formData.append('mentioned_user_id', mentionTag.getAttribute('data-user-id'));
-        formData.append('mentioned_username', mentionTag.getAttribute('data-username'));
+    // Chỉ thêm mentioned nếu có tag
+    if (mentionTag && mentionedUserId > 0) {
+        formData.append('mentioned_user_id', mentionedUserId);
+        formData.append('mentioned_username', mentionedUsername);
+        console.log('🟡 Adding mention:', { userId: mentionedUserId, username: mentionedUsername });
     }
     
     // Thêm ảnh nếu có
-    if (fileInput && fileInput.files.length > 0) {
+    if (hasImage) {
         formData.append('image', fileInput.files[0]);
+        console.log('🖼️ Adding image to reply:', fileInput.files[0].name);
     }
     
-    // Gửi đi
+    // Debug FormData
+    console.log('🟡 FormData entries:');
+    for (let pair of formData.entries()) {
+        console.log(pair[0] + ': ', pair[1]);
+    }
+    
+    // Hiển thị loading
+    const sendBtn = document.querySelector(`#reply-box-${parentId} .reply-send-btn`);
+    const originalHTML = sendBtn ? sendBtn.innerHTML : '';
+    if (sendBtn) {
+        sendBtn.innerHTML = '<span class="material-icons" style="animation: spin 1s linear infinite;">refresh</span>';
+        sendBtn.disabled = true;
+        sendBtn.classList.remove('active');
+    }
+    
     try {
-        // Hiển thị loading
-        const sendBtn = document.querySelector(`#reply-box-${parentId} .reply-send-btn`);
-        const originalHTML = sendBtn ? sendBtn.innerHTML : '';
-        if (sendBtn) {
-            sendBtn.innerHTML = '<span class="material-icons" style="animation: spin 1s linear infinite;">refresh</span>';
-            sendBtn.disabled = true;
-        }
-
+        console.log('🟡 Sending reply to API...');
+        
         const res = await fetch(`${BASE_URL}/backend/api/community/comments/reply.php`, {
             method: "POST",
-            body: formData // 🟢 KHÔNG cần headers với FormData
+            body: formData
         });
-
-        const data = await res.json();
+        
+        console.log('🟡 Response status:', res.status, res.statusText);
+        
+        // Đọc response text trước khi parse JSON
+        const responseText = await res.text();
+        console.log('🟡 Raw response:', responseText);
+        
+        // Kiểm tra nếu response không phải JSON
+        if (!responseText.trim().startsWith('{') && !responseText.trim().startsWith('[')) {
+            console.error('❌ Response is not JSON:', responseText.substring(0, 200));
+            
+            // Kiểm tra common errors
+            if (responseText.includes('Fatal error') || responseText.includes('Parse error')) {
+                throw new Error('Lỗi PHP: ' + responseText.substring(0, 200));
+            } else if (responseText.includes('database') || responseText.includes('SQL')) {
+                throw new Error('Lỗi database: ' + responseText.substring(0, 200));
+            } else {
+                throw new Error('Server trả về dữ liệu không hợp lệ: ' + responseText.substring(0, 200));
+            }
+        }
+        
+        let data;
+        try {
+            data = JSON.parse(responseText);
+        } catch (parseError) {
+            console.error('❌ JSON parse error:', parseError);
+            console.error('❌ Response text:', responseText);
+            throw new Error('Server trả về JSON không hợp lệ');
+        }
+        
         console.log("🟢 API Response:", data);
         
         if (!data.success) {
             throw new Error(data.error || "Không thể gửi phản hồi");
         }
-
+        
         // Reset
         input.innerHTML = '';
         input.textContent = '';
         
-        // 🟢 XÓA ẢNH PREVIEW
-        removeImagePreview(parentId);
+        // Xóa ảnh preview
+        if (window.removeReplyImagePreview) {
+            removeReplyImagePreview(parentId);
+        }
         
-        // Tải replies
-        await loadReplies(parentId);
+        // Ẩn reply box
+        const replyBox = document.getElementById(`reply-box-${parentId}`);
+        if (replyBox) {
+            replyBox.style.display = 'none';
+        }
+        
+        // 🟢 THAY VÌ TẢI LẠI TOÀN BỘ, HÃY THÊM REPLY MỚI TRỰC TIẾP
+        if (data.reply) {
+            // Tìm reply list
+            const replyList = document.querySelector(`#comment-${parentId} .reply-list`);
+            if (replyList) {
+                console.log('🟢 Found reply list, adding new reply...');
+                
+                // Render reply mới
+                const newReplyHtml = renderReplyItem(data.reply);
+                
+                // Ẩn nút "Xem phản hồi" nếu có
+                const viewRepliesBtn = document.querySelector(`#comment-${parentId} .view-replies`);
+                if (viewRepliesBtn) {
+                    viewRepliesBtn.style.display = 'none';
+                }
+                
+                // Nếu reply list đang có loading message, xóa nó
+                const loadingMessage = replyList.querySelector('.reply-loading');
+                if (loadingMessage) {
+                    loadingMessage.remove();
+                }
+                
+                // Thêm reply mới vào đầu danh sách
+                replyList.insertAdjacentHTML('afterbegin', newReplyHtml);
+                
+                // Thêm animation
+                const newReplyElement = replyList.querySelector(`#comment-${data.reply.CommentID}`);
+                if (newReplyElement) {
+                    newReplyElement.style.opacity = '0';
+                    newReplyElement.style.transform = 'translateY(10px)';
+                    
+                    setTimeout(() => {
+                        newReplyElement.style.transition = 'all 0.3s ease';
+                        newReplyElement.style.opacity = '1';
+                        newReplyElement.style.transform = 'translateY(0)';
+                    }, 10);
+                }
+                
+                console.log('✅ Reply added to DOM:', data.reply.CommentID);
+            } else {
+                console.warn('⚠️ Reply list not found, falling back to loadReplies');
+                if (window.loadReplies) {
+                    await loadReplies(parentId);
+                }
+            }
+        } else {
+            // Nếu không có data.reply, tải lại toàn bộ replies
+            console.warn('⚠️ No reply data in response, loading all replies');
+            if (window.loadReplies) {
+                await loadReplies(parentId);
+            }
+        }
         
         console.log("✅ Reply đã được gửi thành công");
-
+        
     } catch (err) {
-        console.error("Lỗi gửi reply:", err);
-        alert("Lỗi: " + err.message);
+        console.error("❌ Lỗi gửi reply:", err);
+        
+        // Hiển thị lỗi chi tiết
+        let errorMessage = err.message;
+        
+        if (errorMessage.includes('JSON') || errorMessage.includes('Parse')) {
+            errorMessage = 'Lỗi dữ liệu từ server';
+        } else if (errorMessage.includes('HTTP 500')) {
+            errorMessage = 'Lỗi server (500). Vui lòng thử lại sau.';
+        } else if (errorMessage.includes('HTTP 404')) {
+            errorMessage = 'Không tìm thấy API';
+        } else if (errorMessage.includes('HTTP 401')) {
+            errorMessage = 'Bạn cần đăng nhập để gửi phản hồi';
+        } else if (errorMessage.includes('HTTP 403')) {
+            errorMessage = 'Không có quyền truy cập';
+        }
+        
+        alert("Lỗi: " + errorMessage);
     } finally {
         // Khôi phục nút gửi
         const sendBtn = document.querySelector(`#reply-box-${parentId} .reply-send-btn`);
@@ -491,6 +1167,32 @@ async function submitReply(postId, parentId) {
             sendBtn.disabled = false;
         }
     }
+}
+function showCommentMenuAsModal(button) {
+    const menuContent = button.nextElementSibling.innerHTML;
+    
+    // Tạo modal
+    const overlay = document.createElement('div');
+    overlay.className = 'menu-overlay';
+    overlay.onclick = () => hideMenuModal();
+    
+    const modal = document.createElement('div');
+    modal.className = 'comment-menu-modal-mode';
+    modal.innerHTML = menuContent;
+    
+    document.body.appendChild(overlay);
+    document.body.appendChild(modal);
+    
+    setTimeout(() => {
+        overlay.classList.add('show');
+        modal.classList.add('show');
+    }, 10);
+}
+
+function hideMenuModal() {
+    document.querySelectorAll('.menu-overlay, .comment-menu-modal-mode').forEach(el => {
+        el.remove();
+    });
 }
 async function sendReplyWithContent(postId, parentId, content, mentionedUserId, mentionedUsername) {
     try {
@@ -756,6 +1458,15 @@ function renderReplyItem(r) {
         return '<div class="reply-error">Dữ liệu không hợp lệ</div>';
     }
     
+    // 🟢 DEBUG: KIỂM TRA DỮ LIỆU ẢNH TỪ API
+    console.log("🔍 DEBUG Reply image data:", {
+        HasImage: r.HasImage,
+        ImageURL: r.ImageURL,
+        ImageWidth: r.ImageWidth,
+        ImageHeight: r.ImageHeight,
+        fullData: r
+    });
+    
     const u = r.user || {};
     const name = displayName(u);
     const username = u.Username || '';
@@ -769,7 +1480,7 @@ function renderReplyItem(r) {
     // 🟢 KIỂM TRA CÓ PHẢI ADMIN KHÔNG
     const isAdmin = window.CURRENT_USER_ROLE === 'Admin';
 
-    // 🟢 KIỂM TRA USER CÓ BỊ CẤM BÌNH LUẬN KHÔNG (QUAN TRỌNG)
+    // 🟢 KIỂM TRA USER CÓ BỊ CẤM BÌNH LUẬN KHÔNG
     const isCommentBanned = r.is_comment_banned || false;
     const banReason = r.ban_reason || '';
     const banDuration = r.BanDuration || 0;
@@ -800,14 +1511,36 @@ function renderReplyItem(r) {
     console.log("🔍 Cleaned content:", contentHTML);
     
     // =============================================
-    // 🟢 THÊM VÀO: HIỂN THỊ ẢNH NẾU CÓ
+    // 🟢 THÊM VÀO: HIỂN THỊ ẢNH NẾU CÓ - GIỐNG COMMENT
     // =============================================
     let imageHTML = '';
-    if (r.ImageURL && r.HasImage) {
+    
+    // 🟢 DEBUG CHI TIẾT: KIỂM TRA ĐIỀU KIỆN ẢNH
+    console.log("🔍 Image check conditions:", {
+        HasImage: r.HasImage,
+        HasImage_type: typeof r.HasImage,
+        HasImage_value: r.HasImage,
+        ImageURL: r.ImageURL,
+        ImageURL_type: typeof r.ImageURL,
+        ImageURL_truthy: !!r.ImageURL,
+        condition1: r.HasImage && r.ImageURL,
+        condition2: r.HasImage === true && r.ImageURL,
+        condition3: r.HasImage === 1 && r.ImageURL,
+        condition4: r.HasImage == true && r.ImageURL, // Loose comparison
+    });
+    
+    // Kiểm tra ảnh theo nhiều cách
+    const hasImageValue = r.HasImage === true || r.HasImage === 1 || r.HasImage === '1' || r.HasImage === 'true';
+    const hasImageURL = r.ImageURL && r.ImageURL.trim() !== '';
+    
+    if (hasImageValue && hasImageURL) {
+        console.log("✅ Image conditions met!");
         const imageUrl = buildCommentImageURL(r.ImageURL);
+        console.log("✅ Building image URL:", imageUrl);
+        
         imageHTML = `
             <div class="comment-image-container">
-                <div class="comment-image" onclick="openImageModal('${imageUrl}')">
+                <div class="comment-image" onclick="openCommentImageModal('${imageUrl}')">
                     <img src="${imageUrl}" 
                          alt="Ảnh đính kèm"
                          loading="lazy"
@@ -816,6 +1549,9 @@ function renderReplyItem(r) {
                 </div>
             </div>
         `;
+        console.log("🖼️ Added image to reply:", imageUrl, "HTML:", imageHTML);
+    } else {
+        console.log("❌ Image conditions NOT met:", { hasImageValue, hasImageURL, HasImage: r.HasImage, ImageURL: r.ImageURL });
     }
 
     const iconMap = {
@@ -841,7 +1577,7 @@ function renderReplyItem(r) {
                      onclick="openCommentReactionUserModal(${r.CommentID}, '${type}')">
             `).join("") : "";
 
-    // 🟢 TẠO MENU 3 CHẤM CHO REPLY - PHIÊN BẢN ĐƠN GIẢN
+    // 🟢 TẠO MENU 3 CHẤM CHO REPLY - GIỐNG COMMENT
     let replyMenuHtml = '';
     
     // 1. REPLY CỦA CHÍNH MÌNH: Chỉnh sửa + Xóa
@@ -917,7 +1653,7 @@ function renderReplyItem(r) {
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <span>${nameWithBadge}</span>
                 <span class="ban-badge-admin" 
-                      title="Lý do: ${banReason}\nBị cấm bởi: ${bannedBy}\nNgày cấm: ${formatDate(bannedAt)}"
+                      title="Lý do: ${escapeHtml(banReason)}\nBị cấm bởi: ${escapeHtml(bannedBy)}\nNgày cấm: ${formatDate(bannedAt)}"
                       style="background:#ff4444;color:white;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:bold;cursor:help;display:inline-flex;align-items:center;gap:4px;">
                     <span style="font-size:14px;">⛔</span>
                     <span>${badgeText}</span>
@@ -927,6 +1663,26 @@ function renderReplyItem(r) {
         console.log("✅ Added ban badge for user:", username);
     }
 
+    // 🟢 TẠO HTML CHO REPLY BOX VỚI CHỨC NĂNG UPLOAD ẢNH - SỬA ĐỂ HIỂN THỊ ĐÚNG
+    const replyBoxHtml = `
+        <div class="reply-box" id="reply-box-${r.CommentID}" style="display:none;">
+            <div class="reply-input-wrapper">
+                <div class="reply-input" id="reply-input-${r.CommentID}" contenteditable="true" placeholder="Viết phản hồi..."></div>
+                <div class="reply-buttons-container">
+                    <button class="reply-add-image-btn" onclick="document.getElementById('image-input-${r.CommentID}').click()">
+                        <span class="material-icons" style="font-size:18px;">image</span>
+                    </button>
+                    <button class="reply-send-btn" onclick="submitReply(${r.PostID}, ${r.CommentID})">
+                        <span class="material-icons">send</span>
+                    </button>
+                </div>
+            </div>
+            <div class="reply-image-preview-container" id="reply-preview-${r.CommentID}" style="display:none;"></div>
+            <input type="file" class="comment-image-input" id="image-input-${r.CommentID}" accept="image/*" style="display:none;">
+        </div>
+    `;
+
+    // 🟢 THAY ĐỔI: Thêm class "reply-level" cho reply của comment con
     return `
     <div class="comment-item reply-level" 
          id="comment-${r.CommentID}" 
@@ -934,8 +1690,10 @@ function renderReplyItem(r) {
          data-username="${username}"
          data-fullname="${name}"
          data-is-banned="${isCommentBanned ? 1 : 0}"
-         data-ban-reason="${banReason}"
-         data-ban-duration="${banDuration}">
+         data-ban-reason="${escapeHtml(banReason)}"
+         data-ban-duration="${banDuration}"
+         data-has-image="${hasImageValue ? 1 : 0}"
+         data-image-url="${r.ImageURL || ''}">
         
         <div class="comment-avatar" onclick="if(window.openUserProfile)window.openUserProfile('${username}')">
             ${avatarUrl ? `
@@ -950,11 +1708,11 @@ function renderReplyItem(r) {
         <div class="comment-body">
             <div class="comment-bubble">
                 <div class="comment-name" onclick="if(window.openUserProfile)window.openUserProfile('${username}')">
-                    ${nameWithBadge} <!-- ĐÃ THÊM BADGE VÀO ĐÂY -->
+                    ${nameWithBadge}
                 </div>
                 <div class="comment-text">${contentHTML}</div>
                 
-                <!-- 🟢 THÊM PHẦN HIỂN THỊ ẢNH -->
+                <!-- 🟢 THÊM PHẦN HIỂN THỊ ẢNH CHO REPLY (GIỐNG COMMENT) -->
                 ${imageHTML}
             </div>
             
@@ -984,35 +1742,61 @@ function renderReplyItem(r) {
                         </div>
                     </div>
 
-                    <span class="cmt-action"
-                          onclick="if(window.showReplyBox)window.showReplyBox(${r.CommentID}, ${r.PostID})">
+                    <!-- 🟢 SỬA NÚT "Trả lời" ĐỂ CHỈ MỞ 1 REPLY BOX -->
+                    <span class="cmt-action reply-btn"
+                          data-comment-id="${r.CommentID}"
+                          onclick="openSingleReplyBox(${r.CommentID}, ${r.PostID})">
                         Trả lời
                     </span>
                 </div>
 
-                <div class="comment-react-right" id="cmt-react-reply-${r.CommentID}">
+                <div class="comment-react-right" id="cmt-react-${r.CommentID}">
                     ${reactIconsHtml}
                     ${total > 0 ? `<span class="react-total">${total}</span>` : ""}
                 </div>
             </div>
 
             ${replyCount > 0 ? `
-                <div class="view-replies reply-child" onclick="if(window.loadReplies)window.loadReplies(${r.CommentID})">
+                <div class="view-replies" onclick="if(window.loadReplies)window.loadReplies(${r.CommentID})">
                     Xem ${replyCount} phản hồi
                 </div>
             ` : ""}
 
-            <div class="reply-list" id="reply-list-${r.CommentID}"></div>
+            <div class="reply-list"></div>
 
-            <div class="reply-box" id="reply-box-${r.CommentID}" style="display:none; margin-left:45px;">
-                <div class="reply-input" id="reply-input-${r.CommentID}" contenteditable="true"></div>
-                <button class="reply-send-btn" onclick="handleReplySend(${r.PostID}, ${r.CommentID})">
-                    <span class="material-icons">send</span>
-                </button>
-            </div>
+            <!-- 🟢 REPLY BOX VỚI CHỨC NĂNG UPLOAD ẢNH - ĐẶT ĐÚNG VỊ TRÍ -->
+            ${replyBoxHtml}
         </div>
     </div>`;
 }
+
+// ===== EVENT LISTENER CHO NÚT TRẢ LỜI CỦA REPLY =====
+document.addEventListener('click', function(e) {
+    // Kiểm tra nếu click vào nút "Trả lời" trong reply list
+    const replyBtn = e.target.closest('.reply-btn');
+    if (replyBtn && replyBtn.textContent.includes('Trả lời')) {
+        e.preventDefault();
+        e.stopPropagation();
+        
+        const commentId = replyBtn.getAttribute('data-comment-id');
+        const postElement = replyBtn.closest('[data-post-id]');
+        const postId = postElement ? postElement.getAttribute('data-post-id') : null;
+        
+        if (commentId && postId) {
+            openSingleReplyBox(commentId, postId);
+        }
+    }
+    
+    // Đóng reply box khi click ra ngoài
+    if (!e.target.closest('.reply-box') && 
+        !e.target.closest('.reply-btn') &&
+        !e.target.closest('.cmt-action')) {
+        document.querySelectorAll('.reply-box').forEach(box => {
+            box.style.display = 'none';
+            box.classList.remove('active');
+        });
+    }
+});
 /* =======================
    6. POPUP DANH SÁCH NGƯỜI REACT (COMMENT)
 ======================= */
@@ -1075,7 +1859,6 @@ async function openCommentReactionUserModal(commentId, typeClicked = "all") {
 
     loadCommentReactionTab(commentId, typeClicked);
 }
-
 async function loadCommentReactionTab(commentId, type) {
     const listWrap = document.getElementById("fb-reaction-list");
     const allTabs  = document.querySelectorAll(".fb-tab");
@@ -1108,17 +1891,9 @@ async function loadCommentReactionTab(commentId, type) {
         const name = displayName(u);
         const avatar = buildAvatarURL(u);
         const reactIcon = iconMap[u.Type] || "";
-
-        const isOwnProfile = u.UserID === CURRENT_USER_ID;  // Kiểm tra nếu là chính người dùng đang xem
-        const followButtonHtml = !isOwnProfile
-            ? `
-                <button class="follow-btn ${u.IsFollowing ? 'following' : ''}" 
-                        id="follow-btn-${u.UserID}" 
-                        onclick="event.stopPropagation(); toggleFollowInPopup(${u.UserID})">
-                    ${u.IsFollowing ? 'Đang theo dõi' : 'Theo dõi'}
-                </button>
-                `
-            : '';  // Không hiển thị nút "Theo dõi" nếu là chính người dùng
+        
+        // 🟢 QUAN TRỌNG: Kiểm tra nếu là chính người dùng hiện tại
+        const isCurrentUser = u.UserID == window.CURRENT_USER_ID;
 
         return `
         <div class="fb-user-item">
@@ -1136,7 +1911,19 @@ async function loadCommentReactionTab(commentId, type) {
                 <span class="fb-user-name">${escapeHtml(name)}</span>
             </div>
 
-            ${followButtonHtml}  <!-- Nút theo dõi chỉ hiển thị cho người khác -->
+            <!-- 🟢 Ẩn nút Theo dõi nếu là chính mình -->
+            ${!isCurrentUser ? `
+                <button class="follow-btn ${u.IsFollowing ? 'following' : ''}" 
+                        id="follow-btn-${u.UserID}" 
+                        onclick="event.stopPropagation(); toggleFollowInPopup(${u.UserID})">
+                    ${u.IsFollowing ? 'Đang theo dõi' : 'Theo dõi'}
+                </button>
+            ` : `
+                <!-- Hiển thị badge "Bạn" thay thế -->
+                <div class="current-user-badge" style="color: #666; font-size: 12px; padding: 5px 10px;">
+                    Bạn
+                </div>
+            `}
         </div>`;
     }).join("");
 }
@@ -1278,12 +2065,14 @@ if (typeof window !== 'undefined') {
     console.log('✅ Comment functions exported to global scope');
 }
 })();
-// Hiển thị/ẩn menu 3 chấm trong footer
+// Cập nhật hàm toggleCommentMenu - THÊM TÍNH NĂNG TÍNH TOÁN VỊ TRÍ
 function toggleCommentMenu(commentId, event) {
     if (event) {
         event.stopPropagation();
         event.preventDefault();
     }
+    
+    console.log('🟡 Toggling menu for comment:', commentId);
     
     // Đóng tất cả menu khác
     document.querySelectorAll('.comment-menu-dropdown.show')
@@ -1293,23 +2082,94 @@ function toggleCommentMenu(commentId, event) {
             }
         });
     
+    const commentElement = document.getElementById(`comment-${commentId}`);
     const menu = document.getElementById(`comment-menu-${commentId}`);
-    if (menu) {
-        menu.classList.toggle('show');
-        
-        // Đóng menu khi click ra ngoài
-        setTimeout(() => {
-            const closeMenuHandler = function(e) {
-                if (!menu.contains(e.target) && !e.target.closest('.comment-menu-btn')) {
-                    menu.classList.remove('show');
-                    document.removeEventListener('click', closeMenuHandler);
-                }
-            };
-            document.addEventListener('click', closeMenuHandler);
-        }, 10);
+    
+    if (!menu || !commentElement) {
+        console.error('❌ Menu or comment element not found');
+        return;
     }
+    
+    const isOpening = !menu.classList.contains('show');
+    
+    // Đóng menu cũ
+    if (!isOpening) {
+        menu.classList.remove('show');
+        commentElement.classList.remove('menu-open');
+        return;
+    }
+    
+    // Mở menu mới
+    menu.classList.add('show');
+    commentElement.classList.add('menu-open');
+    
+    // Tính toán vị trí để không bị che
+    setTimeout(() => {
+        const menuRect = menu.getBoundingClientRect();
+        const viewportHeight = window.innerHeight;
+        const viewportWidth = window.innerWidth;
+        
+        console.log('📐 Menu dimensions:', {
+            top: menuRect.top,
+            bottom: menuRect.bottom,
+            height: menuRect.height,
+            viewportHeight,
+            viewportWidth
+        });
+        
+        // Nếu menu bị che ở dưới (vượt quá viewport)
+        if (menuRect.bottom > viewportHeight - 10) {
+            console.log('🔼 Menu will be hidden below viewport, moving up');
+            
+            // Đẩy menu lên trên
+            menu.classList.add('above');
+            
+            // Tính toán lại vị trí
+            const newBottom = viewportHeight - menuRect.top + menuRect.height;
+            if (newBottom > viewportHeight) {
+                // Nếu vẫn bị che, di chuyển sang trái/phải
+                if (menuRect.left > viewportWidth / 2) {
+                    menu.style.right = 'auto';
+                    menu.style.left = '0';
+                } else {
+                    menu.style.left = 'auto';
+                    menu.style.right = '0';
+                }
+            }
+        } else {
+            menu.classList.remove('above');
+        }
+        
+        // Nếu menu bị che bên phải
+        if (menuRect.right > viewportWidth - 10) {
+            console.log('⬅️ Menu will be hidden on right side, moving left');
+            menu.style.right = 'auto';
+            menu.style.left = '0';
+        }
+        
+    }, 10); // Delay để menu render xong
+    
+    // Đóng menu khi click ra ngoài
+    setTimeout(() => {
+        const closeMenuHandler = function(e) {
+            if (!menu.contains(e.target) && 
+                !e.target.closest('.comment-menu-btn') &&
+                !e.target.closest(`#comment-menu-${commentId}`)) {
+                
+                menu.classList.remove('show');
+                commentElement.classList.remove('menu-open');
+                document.removeEventListener('click', closeMenuHandler);
+            }
+        };
+        
+        // Thêm event listener với delay để không bị đóng ngay lập tức
+        setTimeout(() => {
+            document.addEventListener('click', closeMenuHandler);
+        }, 100);
+    }, 10);
+    
+    console.log('✅ Menu toggled');
 }
-// Chỉnh sửa comment - cải tiến UI
 function editComment(commentId, event) {
     if (event) {
         event.stopPropagation();
@@ -1324,67 +2184,465 @@ function editComment(commentId, event) {
     if (menu) menu.classList.remove('show');
     
     const commentTextElement = commentElement.querySelector('.comment-text');
+    const commentImageContainer = commentElement.querySelector('.comment-image-container');
     
-    // 🟢 LẤY NỘI DUNG GỐC TỪ DATABASE (đã có <br>)
+    // 🟢 LẤY NỘI DUNG VÀ ẢNH HIỆN TẠI
     let currentHTML = commentTextElement.innerHTML;
+    let currentImageUrl = null;
+    let hasCurrentImage = false;
     
-    // 🟢 CHUYỂN <br> THÀNH \n ĐỂ HIỂN THỊ TRONG TEXTAREA
+    if (commentImageContainer) {
+        const img = commentImageContainer.querySelector('img');
+        if (img) {
+            currentImageUrl = img.src;
+            hasCurrentImage = true;
+        }
+    }
+    
+    // 🟢 CHUYỂN <br> THÀNH \n
     let plainText = currentHTML
-        .replace(/<br\s*\/?>/gi, '\n')  // <br> -> \n
-        .replace(/<br>/gi, '\n')        // <br> -> \n
-        .replace(/<\/div><div>/gi, '\n') // div -> \n
-        .replace(/<\/p><p>/gi, '\n');   // p -> \n
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<br>/gi, '\n');
     
-    // Loại bỏ HTML tags nhưng giữ text
     const tempDiv = document.createElement('div');
     tempDiv.innerHTML = plainText;
     plainText = tempDiv.textContent || tempDiv.innerText || '';
     
-    console.log('🟡 Plain text for editing:', JSON.stringify(plainText));
-    
     // Kiểm tra nếu đang chỉnh sửa rồi
-    if (commentElement.querySelector('.comment-edit-input')) return;
+    if (commentElement.querySelector('.comment-edit-box')) return;
     
-    // Tạo textarea với nội dung đã chuyển đổi
-    const editInput = document.createElement('textarea');
-    editInput.className = 'comment-edit-input';
-    editInput.value = plainText;
-    
-    // Tính số dòng cho textarea
-    const lineCount = (plainText.match(/\n/g) || []).length + 1;
-    editInput.rows = Math.min(8, Math.max(3, lineCount));
-    editInput.style.minHeight = (lineCount * 24) + 'px';
-    
-    // Thay thế nội dung cũ
-    commentTextElement.style.display = 'none';
-    commentTextElement.parentNode.insertBefore(editInput, commentTextElement.nextSibling);
-    
-    // Tạo nút lưu/hủy
-    const editControls = document.createElement('div');
-    editControls.className = 'comment-edit-controls';
-    
-    editControls.innerHTML = `
-        <button onclick="saveCommentEdit(${commentId}, event)">Lưu</button>
-        <button onclick="cancelCommentEdit(${commentId}, event)">Hủy</button>
-        <span style="color:#65676b;font-size:12px;margin-left:8px;">Enter để lưu, Shift+Enter để xuống dòng</span>
+    // 🟢 TẠO EDIT BOX ĐƠN GIẢN (giống comment box)
+    const editBoxHTML = `
+        <div class="comment-edit-box" id="comment-edit-${commentId}">
+            <div class="comment-edit-input-wrapper">
+                <textarea class="comment-edit-input" 
+                          placeholder="Chỉnh sửa bình luận..."
+                          rows="3">${plainText}</textarea>
+                
+                <div class="comment-edit-buttons">
+                    <button class="comment-edit-add-image" 
+                            onclick="document.getElementById('edit-image-input-${commentId}').click()">
+                        <span class="material-icons">image</span>
+                    </button>
+                    <button class="comment-edit-send" onclick="saveCommentEditSimple(${commentId}, event)">
+                        <span class="material-icons">check</span>
+                    </button>
+                </div>
+                
+                <input type="file" 
+                       class="edit-image-input" 
+                       id="edit-image-input-${commentId}" 
+                       accept="image/*" 
+                       style="display:none;"
+                       onchange="handleEditImageUpload(${commentId}, this)">
+            </div>
+            
+            <!-- Preview ảnh hiện tại/mới -->
+            <div class="comment-edit-preview-container" id="edit-preview-${commentId}">
+                ${hasCurrentImage ? `
+                    <div class="comment-edit-preview" id="current-image-${commentId}">
+                        <img src="${currentImageUrl}" alt="Ảnh hiện tại">
+                        <button type="button" class="remove-edit-image" onclick="removeEditImage(${commentId})">
+                            <span class="material-icons">close</span>
+                        </button>
+                    </div>
+                ` : ''}
+            </div>
+            
+            <div class="comment-edit-controls-simple">
+                <button class="cancel-edit-btn" onclick="cancelCommentEditSimple(${commentId}, event)">Hủy</button>
+                <div class="edit-tips">Ảnh bị xóa sẽ không được lưu</div>
+            </div>
+        </div>
     `;
     
-    editInput.parentNode.insertBefore(editControls, editInput.nextSibling);
+    // Ẩn nội dung cũ
+    commentTextElement.style.display = 'none';
+    if (commentImageContainer) {
+        commentImageContainer.style.display = 'none';
+    }
     
-    // Focus và chọn toàn bộ text
+    // Thêm edit box vào DOM
+    commentTextElement.insertAdjacentHTML('afterend', editBoxHTML);
+    
+    // Focus vào textarea
     setTimeout(() => {
-        editInput.focus();
-        editInput.select();
-        
-        // Cho phép Shift+Enter để xuống dòng
-        editInput.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                saveCommentEdit(commentId, e);
-            }
-            // Shift+Enter sẽ xuống dòng bình thường (textarea mặc định)
-        });
+        const textarea = document.querySelector(`#comment-edit-${commentId} textarea`);
+        if (textarea) {
+            textarea.focus();
+            textarea.select();
+        }
     }, 10);
+}
+
+// 🟢 HÀM UPLOAD ẢNH KHI CHỈNH SỬA
+function handleEditImageUpload(commentId, input) {
+    console.log('🟡 Uploading image for edit:', commentId);
+    
+    if (input.files && input.files[0]) {
+        const file = input.files[0];
+        
+        // Kiểm tra kích thước (5MB)
+        if (file.size > 5 * 1024 * 1024) {
+            alert('Kích thước ảnh tối đa 5MB');
+            input.value = '';
+            return;
+        }
+        
+        // Kiểm tra loại file
+        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+        if (!allowedTypes.includes(file.type)) {
+            alert('Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)');
+            input.value = '';
+            return;
+        }
+        
+        // Hiển thị preview
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const previewContainer = document.getElementById(`edit-preview-${commentId}`);
+            if (previewContainer) {
+                const imageUrl = e.target.result;
+                
+                // Xóa preview cũ nếu có
+                previewContainer.innerHTML = '';
+                
+                // Thêm preview mới với animation
+                previewContainer.innerHTML = `
+                    <div class="comment-edit-preview new-image-preview" id="new-image-${commentId}">
+                        <div class="edit-image-wrapper" onclick="openSimpleImagePreview('${imageUrl}')">
+                            <img src="${imageUrl}" alt="Ảnh mới" style="max-width: 150px; max-height: 150px;">
+                            <div class="edit-image-hover">
+                                <span class="material-icons">zoom_in</span>
+                            </div>
+                        </div>
+                        <button type="button" class="remove-edit-image" onclick="removeEditImage(${commentId})">
+                            <span class="material-icons">close</span>
+                        </button>
+                    </div>
+                `;
+                
+                // Thêm animation
+                const newPreview = previewContainer.querySelector('.new-image-preview');
+                if (newPreview) {
+                    newPreview.style.animation = 'fadeIn 0.3s ease';
+                }
+                
+                console.log('✅ New image preview displayed');
+            }
+        };
+        reader.readAsDataURL(file);
+        
+        console.log('✅ New image selected for edit:', file.name);
+    }
+}
+const editImagePreviewCSS = `
+    /* Edit image preview styles */
+    .comment-edit-preview {
+        position: relative;
+        margin-top: 10px;
+        padding: 10px;
+        background: #f5f5f5;
+        border-radius: 8px;
+        border: 1px dashed #ddd;
+    }
+    
+    .edit-image-wrapper {
+        width: 150px;
+        height: 150px;
+        border-radius: 8px;
+        overflow: hidden;
+        position: relative;
+        cursor: pointer;
+        border: 2px solid #e0e0e0;
+    }
+    
+    .edit-image-wrapper:hover {
+        border-color: #2196f3;
+    }
+    
+    .edit-image-wrapper img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
+    .edit-image-hover {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0,0,0,0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+    }
+    
+    .edit-image-wrapper:hover .edit-image-hover {
+        opacity: 1;
+    }
+    
+    .edit-image-hover .material-icons {
+        color: white;
+        font-size: 28px;
+    }
+    
+    .remove-edit-image {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        width: 28px;
+        height: 28px;
+        background: #ff4444;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        z-index: 10;
+        padding: 0;
+        transition: all 0.2s ease;
+    }
+    
+    .remove-edit-image:hover {
+        background: #d32f2f;
+        transform: scale(1.1);
+    }
+    
+    @keyframes fadeIn {
+        from { opacity: 0; transform: scale(0.95); }
+        to { opacity: 1; transform: scale(1); }
+    }
+`;
+
+// Thêm CSS vào head
+if (!document.getElementById('edit-image-preview-css')) {
+    const style = document.createElement('style');
+    style.id = 'edit-image-preview-css';
+    style.textContent = editImagePreviewCSS;
+    document.head.appendChild(style);
+}
+// 🟢 HÀM XÓA ẢNH PREVIEW
+function removeEditImage(commentId) {
+    const previewContainer = document.getElementById(`edit-preview-${commentId}`);
+    if (previewContainer) {
+        previewContainer.innerHTML = '';
+        console.log('🗑️ Image removed from edit');
+    }
+    
+    // Reset file input
+    const fileInput = document.getElementById(`edit-image-input-${commentId}`);
+    if (fileInput) {
+        fileInput.value = '';
+    }
+}
+
+// 🟢 HÀM LƯU CHỈNH SỬA ĐƠN GIẢN
+async function saveCommentEditSimple(commentId, event) {
+    if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+    }
+    
+    const commentElement = document.getElementById(`comment-${commentId}`);
+    if (!commentElement) return;
+    
+    const editBox = document.getElementById(`comment-edit-${commentId}`);
+    const textarea = editBox.querySelector('.comment-edit-input');
+    const commentTextElement = commentElement.querySelector('.comment-text');
+    const commentImageContainer = commentElement.querySelector('.comment-image-container');
+    
+    if (!textarea) return;
+    
+    let newContent = textarea.value.trim();
+    if (!newContent) {
+        alert('Vui lòng nhập nội dung');
+        textarea.focus();
+        return;
+    }
+    
+    try {
+        // 🟢 TẠO FORMDATA
+        const formData = new FormData();
+        formData.append('comment_id', commentId);
+        formData.append('content', newContent.replace(/\n/g, '<br>'));
+        
+        // 🟢 KIỂM TRA TRẠNG THÁI ẢNH
+        const fileInput = document.getElementById(`edit-image-input-${commentId}`);
+        const previewContainer = document.getElementById(`edit-preview-${commentId}`);
+        const hasNewImage = fileInput && fileInput.files && fileInput.files.length > 0;
+        const hasPreview = previewContainer && previewContainer.innerHTML.trim() !== '';
+        
+        console.log('🟡 Image status for edit:', { 
+            hasNewImage, 
+            hasPreview,
+            fileExists: fileInput?.files[0]?.name || 'none'
+        });
+        
+        // Debug: Kiểm tra file
+        if (hasNewImage) {
+            console.log('🟡 New image file:', {
+                name: fileInput.files[0].name,
+                size: fileInput.files[0].size,
+                type: fileInput.files[0].type
+            });
+        }
+        
+        // 🟢 XỬ LÝ ẢNH
+        if (hasNewImage) {
+            // CÓ ẢNH MỚI - upload lên
+            formData.append('image', fileInput.files[0]);
+            formData.append('has_image', '1');
+            formData.append('action', 'replace');
+            console.log('📤 Uploading new image for edit');
+            
+        } else if (!hasPreview) {
+            // ĐÃ XÓA ẢNH GỐC (không có preview)
+            formData.append('action', 'remove');
+            formData.append('has_image', '0');
+            console.log('🗑️ Removing image from edit');
+            
+        } else {
+            // GIỮ NGUYÊN ẢNH CŨ
+            formData.append('action', 'keep');
+            formData.append('has_image', '1');
+            console.log('💾 Keeping original image');
+        }
+        
+        // 🟢 DEBUG FORMDATA
+        console.log('🟡 FormData entries for edit:');
+        for (let [key, value] of formData.entries()) {
+            if (key === 'image') {
+                console.log(`${key}:`, value.name || 'File object');
+            } else {
+                console.log(`${key}:`, value);
+            }
+        }
+        
+        // 🟢 HIỂN THỊ LOADING
+        const saveBtn = editBox.querySelector('.comment-edit-send');
+        const originalHTML = saveBtn ? saveBtn.innerHTML : '';
+        if (saveBtn) {
+            saveBtn.innerHTML = '<span class="material-icons" style="animation: spin 1s linear infinite;">refresh</span>';
+            saveBtn.disabled = true;
+        }
+        
+        // 🟢 GỬI REQUEST
+        console.log('🟡 Sending edit request to:', `${BASE_URL}/backend/api/community/comments/update.php`);
+        
+        const res = await fetch(`${BASE_URL}/backend/api/community/comments/update.php`, {
+            method: "POST",
+            body: formData
+        });
+        
+        console.log('🟡 Edit response status:', res.status, res.statusText);
+        
+        // Đọc response text
+        const responseText = await res.text();
+        console.log('🟡 Raw edit response:', responseText);
+        
+        let data;
+        try {
+            data = JSON.parse(responseText);
+            console.log('🟢 Parsed edit response:', data);
+        } catch (parseError) {
+            console.error('❌ JSON parse error:', parseError);
+            console.error('❌ Raw response text:', responseText);
+            throw new Error('Server trả về dữ liệu không hợp lệ');
+        }
+        
+        if (!data.success) {
+            throw new Error(data.error || 'Không thể cập nhật');
+        }
+        
+        // 🟢 CẬP NHẬT GIAO DIỆN - CẢI THIỆN PHẦN NÀY
+        commentTextElement.innerHTML = newContent.replace(/\n/g, '<br>');
+        commentTextElement.style.display = 'block';
+        
+        // 🟢 QUAN TRỌNG: XỬ LÝ ẢNH SAU KHI CẬP NHẬT
+        if (data.image_url || data.comment?.ImageURL) {
+            // CÓ ẢNH MỚI HOẶC ẢNH ĐƯỢC GIỮ LẠI
+            const imageUrl = data.image_url || buildCommentImageURL(data.comment.ImageURL);
+            const imageHTML = `
+                <div class="comment-image-container">
+                    <div class="comment-image" onclick="openSimpleImagePreview('${imageUrl}')">
+                        <img src="${imageUrl}" alt="Ảnh đính kèm" loading="lazy">
+                    </div>
+                </div>
+            `;
+            
+            if (commentImageContainer) {
+                // Thay thế container ảnh cũ
+                commentImageContainer.outerHTML = imageHTML;
+            } else {
+                // Thêm container ảnh mới
+                commentTextElement.insertAdjacentHTML('afterend', imageHTML);
+            }
+            console.log('✅ Image updated in UI:', imageUrl);
+            
+        } else if (data.remove_image || data.action === 'remove') {
+            // ĐÃ XÓA ẢNH
+            if (commentImageContainer) {
+                commentImageContainer.remove();
+            }
+            console.log('✅ Image removed from UI');
+            
+        } else {
+            // GIỮ NGUYÊN ẢNH CŨ
+            if (commentImageContainer) {
+                commentImageContainer.style.display = 'block';
+            }
+            console.log('✅ Image kept unchanged');
+        }
+        
+        // 🟢 XÓA EDIT BOX
+        editBox.remove();
+        
+        // 🟢 THÔNG BÁO
+        showToast('✅ Đã cập nhật bình luận và ảnh');
+        console.log('✅ Edit successful');
+        
+    } catch (err) {
+        console.error("❌ Lỗi chỉnh sửa:", err);
+        showToast('❌ Lỗi: ' + err.message, 'error');
+        
+        // Khôi phục nút
+        const saveBtn = editBox.querySelector('.comment-edit-send');
+        if (saveBtn) {
+            saveBtn.innerHTML = originalHTML;
+            saveBtn.disabled = false;
+        }
+    }
+}
+
+// 🟢 HÀM HỦY CHỈNH SỬA ĐƠN GIẢN
+function cancelCommentEditSimple(commentId, event) {
+    if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+    }
+    
+    const commentElement = document.getElementById(`comment-${commentId}`);
+    if (!commentElement) return;
+    
+    const editBox = document.getElementById(`comment-edit-${commentId}`);
+    const commentTextElement = commentElement.querySelector('.comment-text');
+    const commentImageContainer = commentElement.querySelector('.comment-image-container');
+    
+    // Hiện lại nội dung cũ
+    if (commentTextElement) commentTextElement.style.display = 'block';
+    if (commentImageContainer) commentImageContainer.style.display = 'block';
+    
+    // Xóa edit box
+    if (editBox) editBox.remove();
+    
+    showToast('Đã hủy chỉnh sửa', 'info');
 }
 // Xóa comment với animation - XÓA NGAY KHÔNG CẦN CONFIRM
 async function deleteComment(commentId, event) {
@@ -1536,96 +2794,175 @@ document.addEventListener('click', function(e) {
         e.stopPropagation();
     }
 });
+// 🟢 HÀM LƯU CHỈNH SỬA - THÊM DEBUG
 async function saveCommentEdit(commentId, event) {
     if (event) {
         event.stopPropagation();
         event.preventDefault();
     }
     
+    console.log('🟡 [DEBUG] Starting saveCommentEdit for comment:', commentId);
+    
     const commentElement = document.getElementById(`comment-${commentId}`);
-    if (!commentElement) return;
-    
-    const editInput = commentElement.querySelector('.comment-edit-input');
-    const editControls = commentElement.querySelector('.comment-edit-controls');
-    const commentTextElement = commentElement.querySelector('.comment-text');
-    
-    if (!editInput || !commentTextElement) return;
-    
-    // 🟢 LẤY NỘI DUNG TỪ TEXTAREA
-    let newContent = '';
-    if (editInput.tagName === 'TEXTAREA') {
-        newContent = editInput.value; // KHÔNG trim() để giữ xuống dòng
-    } else {
-        newContent = editInput.textContent || editInput.innerHTML || '';
+    if (!commentElement) {
+        console.error('❌ Comment element not found');
+        return;
     }
     
-    console.log('🟡 Raw content:', JSON.stringify(newContent));
+    const editBox = document.getElementById(`comment-edit-${commentId}`);
+    const textarea = editBox?.querySelector('.comment-edit-input');
+    const fileInput = document.getElementById(`edit-image-input-${commentId}`);
     
-    // 🟢 TRIM CHỈ Ở ĐẦU VÀ CUỐI, KHÔNG TRIM GIỮA CÁC DÒNG
-    newContent = newContent.replace(/^\s+/, '').replace(/\s+$/, '');
+    if (!textarea) {
+        console.error('❌ Textarea not found');
+        return;
+    }
+    
+    let newContent = textarea.value.trim();
+    console.log('🟡 [DEBUG] Content:', newContent);
     
     if (!newContent) {
-        deleteComment(commentId);
+        alert('Vui lòng nhập nội dung');
+        textarea.focus();
         return;
     }
     
     try {
-        // 🟢 QUAN TRỌNG: GIỮ NGUYÊN XUỐNG DÒNG KHI GỬI LÊN SERVER
-        // Thay \n thành <br> để lưu trong database
-        const contentForDB = newContent.replace(/\n/g, '<br>');
-        
-        console.log('🟡 Content for DB:', JSON.stringify(contentForDB));
-        
-        const formData = new URLSearchParams();
+        // 🟢 TẠO FORMDATA
+        const formData = new FormData();
         formData.append('comment_id', commentId);
-        formData.append('content', contentForDB);
+        formData.append('content', newContent.replace(/\n/g, '<br>'));
+        
+        // 🟢 KIỂM TRA TRẠNG THÁI ẢNH
+        const state = window.commentEditState?.[commentId];
+        console.log('🟡 [DEBUG] Image state:', state);
+        
+        const previewContainer = document.getElementById(`edit-preview-${commentId}`);
+        const hasPreview = previewContainer && previewContainer.innerHTML.trim() !== '';
+        const hasFile = fileInput && fileInput.files && fileInput.files.length > 0;
+        
+        console.log('🟡 [DEBUG] Has preview:', hasPreview);
+        console.log('🟡 [DEBUG] Has file:', hasFile);
+        console.log('🟡 [DEBUG] File input files:', fileInput?.files);
+        
+        if (hasFile) {
+            // 🟢 CÓ ẢNH MỚI
+            console.log('📤 [DEBUG] Uploading new image');
+            formData.append('image', fileInput.files[0]);
+            formData.append('action', 'replace');
+            
+        } else if (!hasPreview && state?.originalImageUrl) {
+            // 🟢 ĐÃ XÓA ẢNH GỐC
+            console.log('🗑️ [DEBUG] Removing original image');
+            formData.append('action', 'remove');
+            
+        } else {
+            // 🟢 GIỮ NGUYÊN
+            console.log('💾 [DEBUG] Keeping original image');
+            formData.append('action', 'keep');
+        }
+        
+        // 🟢 DEBUG FORMDATA
+        console.log('🟡 [DEBUG] FormData entries:');
+        for (let [key, value] of formData.entries()) {
+            console.log(key + ':', value);
+        }
+        
+        // 🟢 HIỂN THỊ LOADING
+        const saveBtn = editBox.querySelector('.comment-edit-send');
+        const originalHTML = saveBtn ? saveBtn.innerHTML : '';
+        if (saveBtn) {
+            saveBtn.innerHTML = '<span class="material-icons" style="animation: spin 1s linear infinite;">refresh</span>';
+            saveBtn.disabled = true;
+        }
+        
+        // 🟢 GỬI REQUEST
+        console.log('🟡 [DEBUG] Sending request to:', `${BASE_URL}/backend/api/community/comments/update.php`);
         
         const res = await fetch(`${BASE_URL}/backend/api/community/comments/update.php`, {
             method: "POST",
-            headers: { 
-                "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" 
-            },
             body: formData
         });
         
-        const data = await res.json();
-        console.log('🟢 Update API response:', data);
+        console.log('🟡 [DEBUG] Response status:', res.status, res.statusText);
+        
+        // Đọc response text
+        const responseText = await res.text();
+        console.log('🟡 [DEBUG] Raw response:', responseText);
+        
+        let data;
+        try {
+            data = JSON.parse(responseText);
+            console.log('🟢 [DEBUG] Parsed response:', data);
+        } catch (parseError) {
+            console.error('❌ [DEBUG] JSON parse error:', parseError);
+            console.error('❌ [DEBUG] Raw response text:', responseText);
+            throw new Error('Server trả về dữ liệu không hợp lệ');
+        }
         
         if (!data.success) {
-            console.error('❌ Update failed:', data.error);
-            return;
+            throw new Error(data.error || 'Không thể cập nhật');
         }
         
-        // 🟢 HIỂN THỊ LẠI VỚI ĐỊNH DẠNG XUỐNG DÒNG
-        // Tạo HTML với <br> thay vì \n
-        let displayHTML = newContent;
+        // 🟢 CẬP NHẬT GIAO DIỆN
+        const commentTextElement = commentElement.querySelector('.comment-text');
+        const commentImageContainer = commentElement.querySelector('.comment-image-container');
         
-        // Thay thế multiple newlines thành single <br>
-        displayHTML = displayHTML.replace(/\n{2,}/g, '\n'); // Giảm multiple newlines
-        displayHTML = displayHTML.replace(/\n/g, '<br>');
-        
-        // Xử lý mention nếu có
-        if (displayHTML.includes('@')) {
-            displayHTML = displayHTML.replace(
-                /@(\w+)/g, 
-                '<span class="user-mention" style="color:#385898;font-weight:600;cursor:pointer;">@$1</span>'
-            );
-        }
-        
-        console.log('🟡 Display HTML:', JSON.stringify(displayHTML));
-        
-        // CẬP NHẬT GIAO DIỆN
-        commentTextElement.innerHTML = displayHTML;
+        // Cập nhật nội dung
+        commentTextElement.innerHTML = newContent.replace(/\n/g, '<br>');
         commentTextElement.style.display = 'block';
         
-        // Xóa input và controls
-        if (editInput) editInput.remove();
-        if (editControls) editControls.remove();
+        // Cập nhật ảnh
+        if (data.comment?.ImageURL && data.comment?.HasImage) {
+            // Có ảnh mới
+            const newImageHTML = `
+                <div class="comment-image-container">
+                    <div class="comment-image" onclick="openSimpleImagePreview('${buildCommentImageURL(data.comment.ImageURL)}')">
+                        <img src="${buildCommentImageURL(data.comment.ImageURL)}" alt="Ảnh đính kèm" loading="lazy">
+                    </div>
+                </div>
+            `;
+            
+            if (commentImageContainer) {
+                commentImageContainer.outerHTML = newImageHTML;
+            } else {
+                commentTextElement.insertAdjacentHTML('afterend', newImageHTML);
+            }
+            console.log('✅ [DEBUG] Image updated');
+            
+        } else if (data.image_removed) {
+            // Đã xóa ảnh
+            if (commentImageContainer) {
+                commentImageContainer.remove();
+            }
+            console.log('✅ [DEBUG] Image removed');
+            
+        } else if (commentImageContainer) {
+            // Giữ nguyên ảnh cũ
+            commentImageContainer.style.display = 'block';
+            console.log('✅ [DEBUG] Image kept');
+        }
         
-        console.log('✅ Comment updated with line breaks preserved');
+        // 🟢 XÓA EDIT BOX VÀ STATE
+        editBox.remove();
+        if (window.commentEditState) {
+            delete window.commentEditState[commentId];
+        }
+        
+        // 🟢 THÔNG BÁO
+        showToast('✅ Đã cập nhật bình luận');
+        console.log('✅ [DEBUG] Update successful');
         
     } catch (err) {
-        console.error("❌ Lỗi cập nhật comment:", err);
+        console.error("❌ [DEBUG] Error:", err);
+        showToast('❌ Lỗi: ' + err.message, 'error');
+        
+        // Khôi phục nút
+        const saveBtn = editBox?.querySelector('.comment-edit-send');
+        if (saveBtn) {
+            saveBtn.innerHTML = originalHTML;
+            saveBtn.disabled = false;
+        }
     }
 }
 function formatCommentDisplay(content) {
@@ -1990,40 +3327,127 @@ function selectBanOption(commentId, days) {
     window._banSelection = window._banSelection || {};
     window._banSelection[commentId] = days;
 }
-
-// Xóa comment (admin)
-async function adminDeleteComment(commentId) {
-    if (!confirm('Xác nhận xóa comment này?\nComment sẽ bị ẩn với tất cả người dùng.')) {
-        return;
+async function adminDeleteComment(commentId, event) {
+    if (event) {
+        event.stopPropagation();
+        event.preventDefault();
     }
     
+    // 🟢 LOẠI BỎ CONFIRM - XÓA NGAY LẬP TỨC
+    // KHÔNG HIỂN THỊ CONFIRM DIALOG NỮA
+    const reason = "Vi phạm nội quy cộng đồng (Admin xóa)"; // Lý do mặc định
+    
+    // 🟢 ĐÓNG MENU TRƯỚC KHI XÓA
+    const menu = document.getElementById(`comment-menu-${commentId}`);
+    if (menu) menu.classList.remove('show');
+    
     try {
-        const res = await fetch(`${BASE_URL}/backend/api/admin/comments/process.php`, {
-            method: "POST",
-            headers: { 
-                "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" 
-            },
-            body: `comment_id=${commentId}&action=delete`
+        // 🟢 TẠO FORM DATA CHUẨN
+        const formData = new URLSearchParams();
+        formData.append('comment_id', commentId);
+        formData.append('is_admin_delete', '1'); // Thêm flag admin delete
+        formData.append('admin_id', window.CURRENT_USER_ID || 0);
+        formData.append('admin_username', window.CURRENT_USERNAME || 'Admin');
+        formData.append('reason', reason.trim());
+        formData.append('deleted_by_admin', 'true'); // Thêm thông tin admin
+        
+        console.log('🟡 Admin deleting comment (no confirmation):', {
+            commentId,
+            adminId: window.CURRENT_USER_ID,
+            adminUsername: window.CURRENT_USERNAME
         });
         
-        const data = await res.json();
+        // 🟢 GỬI REQUEST
+        let res;
+        try {
+            res = await fetch(`${BASE_URL}/backend/api/community/comments/delete.php`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
+                },
+                credentials: 'include',
+                body: formData
+            });
+        } catch (networkError) {
+            console.error('❌ Network error:', networkError);
+            return; // KHÔNG HIỂN THỊ ALERT
+        }
         
-        if (data.success) {
-            alert('✅ ' + data.message);
-            // Ẩn comment
-            const commentElement = document.getElementById(`comment-${commentId}`);
-            if (commentElement) {
-                commentElement.style.display = 'none';
+        // 🟢 KIỂM TRA RESPONSE STATUS
+        console.log('🟡 Response status:', res.status, res.statusText);
+        
+        if (!res.ok) {
+            // Đọc response để lấy thông tin lỗi chi tiết
+            let errorText = '';
+            try {
+                errorText = await res.text();
+            } catch (e) {
+                errorText = 'Không thể đọc response';
             }
-            // Ẩn panel
-            hideAllAdminPanels();
+            
+            console.error('❌ HTTP error details:', {
+                status: res.status,
+                statusText: res.statusText,
+                response: errorText.substring(0, 200)
+            });
+            
+            return; // KHÔNG HIỂN THỊ ALERT
+        }
+        
+        // 🟢 KIỂM TRA CONTENT-TYPE
+        const contentType = res.headers.get('content-type') || '';
+        console.log('🟡 Content-Type:', contentType);
+        
+        if (!contentType.includes('application/json')) {
+            const text = await res.text();
+            console.error('❌ Non-JSON response:', text.substring(0, 200));
+            return; // KHÔNG HIỂN THỊ ALERT
+        }
+        
+        // 🟢 PARSE JSON
+        let data;
+        try {
+            data = await res.json();
+        } catch (parseError) {
+            console.error('❌ JSON parse error:', parseError);
+            const rawText = await res.text();
+            console.error('❌ Raw response:', rawText.substring(0, 300));
+            return; // KHÔNG HIỂN THỊ ALERT
+        }
+        
+        console.log('🟢 Delete API response:', data);
+        
+        // 🟢 XỬ LÝ KẾT QUẢ
+        if (data.success) {
+            // Hiệu ứng xóa
+            const comment = document.getElementById(`comment-${commentId}`);
+            if (comment) {
+                // Thêm animation
+                comment.style.transition = 'all 0.3s ease';
+                comment.style.opacity = '0.5';
+                comment.style.transform = 'translateX(20px)';
+                
+                setTimeout(() => {
+                    // Xóa khỏi DOM
+                    comment.remove();
+                    
+                    // Cập nhật số lượng comment nếu có
+                    updateCommentCountAfterDeletion();
+                    
+                    // 🟢 KHÔNG HIỂN THỊ THÔNG BÁO THÀNH CÔNG
+                    console.log('✅ [ADMIN] Đã xóa bình luận thành công (không thông báo)');
+                }, 300);
+            } else {
+                console.log('✅ [ADMIN] Đã xóa bình luận (không thông báo)');
+            }
         } else {
-            alert('❌ Lỗi: ' + data.error);
+            // Hiển thị lỗi từ server (chỉ trong console)
+            console.error('❌ Server error:', data.error);
         }
         
     } catch (err) {
-        console.error("Lỗi xóa comment:", err);
-        alert("Lỗi: " + err.message);
+        console.error("❌ Lỗi admin xóa comment:", err);
+        // KHÔNG HIỂN THỊ ALERT
     }
 }
 function renderCommentItem(c, postId) {
@@ -2207,6 +3631,25 @@ function renderCommentItem(c, postId) {
         console.log("✅ Added ban badge for user:", username);
     }
 
+    // 🟢 TẠO HTML CHO REPLY BOX VỚI CHỨC NĂNG UPLOAD ẢNH (CHO COMMENT CHA)
+    const replyBoxHtml = `
+        <div class="reply-box" id="reply-box-${c.CommentID}" style="display:none;">
+            <div class="reply-input-wrapper">
+                <div class="reply-input" id="reply-input-${c.CommentID}" contenteditable="true" placeholder="Viết phản hồi..."></div>
+                <div class="reply-buttons-container">
+                    <button class="reply-add-image-btn" onclick="document.getElementById('image-input-${c.CommentID}').click()">
+                        <span class="material-icons" style="font-size:18px;">image</span>
+                    </button>
+                    <button class="reply-send-btn" onclick="submitReply(${postId}, ${c.CommentID})">
+                        <span class="material-icons">send</span>
+                    </button>
+                </div>
+            </div>
+            <div class="reply-image-preview-container" id="reply-preview-${c.CommentID}" style="display:none;"></div>
+            <input type="file" class="comment-image-input" id="image-input-${c.CommentID}" accept="image/*" style="display:none;">
+        </div>
+    `;
+
     return `
     <div class="comment-item" 
          id="comment-${c.CommentID}" 
@@ -2266,8 +3709,10 @@ function renderCommentItem(c, postId) {
                         </div>
                     </div>
 
-                    <span class="cmt-action"
-                          onclick="if(window.showReplyBox)window.showReplyBox(${c.CommentID}, ${postId})">
+                    <!-- 🟢 SỬA NÚT "Trả lời" ĐỂ CHỈ MỞ 1 REPLY BOX (CHO COMMENT CHA) -->
+                    <span class="cmt-action reply-btn"
+                          data-comment-id="${c.CommentID}"
+                          onclick="openSingleReplyBox(${c.CommentID}, ${postId})">
                         Trả lời
                     </span>
                 </div>
@@ -2286,15 +3731,12 @@ function renderCommentItem(c, postId) {
 
             <div class="reply-list"></div>
 
-            <div class="reply-box" id="reply-box-${c.CommentID}" style="display:none; margin-left:45px;">
-                <div class="reply-input" id="reply-input-${c.CommentID}" contenteditable="true"></div>
-                <button class="reply-send-btn" onclick="handleReplySend(${c.PostID}, ${c.CommentID})">
-                    <span class="material-icons">send</span>
-                </button>
-            </div>
+            <!-- 🟢 REPLY BOX VỚI CHỨC NĂNG UPLOAD ẢNH (CHO COMMENT CHA) -->
+            ${replyBoxHtml}
         </div>
     </div>`;
 }
+
 // Cấm user (admin)
 async function adminBanUser(commentId) {
     const panel = document.getElementById(`admin-panel-${commentId}`);
@@ -2424,8 +3866,10 @@ async function adminDismissReport(commentId) {
         alert("Lỗi: " + err.message);
     }
 }
+/* =======================
+   BÁO CÁO COMMENT - HIỆN THÔNG BÁO THÀNH CÔNG
+======================= */
 
-// Cập nhật hàm reportComment để hiển thị modal đẹp hơn
 async function reportComment(commentId, event) {
     if (event) {
         event.stopPropagation();
@@ -2464,8 +3908,8 @@ async function reportComment(commentId, event) {
                     <textarea 
                         class="report-reason" 
                         id="report-reason-${commentId}" 
-                        placeholder="Mô tả chi tiết lý do báo cáo... (tối thiểu 10 ký tự)"
-                        rows="4"></textarea>
+                        placeholder="Mô tả chi tiết lý do báo cáo... (Không bắt buộc)"
+                        rows="3"></textarea>
                     
                     <div class="report-tips">
                         <small>💡 Báo cáo sẽ được gửi đến quản trị viên để xem xét.</small>
@@ -2491,31 +3935,38 @@ async function reportComment(commentId, event) {
     document.body.style.overflow = 'hidden';
 }
 
-function closeReportModal(commentId) {
-    const modal = document.getElementById(`report-modal-${commentId}`);
-    if (modal) modal.remove();
-    document.body.style.overflow = '';
-}
-
 async function submitReport(commentId) {
-    const reasonInput = document.getElementById(`report-reason-${commentId}`);
-    const reason = reasonInput.value.trim();
-    
-    if (reason.length < 10) {
-        alert('Vui lòng mô tả lý do báo cáo chi tiết hơn (ít nhất 10 ký tự)');
-        reasonInput.focus();
-        return;
-    }
-    
     // Lấy loại báo cáo
     const typeInputs = document.querySelectorAll(`input[name="report-type-${commentId}"]:checked`);
     const reportType = typeInputs.length > 0 ? typeInputs[0].value : 'other';
     
+    // Lấy lý do (không bắt buộc)
+    const reasonInput = document.getElementById(`report-reason-${commentId}`);
+    const reason = reasonInput ? reasonInput.value.trim() : '';
+    
+    // Lấy tên loại báo cáo để hiển thị
+    const reportTypeNames = {
+        'spam': 'Spam hoặc quảng cáo',
+        'abuse': 'Nội dung xúc phạm, bạo lực',
+        'inappropriate': 'Nội dung không phù hợp',
+        'other': 'Khác'
+    };
+    
+    // Nếu không có lý do, dùng tên loại báo cáo làm lý do mặc định
+    const finalReason = reason || reportTypeNames[reportType] || 'Báo cáo vi phạm';
+    
     try {
         const formData = new URLSearchParams();
         formData.append('comment_id', commentId);
-        formData.append('reason', reason);
+        formData.append('reason', finalReason);
         formData.append('type', reportType);
+        
+        // 🟢 THÊM LOADING STATE
+        const submitBtn = document.querySelector(`#report-modal-${commentId} .btn-primary`);
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner"></span> Đang gửi...';
+        }
         
         const res = await fetch(`${BASE_URL}/backend/api/community/comments/report.php`, {
             method: "POST",
@@ -2525,21 +3976,269 @@ async function submitReport(commentId) {
             body: formData
         });
         
+        // Đọc response để kiểm tra kết quả
         const data = await res.json();
         
+        // Đóng modal
+        closeReportModal(commentId);
+        
         if (data.success) {
-            alert('✅ ' + data.message);
-            closeReportModal(commentId);
+            // 🟢 HIỂN THỊ THÔNG BÁO THÀNH CÔNG
+            showReportSuccessNotification('✅ Đã gửi báo cáo thành công!');
         } else {
-            alert('❌ Lỗi: ' + data.error);
+            // 🟢 HIỂN THỊ THÔNG BÁO LỖI
+            showReportErrorNotification('❌ Gửi báo cáo thất bại: ' + (data.error || 'Vui lòng thử lại'));
         }
         
     } catch (err) {
-        console.error("Lỗi gửi báo cáo:", err);
-        alert("Lỗi: " + err.message);
+        console.error("❌ Lỗi gửi báo cáo:", err);
+        
+        // Đóng modal
+        closeReportModal(commentId);
+        
+        // 🟢 HIỂN THỊ THÔNG BÁO LỖI
+        showReportErrorNotification('❌ Lỗi kết nối. Vui lòng thử lại sau.');
     }
 }
 
+function closeReportModal(commentId) {
+    const modal = document.getElementById(`report-modal-${commentId}`);
+    if (modal) {
+        modal.style.opacity = '0';
+        modal.style.transform = 'scale(0.9)';
+        setTimeout(() => {
+            modal.remove();
+            document.body.style.overflow = '';
+        }, 300);
+    }
+}
+
+/* =======================
+   THÔNG BÁO BÁO CÁO - CHỈ HIỆN THÔNG BÁO THÀNH CÔNG
+======================= */
+
+function showReportSuccessNotification(message) {
+    // Xóa notification cũ nếu có
+    const oldNotification = document.getElementById('report-success-notification');
+    if (oldNotification) oldNotification.remove();
+    
+    const notification = document.createElement('div');
+    notification.id = 'report-success-notification';
+    notification.className = 'report-success-notification';
+    notification.innerHTML = `
+        <div class="notification-content">
+            <span class="notification-icon">✅</span>
+            <span class="notification-text">${message}</span>
+            <button class="notification-close" onclick="this.parentElement.parentElement.remove()">×</button>
+        </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Animation hiển thị
+    setTimeout(() => {
+        notification.classList.add('show');
+    }, 10);
+    
+    // Tự động ẩn sau 3 giây
+    setTimeout(() => {
+        if (notification.parentNode) {
+            notification.classList.remove('show');
+            setTimeout(() => notification.remove(), 300);
+        }
+    }, 3000);
+}
+
+function showReportErrorNotification(message) {
+    // Xóa notification cũ nếu có
+    const oldNotification = document.getElementById('report-error-notification');
+    if (oldNotification) oldNotification.remove();
+    
+    const notification = document.createElement('div');
+    notification.id = 'report-error-notification';
+    notification.className = 'report-error-notification';
+    notification.innerHTML = `
+        <div class="notification-content">
+            <span class="notification-icon">⚠️</span>
+            <span class="notification-text">${message}</span>
+            <button class="notification-close" onclick="this.parentElement.parentElement.remove()">×</button>
+        </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Animation hiển thị
+    setTimeout(() => {
+        notification.classList.add('show');
+    }, 10);
+    
+    // Tự động ẩn sau 4 giây (lỗi hiển thị lâu hơn một chút)
+    setTimeout(() => {
+        if (notification.parentNode) {
+            notification.classList.remove('show');
+            setTimeout(() => notification.remove(), 300);
+        }
+    }, 4000);
+}
+
+/* =======================
+   CSS CHO THÔNG BÁO BÁO CÁO
+======================= */
+
+const reportNotificationCSS = `
+    /* Report Notification Styles */
+    .report-success-notification,
+    .report-error-notification {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: white;
+        border-radius: 10px;
+        padding: 16px 20px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        z-index: 999999;
+        opacity: 0;
+        transform: translateY(-20px);
+        transition: all 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        max-width: 350px;
+        border-left: 4px solid;
+        animation: slideInRight 0.3s ease forwards;
+    }
+    
+    .report-success-notification {
+        border-left-color: #4CAF50;
+    }
+    
+    .report-error-notification {
+        border-left-color: #ff9800;
+    }
+    
+    .report-success-notification.show,
+    .report-error-notification.show {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    
+    .notification-content {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    
+    .notification-icon {
+        font-size: 20px;
+        flex-shrink: 0;
+    }
+    
+    .report-success-notification .notification-icon {
+        color: #4CAF50;
+    }
+    
+    .report-error-notification .notification-icon {
+        color: #ff9800;
+    }
+    
+    .notification-text {
+        font-size: 14px;
+        color: #333;
+        line-height: 1.4;
+        font-weight: 500;
+        flex: 1;
+    }
+    
+    .notification-close {
+        background: none;
+        border: none;
+        color: #666;
+        font-size: 18px;
+        cursor: pointer;
+        padding: 4px;
+        margin-left: 8px;
+        border-radius: 50%;
+        width: 28px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.2s;
+    }
+    
+    .notification-close:hover {
+        background: #f0f2f5;
+    }
+    
+    /* Spinner for loading */
+    .spinner {
+        display: inline-block;
+        width: 16px;
+        height: 16px;
+        border: 2px solid rgba(255,255,255,0.3);
+        border-radius: 50%;
+        border-top-color: white;
+        animation: spin 1s ease-in-out infinite;
+        margin-right: 8px;
+        vertical-align: middle;
+    }
+    
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+    
+    @keyframes slideInRight {
+        from { 
+            transform: translateX(100%);
+            opacity: 0;
+        }
+        to { 
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+    
+    /* Modal animations */
+    .report-modal-overlay {
+        animation: fadeIn 0.3s ease forwards;
+    }
+    
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    
+    .report-modal {
+        animation: scaleIn 0.3s ease 0.1s forwards;
+        transform: scale(0.9);
+        opacity: 0;
+    }
+    
+    @keyframes scaleIn {
+        from { 
+            transform: scale(0.9);
+            opacity: 0;
+        }
+        to { 
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+`;
+
+// Thêm CSS vào head
+if (!document.getElementById('report-notification-css')) {
+    const style = document.createElement('style');
+    style.id = 'report-notification-css';
+    style.textContent = reportNotificationCSS;
+    document.head.appendChild(style);
+}
+
+// Export functions to global scope
+if (typeof window !== 'undefined') {
+    window.reportComment = reportComment;
+    window.submitReport = submitReport;
+    window.closeReportModal = closeReportModal;
+    window.showReportSuccessNotification = showReportSuccessNotification;
+    window.showReportErrorNotification = showReportErrorNotification;
+}
 // Thêm CSS cho modal báo cáo
 const reportModalCSS = `
 .report-modal-overlay {
@@ -2788,8 +4487,12 @@ async function submitCommentWithImage(e, postId) {
         input.value = '';
         
         // Xóa preview ảnh
-        removeCommentImagePreview(postId);
-        
+        const previewContainer = document.getElementById(`comment-preview-${postId}`);
+        if (previewContainer) {
+            previewContainer.innerHTML = '';
+            previewContainer.style.display = 'none';
+        }
+
         // Reset file input
         if (fileInput) {
             fileInput.value = '';
@@ -2825,27 +4528,372 @@ function addNewCommentToList(postId, commentData) {
     commentList.insertAdjacentHTML('afterbegin', commentHtml);
 }
 function removeCommentImagePreview(postId) {
-    const previewContainer = document.getElementById(`comment-preview-${postId}`);
-    const fileInput = document.getElementById(`comment-image-input-${postId}`);
+    console.log('🗑️ Removing image preview for post:', postId);
     
+    // 1. Xóa preview container
+    const previewContainer = document.getElementById(`comment-preview-${postId}`);
     if (previewContainer) {
         previewContainer.innerHTML = '';
         previewContainer.style.display = 'none';
     }
     
+    // 2. Reset file input
+    const fileInput = document.getElementById(`comment-image-input-${postId}`);
     if (fileInput) {
         fileInput.value = '';
     }
     
-    // Vô hiệu hóa nút gửi nếu không có nội dung
-    const input = document.querySelector(`#comments-${postId} input[name="comment"]`);
+    // 3. Vô hiệu hóa nút gửi nếu không có nội dung
+    const textInput = document.querySelector(`#comments-${postId} input[name="comment"]`);
     const sendBtn = document.querySelector(`#comments-${postId} .comment-send-btn`);
     
-    if (sendBtn && (!input || input.value.trim() === '')) {
+    if (sendBtn && (!textInput || textInput.value.trim() === '')) {
         sendBtn.classList.remove('active');
+    }
+    
+    // 4. Thông báo ngắn
+    showImageRemovedToast();
+}
+
+function showImageRemovedToast() {
+    // Xóa toast cũ nếu có
+    const oldToast = document.querySelector('.image-removed-toast');
+    if (oldToast) oldToast.remove();
+    
+    const toast = document.createElement('div');
+    toast.className = 'image-removed-toast';
+    toast.innerHTML = '<span class="material-icons">check_circle</span> Đã xóa ảnh';
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.classList.add('fade-out');
+        setTimeout(() => toast.remove(), 300);
+    }, 1500);
+}
+// 🟢 SỬA HÀM MỞ PREVIEW ẢNH LỚN
+function openSimpleImagePreview(imageUrl) {
+    console.log('👁️ Opening image preview modal');
+    
+    // Tạo overlay
+    const overlay = document.createElement('div');
+    overlay.className = 'simple-image-overlay';
+    overlay.id = 'simple-image-overlay'; // Thêm ID để dễ quản lý
+    
+    overlay.innerHTML = `
+        <div class="simple-image-container">
+            <button class="simple-image-close" onclick="closeSimpleImagePreviewOnly()">
+                <span class="material-icons">close</span>
+            </button>
+            <img src="${imageUrl}" alt="Xem ảnh" class="simple-image-full">
+        </div>
+    `;
+    
+    // 🟢 QUAN TRỌNG: Chỉ đóng modal khi click vào overlay, không ảnh hưởng reply box
+    overlay.onclick = function(e) {
+        if (e.target === overlay || e.target.classList.contains('simple-image-close')) {
+            closeSimpleImagePreviewOnly();
+        }
+    };
+    
+    document.body.appendChild(overlay);
+    document.body.style.overflow = 'hidden';
+    
+    // 🟢 LƯU LẠI TRẠNG THÁI CỦA REPLY BOX HIỆN TẠI
+    const activeReplyBox = document.querySelector('.reply-box.active');
+    if (activeReplyBox) {
+        window._activeReplyBoxId = activeReplyBox.id;
+        console.log('🟢 Active reply box:', window._activeReplyBoxId);
+    }
+}
+function closeSimpleImagePreviewOnly() {
+    console.log('🟢 Closing image preview modal only');
+    
+    const overlay = document.querySelector('.simple-image-overlay');
+    if (overlay) {
+        overlay.classList.add('fade-out');
+        setTimeout(() => {
+            overlay.remove();
+            document.body.style.overflow = '';
+            
+            // 🟢 ĐẢM BẢO REPLY BOX VẪN MỞ SAU KHI ĐÓNG MODAL
+            if (window._activeReplyBoxId) {
+                const replyBox = document.getElementById(window._activeReplyBoxId);
+                if (replyBox) {
+                    replyBox.style.display = 'block';
+                    replyBox.classList.add('active');
+                    
+                    // Focus lại vào input nếu cần
+                    const input = replyBox.querySelector('.reply-input');
+                    if (input) {
+                        setTimeout(() => input.focus(), 10);
+                    }
+                }
+                delete window._activeReplyBoxId; // Xóa biến tạm
+            }
+        }, 300);
     }
 }
 
+// Hàm đóng preview
+function closeSimpleImagePreview() {
+    const overlay = document.querySelector('.simple-image-overlay');
+    if (overlay) {
+        overlay.classList.add('fade-out');
+        setTimeout(() => {
+            overlay.remove();
+            document.body.style.overflow = '';
+        }, 300);
+    }
+}
+
+// Tải ảnh xuống
+function downloadImage(imageUrl) {
+    const link = document.createElement('a');
+    link.href = imageUrl;
+    link.download = 'comment-image-' + Date.now() + '.jpg';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+// Thêm CSS này vào
+const simpleImagePreviewCSS = `
+    /* Container preview ảnh */
+    .comment-image-preview {
+        position: relative;
+        width: 120px;
+        margin-top: 10px;
+    }
+    
+    /* Wrapper ảnh */
+    .comment-image-wrapper {
+        width: 120px;
+        height: 120px;
+        border-radius: 10px;
+        overflow: hidden;
+        position: relative;
+        cursor: pointer;
+        border: 2px solid #e0e0e0;
+        transition: all 0.2s ease;
+    }
+    
+    .comment-image-wrapper:hover {
+        border-color: #2196f3;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(33, 150, 243, 0.3);
+    }
+    
+    .comment-image-wrapper img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+    
+    /* Overlay khi hover */
+    .comment-image-hover {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+    }
+    
+    .comment-image-wrapper:hover .comment-image-hover {
+        opacity: 1;
+    }
+    
+    .comment-image-hover .material-icons {
+        color: white;
+        font-size: 32px;
+        font-weight: bold;
+    }
+    
+    /* Nút xóa (dấu ×) */
+    .comment-remove-image-btn {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        width: 28px;
+        height: 28px;
+        background: #ff4444;
+        color: white;
+        border: none;
+        border-radius: 50%;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        font-weight: bold;
+        z-index: 10;
+        padding: 0;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+    
+    .comment-remove-image-btn:hover {
+        background: #d32f2f;
+        transform: scale(1.1);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    }
+    
+    /* Tên file */
+    .comment-image-name {
+        margin-top: 6px;
+        font-size: 12px;
+        color: #666;
+        text-align: center;
+        word-break: break-all;
+        max-width: 120px;
+    }
+    
+    /* Overlay xem ảnh lớn */
+    .simple-image-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.9);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 999999;
+        animation: fadeIn 0.2s ease;
+    }
+    
+    .simple-image-container {
+        position: relative;
+        max-width: 90vw;
+        max-height: 90vh;
+        animation: zoomIn 0.3s ease;
+    }
+    
+    .simple-image-close {
+        position: absolute;
+        top: -40px;
+        right: 0;
+        background: none;
+        border: none;
+        color: white;
+        font-size: 24px;
+        cursor: pointer;
+        padding: 8px;
+        border-radius: 50%;
+        transition: background 0.2s;
+    }
+    
+    .simple-image-close:hover {
+        background: rgba(255, 255, 255, 0.1);
+    }
+    
+    .simple-image-full {
+        max-width: 100%;
+        max-height: 80vh;
+        border-radius: 8px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    
+    /* Toast thông báo */
+    .image-removed-toast {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background: #4caf50;
+        color: white;
+        padding: 12px 20px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        z-index: 9999;
+        animation: slideInRight 0.3s ease;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    
+    .image-removed-toast.fade-out {
+        animation: slideOutRight 0.3s ease forwards;
+    }
+    
+    /* Animations */
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    
+    @keyframes zoomIn {
+        from { transform: scale(0.9); opacity: 0; }
+        to { transform: scale(1); opacity: 1; }
+    }
+    
+    @keyframes slideInRight {
+        from { transform: translateX(100%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
+    }
+    
+    @keyframes slideOutRight {
+        from { transform: translateX(0); opacity: 1; }
+        to { transform: translateX(100%); opacity: 0; }
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .comment-image-preview {
+            width: 100px;
+        }
+        
+        .comment-image-wrapper {
+            width: 100px;
+            height: 100px;
+        }
+        
+        .comment-remove-image-btn {
+            width: 24px;
+            height: 24px;
+            top: -6px;
+            right: -6px;
+        }
+        
+        .comment-image-name {
+            max-width: 100px;
+            font-size: 11px;
+        }
+    }
+`;
+
+// Thêm CSS vào head
+if (!document.getElementById('simple-image-preview-css')) {
+    const style = document.createElement('style');
+    style.id = 'simple-image-preview-css';
+    style.textContent = simpleImagePreviewCSS;
+    document.head.appendChild(style);
+}
+
+// Thêm CSS vào head
+if (!document.getElementById('comment-image-preview-styles')) {
+    const style = document.createElement('style');
+    style.id = 'comment-image-preview-styles';
+    document.head.appendChild(style);
+}
+document.addEventListener('click', function(e) {
+    // Kiểm tra nếu click vào nút xóa ảnh trong preview comment
+    if (e.target.closest('.remove-image-btn')) {
+        const removeBtn = e.target.closest('.remove-image-btn');
+        const postId = removeBtn.closest('.image-preview-wrapper')?.id?.replace('comment-preview-', '');
+        
+        if (postId) {
+            e.preventDefault();
+            e.stopPropagation();
+            console.log('🖱️ Clicked remove image button for post:', postId);
+            removeCommentImagePreview(postId);
+        }
+    }
+});
 // =============================================
 // 🟢 HÀM MỞ MODAL XEM ẢNH COMMENT
 // =============================================

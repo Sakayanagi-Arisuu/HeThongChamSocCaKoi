@@ -100,6 +100,57 @@ include '../../includes/navbar.php';
 <!-- CSS cho banner cảnh cáo -->
 <style>
 /* Banner cảnh cáo trên bài viết */
+/* CSS cho comment được highlight khi click từ notification */
+.comment-highlighted-from-notification {
+    animation: notificationHighlightPulse 2s ease-in-out;
+    border: 2px solid #2196f3 !important;
+    border-radius: 8px;
+    padding: 8px;
+    background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%) !important;
+    box-shadow: 0 0 20px rgba(33, 150, 243, 0.3);
+    position: relative;
+    transform: translateY(-2px);
+    transition: all 0.3s ease;
+}
+
+@keyframes notificationHighlightPulse {
+    0% { box-shadow: 0 0 0 0 rgba(33, 150, 243, 0.7); }
+    70% { box-shadow: 0 0 0 15px rgba(33, 150, 243, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(33, 150, 243, 0); }
+}
+
+/* Đảm bảo comment trong reply list cũng được highlight */
+.reply-list .comment-highlighted-from-notification {
+    margin: 5px;
+    transform: translateX(5px) translateY(-2px);
+}
+
+/* Style cho badge "ĐANG XEM" */
+.notification-badge {
+    animation: badgePulse 2s infinite;
+}
+
+@keyframes badgePulse {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.05); }
+    100% { transform: scale(1); }
+}
+
+/* Style cho thông báo tạm thời */
+.temp-notification {
+    animation: slideInDown 0.3s ease;
+}
+
+@keyframes slideInDown {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
 .post-warning-banner {
     background: linear-gradient(135deg, #fff3e0 0%, #ffecb3 100%);
     border: 2px solid #ff9800;
@@ -311,6 +362,7 @@ include '../../includes/navbar.php';
 .acknowledge-error {
     color: #d32f2f;
 }
+
 </style>
 
 <div class="main-content community-wrapper">
@@ -444,6 +496,224 @@ include '../../includes/navbar.php';
 <script src="/HeThongChamSocCaKoi/assets/js/community/community-comments.js?v=2001"></script>
 
 <script>
+// Thêm vào phần script trong post_detail.php (trước window.onload)
+
+/**
+ * Xử lý auto-scroll đến comment từ thông báo
+ */
+function handleCommentNotificationFromURL() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const commentId = urlParams.get('comment');
+    const highlightId = urlParams.get('highlight');
+    
+    // Kiểm tra sessionStorage để xem có notification nào không
+    const pendingNotification = sessionStorage.getItem('pendingCommentNotification');
+    
+    if (commentId || highlightId || pendingNotification) {
+        console.log('🟡 Có thông báo comment cần xử lý:', {
+            commentId,
+            highlightId,
+            pendingNotification: pendingNotification ? JSON.parse(pendingNotification) : null
+        });
+        
+        // Xác định comment cần scroll đến
+        let targetCommentId = highlightId || commentId;
+        let notificationData = null;
+        
+        if (pendingNotification) {
+            try {
+                notificationData = JSON.parse(pendingNotification);
+                // Nếu có commentId từ notification, ưu tiên dùng nó
+                if (notificationData.commentId && !targetCommentId) {
+                    targetCommentId = notificationData.commentId;
+                }
+            } catch(e) {
+                console.error('❌ Error parsing pending notification:', e);
+            }
+        }
+        
+        if (targetCommentId) {
+            console.log('🟡 Target comment ID:', targetCommentId);
+            
+            // Scroll đến comment sau khi bài viết load xong
+            setTimeout(() => {
+                scrollToComment(targetCommentId, notificationData);
+            }, 1500);
+        }
+        
+        // Xóa notification khỏi sessionStorage sau khi xử lý
+        if (pendingNotification) {
+            sessionStorage.removeItem('pendingCommentNotification');
+        }
+    }
+}
+
+/**
+ * Scroll đến comment cụ thể
+ */
+async function scrollToComment(commentId, notificationData = null) {
+    console.log('🟡 Scrolling to comment:', commentId);
+    
+    // Tìm comment element
+    const commentElement = document.getElementById(`comment-${commentId}`);
+    
+    if (commentElement) {
+        console.log('✅ Found comment element, scrolling...');
+        
+        // 1. Mở khung comment nếu đang đóng
+        const postElement = commentElement.closest('.community-post');
+        if (postElement) {
+            const postId = postElement.dataset.postId;
+            const commentsWrapper = document.getElementById(`comments-${postId}`);
+            
+            if (commentsWrapper && commentsWrapper.style.display === 'none') {
+                console.log('📖 Mở khung comment...');
+                commentsWrapper.style.display = 'block';
+                commentsWrapper.dataset.open = '1';
+                
+                // Tải comment nếu chưa tải
+                if (commentsWrapper.dataset.loaded === '0') {
+                    await loadComments(postId, commentsWrapper.dataset.mode || 'hot');
+                }
+            }
+        }
+        
+        // 2. Mở reply list nếu comment nằm trong reply
+        const isInReplyList = commentElement.closest('.reply-list');
+        if (isInReplyList) {
+            const parentComment = commentElement.closest('.reply-list').closest('.comment-item');
+            if (parentComment) {
+                const parentId = parentComment.id.replace('comment-', '');
+                const viewRepliesBtn = parentComment.querySelector('.view-replies');
+                
+                if (viewRepliesBtn && viewRepliesBtn.style.display !== 'none') {
+                    console.log('📖 Mở reply list...');
+                    viewRepliesBtn.click();
+                    
+                    // Chờ reply load
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                }
+            }
+        }
+        
+        // 3. Scroll đến comment
+        setTimeout(() => {
+            commentElement.scrollIntoView({
+                behavior: 'smooth',
+                block: 'center',
+                inline: 'nearest'
+            });
+            
+            // 4. Highlight comment
+            highlightComment(commentElement, notificationData);
+            
+            // 5. Đánh dấu notification đã đọc (nếu có notificationData)
+            if (notificationData && notificationData.notificationId) {
+                markNotificationAsReadFromPostDetail(notificationData.notificationId);
+            }
+            
+        }, 300);
+        
+    } else {
+        console.warn('⚠️ Comment not found, trying again in 1 second:', commentId);
+        
+        // Thử lại sau 1 giây nếu comment chưa load
+        setTimeout(() => {
+            const retryElement = document.getElementById(`comment-${commentId}`);
+            if (retryElement) {
+                retryElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                highlightComment(retryElement, notificationData);
+            } else {
+                console.error('❌ Comment still not found after retry');
+                
+                // Hiển thị thông báo cho user
+                showTempNotification('⚠️ Không tìm thấy bình luận, có thể nó đã bị xóa', 'warning');
+            }
+        }, 1000);
+    }
+}
+
+/**
+ * Highlight comment khi scroll đến
+ */
+function highlightComment(commentElement, notificationData = null) {
+    console.log('✨ Highlighting comment:', commentElement.id);
+    
+    // Thêm class highlight
+    commentElement.classList.add('comment-highlighted-from-notification');
+    
+    // Thêm badge "ĐANG XEM" nếu là từ notification
+    if (notificationData) {
+        const existingBadge = commentElement.querySelector('.notification-badge');
+        if (!existingBadge) {
+            const badge = document.createElement('div');
+            badge.className = 'notification-badge';
+            badge.innerHTML = `
+                <span class="material-icons" style="font-size: 14px; margin-right: 4px;">notifications</span>
+                <span>ĐANG XEM</span>
+            `;
+            badge.style.cssText = `
+                position: absolute;
+                top: -8px;
+                right: 10px;
+                background: linear-gradient(135deg, #2196f3, #1976d2);
+                color: white;
+                font-size: 10px;
+                font-weight: bold;
+                padding: 2px 8px;
+                border-radius: 10px;
+                z-index: 100;
+                box-shadow: 0 2px 8px rgba(33, 150, 243, 0.3);
+                display: flex;
+                align-items: center;
+                white-space: nowrap;
+            `;
+            
+            commentElement.style.position = 'relative';
+            commentElement.appendChild(badge);
+        }
+    }
+    
+    // Xóa highlight sau 5 giây
+    setTimeout(() => {
+        commentElement.classList.remove('comment-highlighted-from-notification');
+        const badge = commentElement.querySelector('.notification-badge');
+        if (badge) badge.remove();
+    }, 5000);
+}
+
+/**
+ * Đánh dấu notification đã đọc từ post detail
+ */
+async function markNotificationAsReadFromPostDetail(notificationId) {
+    try {
+        const response = await fetch(`${NOTIFICATION_BASE_URL}/backend/api/community/notifications/mark_read.php`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `notification_id=${notificationId}`
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            console.log('✅ Đã đánh dấu notification đã đọc từ post detail:', notificationId);
+            
+            // Gửi event để cập nhật UI nếu đang mở dropdown notification
+            const event = new CustomEvent('notificationRead', {
+                detail: { notificationId: notificationId }
+            });
+            window.dispatchEvent(event);
+        }
+    } catch (error) {
+        console.error('❌ Lỗi đánh dấu notification:', error);
+    }
+}
+
+// Export functions
+if (typeof window !== 'undefined') {
+    window.handleCommentNotificationFromURL = handleCommentNotificationFromURL;
+    window.scrollToComment = scrollToComment;
+    window.markNotificationAsReadFromPostDetail = markNotificationAsReadFromPostDetail;
+}
 // Hàm xử lý banner cảnh cáo
 function closeWarningBanner() {
     const banner = document.getElementById('post-warning-banner');
@@ -663,7 +933,7 @@ window.onload = function() {
             }
         }
     }
-    
+     handleCommentNotificationFromURL();
     // Kiểm tra xem có đang ở trang post detail không
     const postDetailSection = document.getElementById('post-detail');
     
@@ -676,6 +946,9 @@ window.onload = function() {
             if (typeof onPostDetailLoaded === 'function') {
                 onPostDetailLoaded();
             }
+            
+            // Gọi lại handleCommentNotificationFromURL sau khi post load xong
+            setTimeout(handleCommentNotificationFromURL, 800);
         }, 500);
     }
     

@@ -389,6 +389,7 @@ function renderEditMediaPreviewCorrectLayout(mediaList) {
         return;
     }
     
+    // Xác định layout dựa trên số lượng ảnh
     if (count === 1) {
         wrap.classList.add("grid-1");
         wrap.style.gridTemplateColumns = "1fr";
@@ -418,12 +419,14 @@ function renderEditMediaPreviewCorrectLayout(mediaList) {
         wrap.style.gridTemplateColumns = "2fr 1fr 1fr";
         wrap.style.gridTemplateRows = "1fr 1fr";
         wrap.style.height = "400px";
+        wrap.style.maxHeight = "500px";
     }
     else if (count >= 6) {
-        wrap.classList.add("grid-many");
+        wrap.classList.add("grid-6-fixed");
         wrap.style.gridTemplateColumns = "2fr 1fr 1fr";
-        wrap.style.gridTemplateRows = "1fr 1fr";
+        wrap.style.gridTemplateRows = "1fr 1fr 1fr";
         wrap.style.height = "400px";
+        wrap.style.maxHeight = "500px";
     }
     
     const displayCount = Math.min(count, 6);
@@ -435,68 +438,75 @@ function renderEditMediaPreviewCorrectLayout(mediaList) {
         
         const itemDiv = document.createElement("div");
         itemDiv.className = `media-item media-${i} ${isLast && remaining > 0 ? 'overlay-item' : ''}`;
-        itemDiv.dataset.mediaId = media.MediaID;
         itemDiv.dataset.index = i;
         
-        if (count === 5) {
-            if (i === 0) {
-                itemDiv.style.gridColumn = "1 / 2";
-                itemDiv.style.gridRow = "1 / 3";
-            } else if (i === 1) {
-                itemDiv.style.gridColumn = "2 / 3";
-                itemDiv.style.gridRow = "1 / 2";
-            } else if (i === 2) {
-                itemDiv.style.gridColumn = "3 / 4";
-                itemDiv.style.gridRow = "1 / 2";
-            } else if (i === 3) {
-                itemDiv.style.gridColumn = "2 / 3";
-                itemDiv.style.gridRow = "2 / 3";
-            } else if (i === 4) {
-                itemDiv.style.gridColumn = "3 / 4";
-                itemDiv.style.gridRow = "2 / 3";
-            }
+        // Xác định mediaId
+        const mediaId = media.MediaID;
+        itemDiv.dataset.mediaId = mediaId;
+        
+        // Xử lý URL ảnh
+        let mediaUrl = "";
+        let isVideo = false;
+        
+        if (media.MediaType === "video" || (media.file && media.file.type.startsWith('video'))) {
+            isVideo = true;
         }
-        else if (count >= 6) {
-            if (i === 0) {
-                itemDiv.style.gridColumn = "1 / 2";
-                itemDiv.style.gridRow = "1 / 3";
-            } else if (i === 1) {
-                itemDiv.style.gridColumn = "2 / 3";
-                itemDiv.style.gridRow = "1 / 2";
-            } else if (i === 2) {
-                itemDiv.style.gridColumn = "3 / 4";
-                itemDiv.style.gridRow = "1 / 2";
-            } else if (i === 3) {
-                itemDiv.style.gridColumn = "2 / 3";
-                itemDiv.style.gridRow = "2 / 3";
-            } else if (i === 4) {
-                itemDiv.style.gridColumn = "3 / 4";
-                itemDiv.style.gridRow = "2 / 3";
-            } else if (i === 5) {
-                itemDiv.style.gridColumn = "1 / 4";
-                itemDiv.style.gridRow = "3 / 4";
+        
+        // Lấy URL đúng
+        if (media.FilePath) {
+            if (media.FilePath.startsWith("blob:")) {
+                mediaUrl = media.FilePath; // URL object
+            } else if (media.FilePath.startsWith("http")) {
+                mediaUrl = media.FilePath; // URL đầy đủ
+            } else {
+                mediaUrl = window.location.origin + (media.FilePath.startsWith('/') ? media.FilePath : '/' + media.FilePath);
             }
         }
         
-        const url = media.FilePath.startsWith("http") 
-            ? media.FilePath 
-            : window.location.origin + media.FilePath;
-        const isVideo = media.MediaType === "video";
-        
-        if (isVideo) {
-            itemDiv.innerHTML = `
-                <video src="${url}" class="media-preview" controls muted></video>
-                <button class="remove-preview-btn" 
-                        onclick="removeEditMedia(this, ${media.MediaID}); event.stopPropagation();">×</button>
-            `;
+        // Tạo HTML cho ảnh/video
+        if (mediaUrl) {
+            if (isVideo) {
+                itemDiv.innerHTML = `
+                    <video src="${mediaUrl}" class="media-preview" controls muted></video>
+                `;
+            } else {
+                itemDiv.innerHTML = `
+                    <img src="${mediaUrl}" class="media-preview" loading="lazy" alt="Ảnh ${i + 1}">
+                `;
+            }
         } else {
             itemDiv.innerHTML = `
-                <img src="${url}" class="media-preview" loading="lazy" alt="Ảnh ${i + 1}">
-                <button class="remove-preview-btn" 
-                        onclick="removeEditMedia(this, ${media.MediaID}); event.stopPropagation();">×</button>
+                <div class="media-preview-error" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; color:white;">
+                    ❌ Lỗi hiển thị
+                </div>
             `;
         }
         
+        // 🟢 SỬA: Tạo nút xóa với mediaId đúng
+        let removeOnClick = '';
+        if (typeof mediaId === 'string' && mediaId.startsWith('new_')) {
+            // Ảnh mới: truyền string
+            removeOnClick = `removeEditMedia(this, '${mediaId}')`;
+        } else {
+            // Ảnh cũ: truyền number
+            removeOnClick = `removeEditMedia(this, ${mediaId})`;
+        }
+        
+        itemDiv.innerHTML += `
+            <button class="remove-preview-btn" 
+                    onclick="${removeOnClick}; event.stopPropagation();">×</button>
+        `;
+        
+        // Thêm overlay "+N" nếu cần
+        if (isLast && remaining > 0) {
+            itemDiv.innerHTML += `
+                <div class="more-overlay">
+                    <div class="more-text">+${remaining}</div>
+                </div>
+            `;
+        }
+        
+        // Thêm sự kiện click để xem ảnh lớn
         itemDiv.addEventListener('click', function(e) {
             if (e.target.classList.contains('remove-preview-btn') || 
                 e.target.closest('.remove-preview-btn')) {
@@ -505,25 +515,9 @@ function renderEditMediaPreviewCorrectLayout(mediaList) {
             openEditMediaViewer(i);
         });
         
-        const removeBtn = itemDiv.querySelector('.remove-preview-btn');
-        if (removeBtn) {
-            removeBtn.addEventListener('click', function(e) {
-                e.stopPropagation();
-                removeEditMedia(this, media.MediaID);
-            });
-        }
-        
-        if (isLast && remaining > 0) {
-            const overlayDiv = document.createElement("div");
-            overlayDiv.className = "more-overlay";
-            overlayDiv.innerHTML = `<div class="more-text">+${remaining}</div>`;
-            itemDiv.appendChild(overlayDiv);
-        }
-        
         wrap.appendChild(itemDiv);
     }
 }
-
 function addEditModalStyles() {
     if (document.getElementById('edit-modal-styles')) return;
     
@@ -628,10 +622,12 @@ function addEditModalStyles() {
             grid-row: 2 / 3;
         }
         
-        .edit-media-preview.grid-many {
-            grid-template-columns: 2fr 1fr 1fr;
-            grid-template-rows: 1fr 1fr;
-            height: 400px;
+        /* ========== THÊM LAYOUT CHO 6 ẢNH GIỐNG CREATE MODAL ========== */
+        .edit-media-preview.grid-6-fixed {
+            grid-template-columns: repeat(3, 1fr) !important;
+            grid-template-rows: repeat(2, 1fr) !important;
+            height: 400px !important;
+            max-height: 500px !important;
         }
         
         .edit-media-preview .media-item {
@@ -696,11 +692,22 @@ function addEditModalStyles() {
             font-size: 24px;
             font-weight: bold;
         }
+        
+        /* Responsive cho mobile */
+        @media (max-width: 768px) {
+            .edit-media-preview.grid-6-fixed {
+                height: 300px !important;
+                max-height: 350px !important;
+            }
+            
+            .edit-media-preview.grid-6-fixed .more-text {
+                font-size: 20px !important;
+            }
+        }
     `;
     
     document.head.appendChild(style);
 }
-
 // Setup events
 function setupEditEvents(postId) {
     const fileInput = document.getElementById("edit-add-media");
@@ -712,9 +719,15 @@ function setupEditEvents(postId) {
             if (!window._editRemovedMedia) window._editRemovedMedia = [];
             
             const newFiles = Array.from(this.files);
-            window._editNewFiles = window._editNewFiles.concat(newFiles);
             
-            renderEditMediaPreviewAfterRemoval();
+            // 🟢 Gán tempId cho từng file mới
+            newFiles.forEach((file, index) => {
+                const newIndex = window._editNewFiles.length;
+                file.tempId = `new_${newIndex}`;
+                window._editNewFiles.push(file);
+            });
+            
+            updateEditGridLayoutAfterRemoval();
             
             this.value = "";
         });
@@ -795,7 +808,6 @@ function removeEditNewFile(btn, fileIndex) {
     
     updateEditGridLayoutAfterRemoval();
 }
-
 function removeEditMedia(btn, mediaId) {
     if (!window._editRemovedMedia) window._editRemovedMedia = [];
     if (!window._editNewFiles) window._editNewFiles = [];
@@ -806,30 +818,41 @@ function removeEditMedia(btn, mediaId) {
         return;
     }
     
+    // Giải phóng URL object nếu là ảnh mới
+    const mediaElement = item.querySelector('img, video');
+    if (mediaElement && mediaElement.src && mediaElement.src.startsWith('blob:')) {
+        URL.revokeObjectURL(mediaElement.src);
+    }
+    
+    // Xử lý dựa trên loại media
     if (typeof mediaId === 'number' || (!isNaN(mediaId) && mediaId > 100)) {
+        // Đây là ảnh cũ từ database
         console.log("🟡 Removing OLD media with ID:", mediaId);
         
         if (!window._editRemovedMedia.includes(mediaId)) {
             window._editRemovedMedia.push(mediaId);
         }
     } else if (typeof mediaId === 'string' && mediaId.startsWith('new_')) {
+        // Đây là ảnh mới vừa thêm
         const index = parseInt(mediaId.split('_')[1]);
         
         if (index >= 0 && index < window._editNewFiles.length) {
-            const media = item.querySelector('img, video');
-            if (media && media.src && media.src.startsWith('blob:')) {
-                URL.revokeObjectURL(media.src);
-            }
-            
+            // Xóa file khỏi mảng
             window._editNewFiles.splice(index, 1);
+            
+            // 🟢 QUAN TRỌNG: Cập nhật lại MediaID cho các file còn lại
+            window._editNewFiles.forEach((file, newIndex) => {
+                file.tempId = `new_${newIndex}`;
+            });
         }
     }
     
+    // Xóa ảnh preview khỏi DOM
     item.remove();
     
+    // Cập nhật UI
     updateEditGridLayoutAfterRemoval();
 }
-
 function renderEditMediaPreviewAfterRemoval() {
     const allMedia = [];
     
@@ -882,7 +905,7 @@ function renderEditMediaPreviewAfterRemoval() {
     
     renderEditMediaPreviewFacebookStyle(allMedia);
 }
-
+// Sửa hàm renderEditMediaPreviewFacebookStyle để dùng layout giống renderEditMediaPreviewCorrectLayout
 function renderEditMediaPreviewFacebookStyle(mediaList) {
     const wrap = document.getElementById("edit-media-preview");
     if (!wrap) {
@@ -891,7 +914,7 @@ function renderEditMediaPreviewFacebookStyle(mediaList) {
     }
     
     wrap.innerHTML = "";
-    wrap.className = "edit-media-preview post-media-grid";
+    wrap.className = "edit-media-preview";
     wrap.style.display = "grid";
     wrap.style.marginTop = "12px";
     wrap.style.gap = "2px";
@@ -908,6 +931,7 @@ function renderEditMediaPreviewFacebookStyle(mediaList) {
         return;
     }
     
+    // SỬA: SỬ DỤNG CÙNG LOGIC LAYOUT NHƯ HÀM CHÍNH
     if (count === 1) {
         wrap.classList.add("grid-1");
         wrap.style.gridTemplateColumns = "1fr";
@@ -940,10 +964,12 @@ function renderEditMediaPreviewFacebookStyle(mediaList) {
         wrap.style.maxHeight = "500px";
     }
     else if (count >= 6) {
-        wrap.classList.add("grid-many");
-        wrap.style.gridTemplateColumns = "2fr 1fr 1fr";
+        // SỬA: DÙNG CÙNG LAYOUT VỚI HÀM CHÍNH
+        wrap.classList.add("grid-6-fixed");
+        wrap.style.gridTemplateColumns = "1fr 1fr 1fr";
         wrap.style.gridTemplateRows = "1fr 1fr";
         wrap.style.height = "400px";
+        wrap.style.maxHeight = "500px";
     }
     
     const displayCount = Math.min(count, 6);
@@ -963,57 +989,8 @@ function renderEditMediaPreviewFacebookStyle(mediaList) {
             itemDiv.dataset.fileIndex = media.index;
         }
         
-        if (count === 3) {
-            if (i === 0) {
-                itemDiv.style.gridColumn = "1 / 2";
-                itemDiv.style.gridRow = "1 / 3";
-            } else if (i === 1) {
-                itemDiv.style.gridColumn = "2 / 3";
-                itemDiv.style.gridRow = "1 / 2";
-            } else if (i === 2) {
-                itemDiv.style.gridColumn = "2 / 3";
-                itemDiv.style.gridRow = "2 / 3";
-            }
-        }
-        else if (count === 5) {
-            if (i === 0) {
-                itemDiv.style.gridColumn = "1 / 2";
-                itemDiv.style.gridRow = "1 / 3";
-            } else if (i === 1) {
-                itemDiv.style.gridColumn = "2 / 3";
-                itemDiv.style.gridRow = "1 / 2";
-            } else if (i === 2) {
-                itemDiv.style.gridColumn = "3 / 4";
-                itemDiv.style.gridRow = "1 / 2";
-            } else if (i === 3) {
-                itemDiv.style.gridColumn = "2 / 3";
-                itemDiv.style.gridRow = "2 / 3";
-            } else if (i === 4) {
-                itemDiv.style.gridColumn = "3 / 4";
-                itemDiv.style.gridRow = "2 / 3";
-            }
-        } 
-        else if (count >= 6) {
-            if (i === 0) {
-                itemDiv.style.gridColumn = "1 / 2";
-                itemDiv.style.gridRow = "1 / 3";
-            } else if (i === 1) {
-                itemDiv.style.gridColumn = "2 / 3";
-                itemDiv.style.gridRow = "1 / 2";
-            } else if (i === 2) {
-                itemDiv.style.gridColumn = "3 / 4";
-                itemDiv.style.gridRow = "1 / 2";
-            } else if (i === 3) {
-                itemDiv.style.gridColumn = "2 / 3";
-                itemDiv.style.gridRow = "2 / 3";
-            } else if (i === 4) {
-                itemDiv.style.gridColumn = "3 / 4";
-                itemDiv.style.gridRow = "2 / 3";
-            } else if (i === 5) {
-                itemDiv.style.gridColumn = "1 / 4";
-                itemDiv.style.gridRow = "3 / 4";
-            }
-        }
+        // SỬA: ĐƠN GIẢN HÓA, KHÔNG CẦN ĐIỀU CHỈNH THỦ CÔNG
+        // CSS sẽ tự xử lý layout
         
         itemDiv.addEventListener('click', function(e) {
             if (e.target.classList.contains('remove-preview-btn') || 
@@ -1081,33 +1058,51 @@ function renderEditMediaPreviewFacebookStyle(mediaList) {
         wrap.appendChild(itemDiv);
     }
 }
-
 function updateEditGridLayoutAfterRemoval() {
     const allRemainingMedia = [];
     
+    // Lấy ảnh cũ chưa bị xóa
     if (window._editOldMedia && window._editRemovedMedia) {
         window._editOldMedia.forEach(media => {
             if (!window._editRemovedMedia.includes(media.MediaID)) {
-                allRemainingMedia.push(media);
+                allRemainingMedia.push({
+                    MediaID: media.MediaID,
+                    FilePath: media.FilePath,
+                    MediaType: media.MediaType,
+                    PostID: media.PostID
+                });
             }
         });
     }
     
+    // Lấy ảnh mới đã thêm
     if (window._editNewFiles && window._editNewFiles.length > 0) {
         window._editNewFiles.forEach((file, index) => {
+            const url = URL.createObjectURL(file);
             allRemainingMedia.push({
-                MediaID: `new_${index}`,
-                FilePath: URL.createObjectURL(file),
+                MediaID: file.tempId || `new_${index}`, // 🟢 Dùng tempId nếu có
+                FilePath: url,
                 MediaType: file.type.startsWith('video') ? 'video' : 'image',
-                isNew: true,
                 file: file
             });
         });
     }
     
+    // Kiểm tra nếu không còn ảnh nào
+    if (allRemainingMedia.length === 0) {
+        const wrap = document.getElementById("edit-media-preview");
+        if (wrap) {
+            wrap.innerHTML = "";
+            wrap.style.display = "none";
+            wrap.className = "edit-media-preview";
+            wrap.style.cssText = "";
+        }
+        return;
+    }
+    
+    // Render với media list đã được xử lý đúng
     renderEditMediaPreviewCorrectLayout(allRemainingMedia);
 }
-
 // 🆕 Hàm reset các biến edit
 function resetEditVariables() {
     window._editRemovedMedia = [];
@@ -1852,7 +1847,11 @@ function closePrivacyModal() {
     if (m) m.remove();
 }
 
-/* ========= XÓA BÀI VIẾT ========= */
+function confirmDeletePost(postId) {
+    openDeletePostModal(postId);
+}
+
+// Hàm hiển thị modal xác nhận xóa
 function openDeletePostModal(postId) {
     const old = document.getElementById("delete-post-modal");
     if (old) old.remove();
@@ -1870,7 +1869,7 @@ function openDeletePostModal(postId) {
 
             <div class="dp-footer">
                 <button class="dp-btn cancel" onclick="closeDeletePostModal()">Hủy</button>
-                <button class="dp-btn delete" onclick="confirmDeletePost(${postId})">Xóa</button>
+                <button class="dp-btn delete" onclick="executeDeletePost(${postId})">Xóa</button>
             </div>
         </div>
     `;
@@ -1883,44 +1882,255 @@ function closeDeletePostModal() {
     if (m) m.remove();
 }
 
-async function confirmDeletePost(postId) {
+// 🆕 Hàm thực hiện xóa sau khi đã xác nhận
+async function executeDeletePost(postId) {
+    // Lấy nút xóa và thay đổi trạng thái
+    const deleteBtn = document.querySelector('.dp-btn.delete');
+    const originalText = deleteBtn?.textContent || "Xóa";
+    
+    if (deleteBtn) {
+        deleteBtn.disabled = true;
+        deleteBtn.textContent = "Đang xóa...";
+    }
+
     try {
+        console.log("🟡 Bắt đầu xóa bài viết:", postId);
+        
         const res = await fetch(`${BASE_URL}/backend/api/community/posts/delete.php`, {
             method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            headers: { 
+                "Content-Type": "application/x-www-form-urlencoded",
+                "X-Requested-With": "XMLHttpRequest"
+            },
             body: `post_id=${postId}`
         });
 
-        const data = await res.json();
-
-        if (!data.success) {
-            alert("Lỗi: " + data.error);
-            return;
+        let data = null;
+        try {
+            data = await res.json();
+        } catch (e) {
+            console.warn("⚠️ Response không phải JSON, coi như thành công");
+            data = { success: true };
         }
 
         // Đóng modal xóa
-        const modal = document.getElementById("delete-post-modal");
-        if (modal) modal.remove();
+        closeDeletePostModal();
+
+        if (!data || !data.success) {
+            const errorMsg = data?.error || data?.message || "Không thể xóa bài viết";
+            console.error("❌ Lỗi xóa bài viết:", errorMsg);
+            
+            showPostNotification(`❌ ${errorMsg}`, 'error');
+            return;
+        }
+
+        console.log("✅ Xóa bài viết thành công:", data);
         
-        // Hiển thị thông báo
+        // Hiển thị thông báo thành công
+        let notificationMsg = "✅ Đã xóa bài viết thành công!";
         if (data.is_original_post) {
-            alert("✅ Đã xóa bài viết. Các bài chia sẻ sẽ hiển thị thông báo 'Bài gốc đã bị xóa'.");
-        } else {
-            alert("✅ Đã xóa bài viết.");
+            notificationMsg = "✅ Đã xóa bài viết.";
         }
         
-        // Xóa bài viết khỏi giao diện
+        showPostNotification(notificationMsg, 'success');
+
+        // Xóa bài viết khỏi giao diện với hiệu ứng
         const postElement = document.querySelector(`[data-post-id="${postId}"]`);
         if (postElement) {
-            postElement.remove();
+            postElement.style.transition = 'opacity 0.3s ease, transform 0.3s ease';
+            postElement.style.opacity = '0';
+            postElement.style.transform = 'translateY(-10px)';
+            
+            setTimeout(() => {
+                if (postElement.parentNode) {
+                    postElement.remove();
+                }
+            }, 300);
         }
-        
+
+        // Nếu là bài gốc bị xóa, tự động kiểm tra lại các bài chia sẻ
+        if (data.is_original_post) {
+            setTimeout(() => {
+                console.log("🔄 Tự động kiểm tra bài chia sẻ sau khi xóa bài gốc...");
+                checkAllSharedPostsForDeletedOriginal();
+            }, 800);
+        }
+
     } catch (error) {
-        console.error("Lỗi khi xóa bài viết:", error);
-        alert("Lỗi khi xóa bài viết: " + error.message);
+        console.error("❌ Lỗi khi xóa bài viết:", error);
+        closeDeletePostModal();
+        showPostNotification("❌ Lỗi kết nối khi xóa bài viết", 'error');
     }
 }
 
+// 🆕 Thêm CSS cho modal xóa
+function addDeleteModalStyles() {
+    if (document.getElementById('delete-modal-styles')) return;
+    
+    const style = document.createElement('style');
+    style.id = 'delete-modal-styles';
+    style.textContent = `
+        .delete-post-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 99999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .dp-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+        }
+        
+        .dp-box {
+            position: relative;
+            background: white;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            animation: fadeInUp 0.3s ease;
+            overflow: hidden;
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .dp-title {
+            padding: 24px 24px 8px;
+            font-size: 20px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .dp-text {
+            padding: 0 24px 24px;
+            color: #666;
+            line-height: 1.5;
+            font-size: 15px;
+        }
+        
+        .dp-footer {
+            display: flex;
+            border-top: 1px solid #eee;
+            padding: 16px 24px;
+            gap: 12px;
+        }
+        
+        .dp-btn {
+            flex: 1;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+        }
+        
+        .dp-btn.cancel {
+            background: #f5f5f5;
+            color: #333;
+        }
+        
+        .dp-btn.cancel:hover {
+            background: #e8e8e8;
+        }
+        
+        .dp-btn.delete {
+            background: #ff4444;
+            color: white;
+        }
+        
+        .dp-btn.delete:hover {
+            background: #ff3333;
+        }
+        
+        .dp-btn.delete:disabled {
+            background: #ff9999;
+            cursor: not-allowed;
+        }
+        
+        .dp-close {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #f5f5f5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: #666;
+            font-size: 18px;
+        }
+        
+        .dp-close:hover {
+            background: #e8e8e8;
+        }
+    `;
+    
+    document.head.appendChild(style);
+}
+
+// 🆕 Tìm và sửa tất cả các nút xóa bài viết để dùng popup custom
+function replaceAllDeleteConfirmations() {
+    // Tìm tất cả nút xóa hiện có
+    const deleteButtons = document.querySelectorAll('[onclick*="deletePost"], [onclick*="confirmDelete"]');
+    
+    deleteButtons.forEach(button => {
+        const onclickAttr = button.getAttribute('onclick');
+        if (onclickAttr) {
+            // Tìm postId trong onclick
+            const match = onclickAttr.match(/deletePost\((\d+)\)/);
+            if (match && match[1]) {
+                const postId = match[1];
+                // Thay thế bằng hàm custom
+                button.setAttribute('onclick', `confirmDeletePost(${postId})`);
+            }
+        }
+    });
+}
+
+// 🆕 Chạy khi trang load
+document.addEventListener('DOMContentLoaded', function() {
+    addDeleteModalStyles();
+    setTimeout(replaceAllDeleteConfirmations, 1000);
+    
+    // Quan sát DOM để cập nhật nút xóa mới
+    const observer = new MutationObserver(function(mutations) {
+        mutations.forEach(function(mutation) {
+            if (mutation.addedNodes.length > 0) {
+                replaceAllDeleteConfirmations();
+            }
+        });
+    });
+    
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+});
 function checkAndUpdateSharedPosts() {
     // Tìm tất cả bài chia sẻ trên trang
     const sharedPosts = document.querySelectorAll('[data-post-id]');

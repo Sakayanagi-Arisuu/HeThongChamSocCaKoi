@@ -17,7 +17,6 @@ function success($data = []) {
 }
 
 try {
-    // Kiểm tra đăng nhập
     if (!isset($_SESSION['userid'])) {
         fail("Chưa đăng nhập", 401);
     }
@@ -27,22 +26,15 @@ try {
     $reason = isset($_POST['reason']) ? trim($_POST['reason']) : '';
     $reportType = isset($_POST['type']) ? $_POST['type'] : 'other';
     
-    // Validate input
-    if ($commentId <= 0) {
-        fail("Thiếu comment_id");
-    }
-    
+    if ($commentId <= 0) fail("Thiếu comment_id");
     if (empty($reason) || strlen($reason) < 10) {
         fail("Vui lòng nhập lý do báo cáo chi tiết (ít nhất 10 ký tự)");
     }
     
-    // Validate report type
     $validTypes = ['spam', 'abuse', 'inappropriate', 'other'];
-    if (!in_array($reportType, $validTypes)) {
-        $reportType = 'other';
-    }
+    if (!in_array($reportType, $validTypes)) $reportType = 'other';
     
-    // Kiểm tra comment có tồn tại không
+    // Kiểm tra comment
     $checkSql = "
         SELECT c.CommentID, c.UserID as commenter_id, c.PostID, u.Username, u.FullName
         FROM CommunityComment c
@@ -61,12 +53,11 @@ try {
     
     $commentData = $result->fetch_assoc();
     
-    // Kiểm tra không tự báo cáo comment của mình
     if ($commentData['commenter_id'] == $reporterId) {
         fail("Không thể báo cáo comment của chính mình", 400);
     }
     
-    // Kiểm tra đã báo cáo comment này chưa (trong 24h)
+    // Kiểm tra đã báo cáo chưa
     $checkReportSql = "
         SELECT ReportID FROM CommunityReport 
         WHERE CommentID = ? AND ReporterID = ? AND Status = 'pending'
@@ -86,7 +77,7 @@ try {
     $conn->begin_transaction();
     
     try {
-        // 1. Thêm báo cáo vào database
+        // 1. Thêm báo cáo
         $insertSql = "
             INSERT INTO CommunityReport 
             (CommentID, ReporterID, Reason, ReportType, Status) 
@@ -121,17 +112,31 @@ try {
         
         $notificationCount = 0;
         while ($admin = $adminResult->fetch_assoc()) {
-            // Tạo thông báo cho admin
+            // Tạo message JSON
+            $messageData = [
+                'report_id' => $reportId,
+                'report_type' => $reportType,
+                'reason' => $reason,
+                'reporter_name' => $reporterName,
+                'comment_id' => $commentId,
+                'post_id' => $commentData['PostID'],
+                'timestamp' => date('Y-m-d H:i:s')
+            ];
+            
+            $messageJson = json_encode($messageData, JSON_UNESCAPED_UNICODE);
+            
+            // Tạo thông báo với Message
             $notifySql = "
                 INSERT INTO CommunityNotification 
-                (UserID, ActorID, Type, PostID, CommentID, IsRead) 
-                VALUES (?, ?, 'comment_reported', ?, ?, 0)
+                (UserID, ActorID, Type, Message, PostID, CommentID, IsRead, CreatedAt) 
+                VALUES (?, ?, 'comment_reported', ?, ?, ?, 0, NOW())
             ";
             
             $notifyStmt = $conn->prepare($notifySql);
-            $notifyStmt->bind_param("iiii", 
+            $notifyStmt->bind_param("iisii", 
                 $admin['UserID'], 
                 $reporterId, 
+                $messageJson,
                 $commentData['PostID'], 
                 $commentId
             );

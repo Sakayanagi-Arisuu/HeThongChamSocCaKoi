@@ -1,314 +1,321 @@
 <?php
 error_reporting(E_ALL);
-ini_set('display_errors', 0);
-header("Content-Type: application/json; charset=utf-8");
-
+ini_set('display_errors', '0');
+require_once '../../../../includes/db.php';
+header('Content-Type: application/json; charset=utf-8');
 session_start();
-require_once "../../../../includes/db.php";
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 function fail($m, $c = 400) {
-    http_response_code($c);
-    echo json_encode(["success" => false, "error" => $m], JSON_UNESCAPED_UNICODE);
-    exit;
+  http_response_code($c);
+  echo json_encode(['success' => false, 'error' => $m], JSON_UNESCAPED_UNICODE);
+  exit;
+}
+
+function buildImageUrl($imagePath) {
+    if (!$imagePath || $imagePath === '') return null;
+    
+    $base_url = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https://" : "http://";
+    $base_url .= $_SERVER['HTTP_HOST'];
+    
+    if (strpos($imagePath, 'http://') === 0 || strpos($imagePath, 'https://') === 0) {
+        return $imagePath;
+    }
+    
+    if (strpos($imagePath, '/') === 0) {
+        return $base_url . $imagePath;
+    }
+    
+    return $base_url . '/uploads/comments/' . $imagePath;
 }
 
 try {
-    if (!isset($_SESSION['username'])) fail("Bạn chưa đăng nhập.", 401);
+  // 1. Kiểm tra đăng nhập
+  if (!isset($_SESSION['username'])) {
+    fail('Chưa đăng nhập', 401);
+  }
 
-    // Lấy UserID
-    $u = $_SESSION['username'];
-    $st = $conn->prepare("SELECT UserID FROM Users WHERE Username=? LIMIT 1");
-    $st->bind_param("s", $u);
-    $st->execute();
-    $row = $st->get_result()->fetch_assoc();
-    if (!$row) fail("Không tìm thấy tài khoản.", 404);
+  $username = $_SESSION['username'];
+  
+  // 2. Lấy thông tin user
+  $stmt = $conn->prepare("SELECT UserID, FullName, Username, AvatarURL, Role FROM Users WHERE Username = ?");
+  $stmt->bind_param("s", $username);
+  $stmt->execute();
+  $user = $stmt->get_result()->fetch_assoc();
+  
+  if (!$user) {
+    fail('Không tìm thấy tài khoản', 404);
+  }
+  
+  $currentUserId = (int)$user['UserID'];
 
-    $uid = (int)$row["UserID"];
+  // 3. Lấy dữ liệu từ request
+  $commentId = isset($_POST['comment_id']) ? (int)$_POST['comment_id'] : 0;
+  $content = isset($_POST['content']) ? trim($_POST['content']) : '';
+  $action = isset($_POST['action']) ? $_POST['action'] : 'keep'; // replace, remove, keep
+  
+  if ($commentId <= 0) {
+    fail('Thiếu comment_id hoặc comment_id không hợp lệ');
+  }
+  
+  if ($content === '') {
+    fail('Nội dung bình luận không được để trống');
+  }
 
-    // Kiểm tra dữ liệu
-    $postId = isset($_POST["post_id"]) ? (int)$_POST["post_id"] : 0;
-    if (!$postId) fail("Thiếu ID bài viết");
+  // 4. Kiểm tra comment có tồn tại và user có quyền chỉnh sửa không
+  $stmt = $conn->prepare("
+    SELECT CommentID, UserID, PostID, Content, ImageURL, HasImage
+    FROM CommunityComment 
+    WHERE CommentID = ? 
+  ");
+  $stmt->bind_param("i", $commentId);
+  $stmt->execute();
+  $comment = $stmt->get_result()->fetch_assoc();
+  
+  if (!$comment) {
+    fail('Bình luận không tồn tại', 404);
+  }
 
-    $content = trim($_POST["content"] ?? "");
-    $privacy = $_POST["privacy"] ?? "public";
+  // Kiểm tra quyền - chỉ chủ comment mới được chỉnh sửa
+  $commentUserId = (int)$comment['UserID'];
+  if ($commentUserId !== $currentUserId) {
+    fail('Bạn không có quyền chỉnh sửa bình luận này', 403);
+  }
 
-    // Lấy bài viết
-    $st = $conn->prepare("SELECT * FROM CommunityPost WHERE PostID=? LIMIT 1");
-    $st->bind_param("i", $postId);
-    $st->execute();
-    $post = $st->get_result()->fetch_assoc();
-    if (!$post) fail("Không tìm thấy bài viết.", 404);
+  // 5. XỬ LÝ ẢNH
+  $image_url = $comment['ImageURL'];
+  $has_image = (int)$comment['HasImage'];
+  $image_removed = false;
+  
+  // Đường dẫn ảnh cũ
+  $old_image_path = null;
+  if (!empty($comment['ImageURL'])) {
+    $old_image_path = '../../../' . $comment['ImageURL'];
+  }
 
-    // Kiểm tra quyền sở hữu
-    if ((int)$post["UserID"] !== $uid) fail("Bạn không có quyền chỉnh sửa bài viết này.", 403);
-
-    $isShare = !empty($post["OriginalPostID"]);
-
-    // 🆕 QUAN TRỌNG: KIỂM TRA BÀI VIẾT GỐC CÓ BỊ XÓA KHÔNG
-    $originalPostExists = true;
-    $originalPostDeleted = false;
-    $originalPostContent = null;
-    $originalPostUser = null;
-    $originalPostMedia = [];
-    
-    if ($isShare) {
-        $originalPostId = (int)$post["OriginalPostID"];
+  // 🟢 XỬ LÝ THEO ACTION
+  switch ($action) {
+    case 'replace':
+      // 🟢 UPLOAD ẢNH MỚI
+      if (isset($_FILES['image']) && $_FILES['image']['error'] == 0) {
+        $upload_dir = '../../../uploads/comments/';
+        if (!file_exists($upload_dir)) {
+          mkdir($upload_dir, 0777, true);
+        }
         
-        if ($originalPostId > 0) {
-            // 1. KIỂM TRA XEM BÀI VIẾT GỐC CÓ BỊ XÓA KHÔNG
-            $checkStmt = $conn->prepare("
-                SELECT 
-                    cp.*,
-                    u.UserID,
-                    u.Username,
-                    u.FullName,
-                    u.AvatarURL
-                FROM CommunityPost cp
-                LEFT JOIN Users u ON cp.UserID = u.UserID
-                WHERE cp.PostID = ? 
-                AND cp.is_deleted = 0
-            ");
-            $checkStmt->bind_param("i", $originalPostId);
-            $checkStmt->execute();
-            $originalPostResult = $checkStmt->get_result();
-            
-            if ($originalPostRow = $originalPostResult->fetch_assoc()) {
-                // Bài viết gốc TỒN TẠI VÀ CHƯA BỊ XÓA
-                $originalPostDeleted = false;
-                $originalPostExists = true;
-                $originalPostContent = $originalPostRow["Content"];
-                $originalPostUser = [
-                    "user_id" => $originalPostRow["UserID"],
-                    "username" => $originalPostRow["Username"],
-                    "fullname" => $originalPostRow["FullName"],
-                    "avatar" => $originalPostRow["AvatarURL"]
-                ];
-                
-                // 2. Lấy media của bài gốc
-                $mediaStmt = $conn->prepare("
-                    SELECT MediaID, MediaType, FilePath 
-                    FROM CommunityPostMedia 
-                    WHERE PostID = ? 
-                    ORDER BY MediaID
-                ");
-                $mediaStmt->bind_param("i", $originalPostId);
-                $mediaStmt->execute();
-                $mediaResult = $mediaStmt->get_result();
-                while ($mediaRow = $mediaResult->fetch_assoc()) {
-                    $originalPostMedia[] = $mediaRow;
-                }
-                $mediaStmt->close();
-            } else {
-                // Bài viết gốc ĐÃ BỊ XÓA HOẶC KHÔNG TỒN TẠI
-                $originalPostExists = false;
-                $originalPostDeleted = true;
-                $originalPostContent = "⚠️ Bài viết gốc đã bị xóa hoặc không còn khả dụng";
-                $originalPostUser = null;
-                $originalPostMedia = [];
-            }
-            $checkStmt->close();
+        // Kiểm tra loại file
+        $allowed_types = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+        $file_type = mime_content_type($_FILES['image']['tmp_name']);
+        
+        if (!in_array($file_type, $allowed_types)) {
+          fail('Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)');
+        }
+        
+        // Kiểm tra kích thước (5MB)
+        if ($_FILES['image']['size'] > 5 * 1024 * 1024) {
+          fail('Kích thước ảnh tối đa 5MB');
+        }
+        
+        // Tạo tên file
+        $file_extension = pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION);
+        $file_name = time() . '_' . uniqid() . '.' . $file_extension;
+        $file_path = $upload_dir . $file_name;
+        
+        // Di chuyển file
+        if (move_uploaded_file($_FILES['image']['tmp_name'], $file_path)) {
+          $image_url = 'uploads/comments/' . $file_name;
+          $has_image = 1;
+          
+          // 🟢 XÓA ẢNH CŨ NẾU CÓ
+          if ($old_image_path && file_exists($old_image_path)) {
+            unlink($old_image_path);
+          }
         } else {
-            $originalPostExists = false;
-            $originalPostDeleted = true;
-            $originalPostContent = "⚠️ Bài viết gốc không tồn tại";
+          fail('Không thể upload ảnh');
         }
-    }
+      } else {
+        fail('Không có file ảnh mới');
+      }
+      break;
+      
+    case 'remove':
+      // 🟢 XÓA ẢNH CŨ
+      if ($old_image_path && file_exists($old_image_path)) {
+        unlink($old_image_path);
+      }
+      $has_image = 0;
+      $image_url = null;
+      $image_removed = true;
+      break;
+      
+    case 'keep':
+    default:
+      // 🟢 GIỮ NGUYÊN ẢNH CŨ
+      if (!empty($comment['ImageURL'])) {
+        $image_url = $comment['ImageURL'];
+        $has_image = 1;
+      }
+      break;
+  }
 
-    // 🟦 Nếu là bài chia sẻ → chỉ cho sửa caption + privacy
-    if ($isShare) {
-        $conn->begin_transaction();
-        
-        $st = $conn->prepare("UPDATE CommunityPost SET Content=?, Privacy=?, UpdatedAt=NOW() WHERE PostID=?");
-        $st->bind_param("ssi", $content, $privacy, $postId);
-        $st->execute();
-        
-        $conn->commit();
-        
-        // Lấy dữ liệu cập nhật để trả về
-        $st = $conn->prepare("SELECT * FROM CommunityPost WHERE PostID=?");
-        $st->bind_param("i", $postId);
-        $st->execute();
-        $updatedPost = $st->get_result()->fetch_assoc();
-        
-        // Lấy thông tin user hiện tại
-        $userStmt = $conn->prepare("
-            SELECT u.UserID, u.Username, u.FullName, u.AvatarURL 
-            FROM Users u 
-            WHERE u.UserID = ?
-        ");
-        $userStmt->bind_param("i", $uid);
-        $userStmt->execute();
-        $userResult = $userStmt->get_result();
-        $currentUser = $userResult->fetch_assoc();
-        
-        echo json_encode([
-            "success" => true, 
-            "message" => "Đã cập nhật bài chia sẻ.",
-            "post" => [
-                "PostID" => $updatedPost["PostID"],
-                "Content" => $updatedPost["Content"],
-                "Privacy" => $updatedPost["Privacy"],
-                "UpdatedAt" => $updatedPost["UpdatedAt"],
-                "OriginalPostID" => $updatedPost["OriginalPostID"],
-                "IsSharedPost" => true
-            ],
-            "user" => $currentUser,
-            // 🆕 THÔNG TIN CHI TIẾT VỀ BÀI GỐC
-            "original_post" => [
-                "exists" => $originalPostExists,
-                "deleted" => $originalPostDeleted,
-                "post_id" => $originalPostId,
-                "content" => $originalPostContent,
-                "user" => $originalPostUser,
-                "media" => $originalPostMedia,
-                "warning" => !$originalPostExists ? "Bài viết gốc không còn khả dụng" : null
-            ]
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    // 🟥 Nếu là bài thường → xử lý đầy đủ
-    $conn->begin_transaction();
-
-    // Cập nhật nội dung + quyền riêng tư
-    $st = $conn->prepare("UPDATE CommunityPost SET Content=?, Privacy=?, UpdatedAt=NOW() WHERE PostID=?");
-    $st->bind_param("ssi", $content, $privacy, $postId);
-    $st->execute();
-
-    // 🗑️ XÓA MEDIA CŨ
-    $removedMediaIds = [];
-    if (!empty($_POST["remove_media"])) {
-        $remove = json_decode($_POST["remove_media"], true);
-        if (is_array($remove) && !empty($remove)) {
-            $removedMediaIds = array_map('intval', $remove);
-            
-            $placeholders = implode(',', array_fill(0, count($remove), '?'));
-            $checkStmt = $conn->prepare("SELECT MediaID FROM CommunityPostMedia WHERE MediaID IN ($placeholders) AND PostID = ?");
-            $checkParams = array_merge($remove, [$postId]);
-            $checkStmt->bind_param(str_repeat('i', count($remove)) . 'i', ...$checkParams);
-            $checkStmt->execute();
-            $validMediaIds = array_column($checkStmt->get_result()->fetch_all(MYSQLI_ASSOC), 'MediaID');
-            $checkStmt->close();
-            
-            if (!empty($validMediaIds)) {
-                $placeholders = implode(',', array_fill(0, count($validMediaIds), '?'));
-                $delStmt = $conn->prepare("DELETE FROM CommunityPostMedia WHERE MediaID IN ($placeholders)");
-                $delStmt->bind_param(str_repeat('i', count($validMediaIds)), ...$validMediaIds);
-                $delStmt->execute();
-                $delStmt->close();
-            }
-        }
-    }
-
-    // ➕ THÊM MEDIA MỚI
-    $newMedia = [];
-    if (!empty($_FILES["add_media"]["name"][0])) {
-        $uploadDir = $_SERVER["DOCUMENT_ROOT"] . "/HeThongChamSocCaKoi/uploads/community/";
-
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0777, true);
-        }
-
-        foreach ($_FILES["add_media"]["name"] as $i => $name) {
-            $tmp = $_FILES["add_media"]["tmp_name"][$i];
-            $type = $_FILES["add_media"]["type"][$i];
-            $ext = pathinfo($name, PATHINFO_EXTENSION);
-
-            $fileName = "post_" . $postId . "_" . time() . "_" . rand(1000,9999) . "." . $ext;
-            $filePath = $uploadDir . $fileName;
-
-            if (move_uploaded_file($tmp, $filePath)) {
-                $mediaType = (strpos($type, "video") !== false) ? "video" : "image";
-                $url = "/HeThongChamSocCaKoi/uploads/community/" . $fileName;
-
-                $ins = $conn->prepare("INSERT INTO CommunityPostMedia (PostID, MediaType, FilePath) VALUES (?, ?, ?)");
-                $ins->bind_param("iss", $postId, $mediaType, $url);
-                $ins->execute();
-                $newMediaId = $conn->insert_id;
-                $ins->close();
-                
-                $newMedia[] = [
-                    "MediaID" => $newMediaId,
-                    "MediaType" => $mediaType,
-                    "FilePath" => $url,
-                    "PostID" => $postId
-                ];
-            }
-        }
-    }
-
-    $conn->commit();
-
-    // LẤY DỮ LIỆU CẬP NHẬT ĐỂ TRẢ VỀ CLIENT
-    // 1. Lấy thông tin bài viết
-    $st = $conn->prepare("SELECT * FROM CommunityPost WHERE PostID=?");
-    $st->bind_param("i", $postId);
-    $st->execute();
-    $updatedPost = $st->get_result()->fetch_assoc();
-    
-    // 2. Lấy danh sách media hiện tại
-    $st = $conn->prepare("SELECT MediaID, MediaType, FilePath FROM CommunityPostMedia WHERE PostID=? ORDER BY MediaID");
-    $st->bind_param("i", $postId);
-    $st->execute();
-    $mediaResult = $st->get_result();
-    $currentMedia = [];
-    while ($row = $mediaResult->fetch_assoc()) {
-        $currentMedia[] = $row;
-    }
-    
-    // 3. Lấy thông tin user
-    $st = $conn->prepare("
-        SELECT u.UserID, u.Username, u.FullName, u.AvatarURL, u.Role 
-        FROM Users u 
-        WHERE u.UserID = ?
+  // 6. Cập nhật comment
+  // Kiểm tra xem bảng có cột UpdatedAt không
+  $checkColumn = $conn->query("SHOW COLUMNS FROM CommunityComment LIKE 'UpdatedAt'");
+  $hasUpdatedAt = $checkColumn && $checkColumn->num_rows > 0;
+  
+  if ($hasUpdatedAt) {
+    $stmt = $conn->prepare("
+      UPDATE CommunityComment 
+      SET Content = ?, 
+          ImageURL = ?,
+          HasImage = ?,
+          UpdatedAt = NOW()
+      WHERE CommentID = ?
     ");
-    $st->bind_param("i", $uid);
-    $st->execute();
-    $userResult = $st->get_result();
-    $user = $userResult->fetch_assoc();
+    $stmt->bind_param("ssii", $content, $image_url, $has_image, $commentId);
+  } else {
+    $stmt = $conn->prepare("
+      UPDATE CommunityComment 
+      SET Content = ?, 
+          ImageURL = ?,
+          HasImage = ?
+      WHERE CommentID = ?
+    ");
+    $stmt->bind_param("ssii", $content, $image_url, $has_image, $commentId);
+  }
+  
+  if (!$stmt->execute()) {
+    fail('Không thể cập nhật bình luận: ' . $conn->error, 500);
+  }
+
+  // 7. Lấy lại thông tin comment sau khi update
+  $stmt = $conn->prepare("
+    SELECT 
+      c.CommentID,
+      c.PostID,
+      c.ParentCommentID,
+      c.Content,
+      c.CreatedAt,
+      c.ImageURL,
+      c.HasImage,
+      u.UserID,
+      u.FullName,
+      u.Username,
+      u.AvatarURL,
+      u.Role
+    FROM CommunityComment c
+    JOIN Users u ON c.UserID = u.UserID
+    WHERE c.CommentID = ?
+  ");
+  $stmt->bind_param("i", $commentId);
+  $stmt->execute();
+  $updatedComment = $stmt->get_result()->fetch_assoc();
+
+  if (!$updatedComment) {
+    fail('Không thể lấy thông tin bình luận sau khi cập nhật', 500);
+  }
+
+  // 8. Lấy thông tin reactions từ bảng CommunityCommentReaction
+  $reactions_summary = [];
+  $reactions_total = 0;
+  $user_reaction = null;
+  
+  try {
+    // Lấy tổng hợp reactions
+    $reaction_stmt = $conn->prepare("
+      SELECT Type, COUNT(*) as count 
+      FROM CommunityCommentReaction 
+      WHERE CommentID = ? 
+      GROUP BY Type
+    ");
+    $reaction_stmt->bind_param("i", $commentId);
+    $reaction_stmt->execute();
+    $reactions_result = $reaction_stmt->get_result();
     
-    // 4. Trả về tất cả dữ liệu cần thiết cho client
-    $response = [
-        "success" => true,
-        "message" => "Đã cập nhật bài viết.",
-        "post" => [
-            "PostID" => $updatedPost["PostID"],
-            "Content" => $updatedPost["Content"],
-            "Privacy" => $updatedPost["Privacy"],
-            "CreatedAt" => $updatedPost["CreatedAt"],
-            "UpdatedAt" => $updatedPost["UpdatedAt"],
-            "UserID" => $updatedPost["UserID"],
-            "OriginalPostID" => $updatedPost["OriginalPostID"] ?? 0,
-            "IsSharedPost" => $isShare
-        ],
-        "user" => $user,
-        "media" => $currentMedia,
-        "removed_media" => $removedMediaIds,
-        "new_media" => $newMedia,
-        "privacy" => $privacy
-    ];
-
-    // 🆕 THÊM THÔNG TIN BÀI GỐC VÀO RESPONSE (nếu là bài chia sẻ)
-    if ($isShare) {
-        $response["original_post"] = [
-            "exists" => $originalPostExists,
-            "deleted" => $originalPostDeleted,
-            "post_id" => $originalPostId,
-            "content" => $originalPostContent,
-            "user" => $originalPostUser,
-            "media" => $originalPostMedia,
-            "warning" => !$originalPostExists ? "Bài viết gốc không còn khả dụng" : null
-        ];
+    while ($row = $reactions_result->fetch_assoc()) {
+      $reactions_summary[$row['Type']] = (int)$row['count'];
+      $reactions_total += (int)$row['count'];
     }
+    
+    // Lấy reaction của user hiện tại
+    $user_reaction_stmt = $conn->prepare("
+      SELECT Type FROM CommunityCommentReaction 
+      WHERE CommentID = ? AND UserID = ?
+    ");
+    $user_reaction_stmt->bind_param("ii", $commentId, $currentUserId);
+    $user_reaction_stmt->execute();
+    $user_reaction_result = $user_reaction_stmt->get_result();
+    
+    if ($user_reaction_row = $user_reaction_result->fetch_assoc()) {
+      $user_reaction = $user_reaction_row['Type'];
+    }
+  } catch (Exception $e) {
+    // Bỏ qua lỗi nếu không có dữ liệu
+    error_log("Reaction query error: " . $e->getMessage());
+  }
 
-    echo json_encode($response, JSON_UNESCAPED_UNICODE);
+  // 9. Lấy số lượng reply
+  $reply_count = 0;
+  try {
+    $reply_stmt = $conn->prepare("
+      SELECT COUNT(*) as count FROM CommunityComment 
+      WHERE ParentCommentID = ?
+    ");
+    $reply_stmt->bind_param("i", $commentId);
+    $reply_stmt->execute();
+    $reply_result = $reply_stmt->get_result();
+    
+    if ($reply_row = $reply_result->fetch_assoc()) {
+      $reply_count = (int)$reply_row['count'];
+    }
+  } catch (Exception $e) {
+    error_log("Reply count error: " . $e->getMessage());
+  }
+
+  // 10. Trả về kết quả
+  $response = [
+    'success' => true,
+    'message' => 'Đã cập nhật bình luận thành công',
+    'comment' => [
+      'CommentID' => (int)$updatedComment['CommentID'],
+      'PostID' => (int)$updatedComment['PostID'],
+      'ParentCommentID' => isset($updatedComment['ParentCommentID']) ? (int)$updatedComment['ParentCommentID'] : null,
+      'Content' => $updatedComment['Content'],
+      'CreatedAt' => $updatedComment['CreatedAt'],
+      'ImageURL' => $updatedComment['ImageURL'],
+      'HasImage' => (int)$updatedComment['HasImage'],
+      
+      'user' => [
+        'UserID' => (int)$updatedComment['UserID'],
+        'FullName' => $updatedComment['FullName'] ?? '',
+        'Username' => $updatedComment['Username'] ?? '',
+        'AvatarURL' => $updatedComment['AvatarURL'] ?? '',
+        'Role' => $updatedComment['Role'] ?? ''
+      ],
+      
+      'reactions' => [
+        'summary' => $reactions_summary,
+        'total' => $reactions_total,
+        'user' => $user_reaction
+      ],
+      
+      'ReplyCount' => $reply_count
+    ]
+  ];
+  
+  // Thêm thông tin ảnh nếu có
+  if ($image_removed) {
+    $response['image_removed'] = true;
+  }
+  
+  if ($updatedComment['ImageURL']) {
+    $response['comment']['image_url_full'] = buildImageUrl($updatedComment['ImageURL']);
+  }
+
+  echo json_encode($response, JSON_UNESCAPED_UNICODE);
 
 } catch (Throwable $e) {
-    if (isset($conn) && $conn->errno) {
-        $conn->rollback();
-    }
-    
-    error_log("Update Post Error: " . $e->getMessage() . " at " . $e->getFile() . ":" . $e->getLine());
-    fail("Lỗi hệ thống: " . $e->getMessage(), 500);
+  error_log("Update comment error: " . $e->getMessage());
+  fail('Lỗi hệ thống: ' . $e->getMessage(), 500);
 }
 ?>

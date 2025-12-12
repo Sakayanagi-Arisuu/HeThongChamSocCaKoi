@@ -1226,3 +1226,169 @@
     text-shadow: 0 2px 4px rgba(0,0,0,0.5) !important;
     pointer-events: none !important;
 }
+/* Trong community-post-edit.css thêm: */
+.edit-media-preview.grid-6-fixed {
+    display: grid !important;
+    grid-template-columns: 2fr 1fr 1fr !important; /* 3 cột với tỉ lệ 2:1:1 */
+    grid-template-rows: 1fr 1fr 1fr !important;    /* 3 hàng */
+    gap: 2px !important;
+    height: 400px !important;
+    max-height: 500px !important;
+    background: #000 !important;
+    border-radius: 10px !important;
+    overflow: hidden !important;
+    margin: 10px 0 !important;
+    position: relative !important;
+}
+.edit-media-preview.grid-6-fixed .media-item:nth-child(1) {
+    grid-column: 1 / 3 !important;    /* Cột 1-2 */
+    grid-row: 1 / 3 !important;       /* Hàng 1-2 */
+    border-top-left-radius: 10px !important;
+}
+
+/* Ảnh 2: Hàng 1, cột 3 */
+.edit-media-preview.grid-6-fixed .media-item:nth-child(2) {
+    grid-column: 3 / 4 !important;    /* Cột 3 */
+    grid-row: 1 / 2 !important;       /* Hàng 1 */
+    border-top-right-radius: 10px !important;
+}
+
+/* Ảnh 3: Hàng 2, cột 3 */
+.edit-media-preview.grid-6-fixed .media-item:nth-child(3) {
+    grid-column: 3 / 4 !important;    /* Cột 3 */
+    grid-row: 2 / 3 !important;       /* Hàng 2 */
+}
+
+/* Ảnh 4: Hàng 3, cột 1 */
+.edit-media-preview.grid-6-fixed .media-item:nth-child(4) {
+    grid-column: 1 / 2 !important;    /* Cột 1 */
+    grid-row: 3 / 4 !important;       /* Hàng 3 */
+    border-bottom-left-radius: 10px !important;
+}
+
+/* Ảnh 5: Hàng 3, cột 2 */
+.edit-media-preview.grid-6-fixed .media-item:nth-child(5) {
+    grid-column: 2 / 3 !important;    /* Cột 2 */
+    grid-row: 3 / 4 !important;       /* Hàng 3 */
+}
+
+/* Ảnh 6: Hàng 3, cột 3 */
+.edit-media-preview.grid-6-fixed .media-item:nth-child(6) {
+    grid-column: 3 / 4 !important;    /* Cột 3 */
+    grid-row: 3 / 4 !important;       /* Hàng 3 */
+    border-bottom-right-radius: 10px !important;
+}
+
+.edit-media-preview.grid-6-fixed .media-item {
+    width: 100% !important;
+    height: 100% !important;
+    position: relative !important;
+    overflow: hidden !important;
+    background: #000 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.edit-media-preview.grid-6-fixed .media-item img,
+.edit-media-preview.grid-6-fixed .media-item video {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
+}
+.edit-media-preview.grid-6-fixed .remove-preview-btn {
+    position: absolute !important;
+    top: 8px !important;
+    right: 8px !important;
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: 50% !important;
+    background: rgba(0, 0, 0, 0.8) !important;
+    color: white !important;
+    border: 2px solid white !important;
+    cursor: pointer !important;
+    font-size: 16px !important;
+    z-index: 100 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    opacity: 0.9 !important;
+    transition: all 0.2s ease !important;
+}
+
+.edit-media-preview.grid-6-fixed .remove-preview-btn:hover {
+    background: rgba(255, 0, 0, 0.9) !important;
+    opacity: 1 !important;
+    transform: scale(1.1);
+}
+
+/* Overlay +N cho 6+ ảnh */
+.edit-media-preview.grid-6-fixed .media-item.overlay-item {
+    position: relative !important;
+}
+
+.edit-media-preview.grid-6-fixed .media-item.overlay-item .more-overlay {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: rgba(0, 0, 0, 0.7) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: white !important;
+    font-size: 32px !important;
+    font-weight: bold !important;
+    z-index: 5 !important;
+}
+/* ===== RESPONSIVE CHO EDIT MODAL ===== */
+@media (max-width: 768px) {
+    .edit-media-preview.grid-6-fixed {
+        height: 300px !important;
+        grid-template-columns: 1fr 1fr !important; /* 2 cột trên mobile */
+        grid-template-rows: 1fr 1fr 1fr 1fr !important; /* 4 hàng */
+    }
+    
+    /* Mobile layout */
+    .edit-media-preview.grid-6-fixed .media-item:nth-child(1) {
+        grid-column: 1 / 3 !important; /* Chiếm 2 cột */
+        grid-row: 1 / 2 !important;    /* Hàng 1 */
+        border-top-left-radius: 10px !important;
+        border-top-right-radius: 10px !important;
+        border-bottom-left-radius: 0 !important;
+    }
+    
+    .edit-media-preview.grid-6-fixed .media-item:nth-child(2) {
+        grid-column: 1 / 2 !important; /* Cột 1 */
+        grid-row: 2 / 3 !important;    /* Hàng 2 */
+        border-top-right-radius: 0 !important;
+    }
+    
+    .edit-media-preview.grid-6-fixed .media-item:nth-child(3) {
+        grid-column: 2 / 3 !important; /* Cột 2 */
+        grid-row: 2 / 3 !important;    /* Hàng 2 */
+        border-top-right-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+    }
+    
+    .edit-media-preview.grid-6-fixed .media-item:nth-child(4) {
+        grid-column: 1 / 2 !important; /* Cột 1 */
+        grid-row: 3 / 4 !important;    /* Hàng 3 */
+        border-bottom-left-radius: 0 !important;
+    }
+    
+    .edit-media-preview.grid-6-fixed .media-item:nth-child(5) {
+        grid-column: 2 / 3 !important; /* Cột 2 */
+        grid-row: 3 / 4 !important;    /* Hàng 3 */
+        border-bottom-right-radius: 0 !important;
+    }
+    
+    .edit-media-preview.grid-6-fixed .media-item:nth-child(6) {
+        grid-column: 1 / 3 !important; /* Chiếm 2 cột */
+        grid-row: 4 / 5 !important;    /* Hàng 4 */
+        border-bottom-left-radius: 10px !important;
+        border-bottom-right-radius: 10px !important;
+    }
+}

@@ -14,11 +14,10 @@
 
 /* Layout comment: avatar + nội dung */
 .comment-item {
-  display: flex;
-  align-items: flex-start;
-  margin-top: 10px;
-  clear: both;
-  position: relative;
+    position: relative !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    margin-top: 10px !important;
 }
 
 .comment-avatar {
@@ -178,6 +177,21 @@
   margin-top: 6px;
   align-items: center;
 }
+.input-file {
+    margin-right: 10px; /* Hoặc dùng gap nếu hỗ trợ */
+}
+.comment-form-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    margin-top: 6px;
+    position: relative;
+}
+.comment-box {
+    display: flex;
+    gap: 10px; /* Tạo khoảng cách giữa các nút */
+    align-items: center;
+}
 
 .comment-form input[name="comment"] {
   flex: 1;
@@ -201,10 +215,6 @@
 
 /* Nút mũi tên nằm bên phải input */
 .comment-send-btn {
-  position: absolute !important;
-  right: 8px !important;
-  top: 50% !important;
-  transform: translateY(-50%) !important;
   margin: 0 !important;
   padding: 0 !important;
   display: flex !important;
@@ -405,9 +415,119 @@
 
 /* ===== REPLY SYSTEM ===== */
 .reply-list {
-  margin-top: 8px;
+    position: relative !important;
+    margin-top: 8px !important;
+    padding-left: 45px !important; /* Tạo khoảng trống cho đường kẻ */
+    width: 100% !important;
 }
 
+.reply-list:before {
+    content: "" !important;
+    position: absolute !important;
+    left: 20px !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    width: 2px !important;
+    background: #e4e6eb !important;
+    z-index: 1 !important;
+}
+/* ===== SIMPLE IMAGE PREVIEW STYLES ===== */
+.simple-image-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.9);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 999999;
+    animation: fadeIn 0.2s ease;
+}
+
+.simple-image-container {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+    animation: zoomIn 0.3s ease;
+}
+
+.simple-image-close {
+    position: absolute;
+    top: -40px;
+    right: 0;
+    background: none;
+    border: none;
+    color: white;
+    font-size: 30px;
+    cursor: pointer;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background 0.2s;
+}
+
+.simple-image-close:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.simple-image-full {
+    max-width: 100%;
+    max-height: 80vh;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    object-fit: contain;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes zoomIn {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+/* ===== COMMENT IMAGE STYLES FOR REPLY ===== */
+.reply-level .comment-image-container {
+    margin-top: 6px;
+    display: block;
+}
+
+.reply-level .comment-image {
+    max-width: 250px;
+    max-height: 250px;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+    border: 1px solid #e4e6eb;
+}
+
+.reply-level .comment-image:hover {
+    transform: scale(1.02);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.reply-level .comment-image img {
+    width: 100%;
+    height: auto;
+    max-height: 250px;
+    object-fit: contain;
+    display: block;
+    border-radius: 7px;
+}
+
+/* For reply of reply (deeper levels) */
+.reply-list .reply-level .comment-image {
+    max-width: 200px;
+    max-height: 200px;
+}
 .reply-box {
   align-items: center !important;
   justify-content: center !important;
@@ -419,24 +539,14 @@
   position: relative;
   width: calc(100% - 45px);
 }
-
-.reply-input {
-  height: 36px !important;
-  line-height: 20px !important;
-  padding: 8px 45px 8px 12px !important;
-  box-sizing: border-box !important;
-  font-size: 14px;
-  padding: 8px 45px 8px 12px !important; /* Đồng nhất padding */
-  background: #f0f2f5;
-  border-radius: 20px;
-  outline: none;
-  cursor: text;
-  white-space: pre-wrap !important;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  width: 100%;
-  box-sizing: border-box;
-  border: 1px solid transparent;
+.reply-box {
+    position: relative !important;
+    z-index: 100 !important;
+}
+.reply-box.active {
+    position: relative !important;
+    z-index: 9999 !important;
+    margin-bottom: 120px !important; /* Tăng margin để chừa chỗ cho preview */
 }
 
 /* Khi người dùng gõ nhiều chữ, cho phép xuống dòng */
@@ -473,7 +583,12 @@
     margin-left: 0 !important;
     margin-right: 4px !important;
 }
-
+.reply-send-btn.active {
+    background: #1877f2 !important;
+    color: #fff !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+}
 .reply-send-btn {
   position: absolute !important;
   right: 8px !important;
@@ -484,18 +599,15 @@
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  position: absolute;
   width: 28px;
   height: 28px;
   border-radius: 50%;
   border: none;
-  background: transparent;
-  color: #bcc0c4;
   cursor: default;
   pointer-events: none;
-  z-index: 10; /* Đảm bảo nút nằm trên input */
+  z-index: 10;
+  transition: all 0.2s ease;
 }
-
 .reply-send-btn .material-icons {
   font-size: 20px !important;
   line-height: 1 !important;
@@ -1347,22 +1459,6 @@
 .clean-comment-content div {
     display: inline;
 }
-/* ===== FIX WHITESPACE IN REPLY ===== */
-.reply-input {
-    min-height: 36px;
-    line-height: 1.5;
-    font-size: 14px;
-    padding: 8px 40px 8px 8px !important;
-    background: #f0f2f5;
-    border-radius: 20px;
-    outline: none;
-    cursor: text;
-    white-space: pre-wrap !important;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-    /* 🟢 THÊM DÒNG NÀY: Loại bỏ khoảng trắng mặc định */
-    text-indent: 0 !important;
-}
 
 .reply-input .user-mention {
     margin: 0 !important;
@@ -1444,29 +1540,33 @@
 }
 
 .comment-menu-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 12px 16px;
-    cursor: pointer;
-    border: none;
-    background: none;
-    width: 100%;
-    text-align: left;
-    font-size: 14px;
-    color: #050505;
-    transition: background-color 0.2s;
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 12px 16px !important;
+    cursor: pointer !important;
+    border: none !important;
+    background: none !important;
+    width: 100% !important;
+    text-align: left !important;
+    font-size: 14px !important;
+    color: #050505 !important;
+    transition: background-color 0.2s !important;
 }
 
 .comment-menu-item:hover {
-    background-color: #f0f2f5;
+    background-color: #f0f2f5 !important;
 }
 
 .comment-menu-item.delete {
-    color: #e74c3c;
-    font-weight: 500;
+    color: #e74c3c !important;
+    font-weight: 500 !important;
 }
 
+.comment-menu-item.ban {
+    color: #f57c00 !important;
+    font-weight: 500 !important;
+}
 .comment-menu-item.delete:hover {
     background-color: #ffeaea;
 }
@@ -1492,10 +1592,53 @@
   clear: both;
   position: relative; /* 🟢 THÊM */
 }
-
+.comment-item {
+    position: relative !important;
+    overflow: visible !important; /* 🟢 QUAN TRỌNG */
+    z-index: auto !important;
+}
 .comment-avatar {
   margin-right: 8px;
   flex-shrink: 0;
+}
+@media (max-width: 768px) {
+    .comment-menu-dropdown {
+        position: fixed !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        width: 90% !important;
+        max-width: 280px !important;
+        z-index: 99999 !important; /* 🟢 RẤT CAO TRÊN MOBILE */
+    }
+    
+    /* Overlay cho mobile */
+    .comment-menu-dropdown.show::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: -1;
+    }
+}
+.comment-body, 
+.comment-inner,
+.comment-bubble-container {
+    overflow: visible !important;
+    position: relative !important;
+}
+.comment-item:has(.comment-menu-dropdown.show) {
+    z-index: 9999 !important;
+    position: relative !important;
+}
+
+/* Điều chỉnh vị trí menu nếu cần */
+.comment-menu-dropdown.right-align {
+    right: 0 !important;
+    left: auto !important;
 }
 
 /* Avatar + nội dung + reaction */
@@ -1549,23 +1692,44 @@
 }
 
 .comment-menu-dropdown {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.12);
-    min-width: 200px;
-    z-index: 1000;
-    display: none;
-    overflow: hidden;
-    margin-top: 4px;
+    position: absolute !important;
+    top: 100% !important;
+    right: 0 !important;
+    background: white !important;
+    border-radius: 8px !important;
+    box-shadow: 
+        0 12px 28px 0 rgba(0, 0, 0, 0.2),
+        0 2px 4px 0 rgba(0, 0, 0, 0.1) !important;
+    min-width: 200px !important;
+    z-index: 2147483647 !important; /* 🟢 MAX Z-INDEX POSSIBLE */
+    display: none !important;
+    overflow: visible !important;
+    margin-top: 4px !important;
+    border: 1px solid #e4e6eb !important;
+    transform: none !important;
+}
+.comment-menu-dropdown.show {
+    display: block !important;
+    animation: none !important; /* Remove animation */
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: fixed !important; /* 🟢 CHANGE TO FIXED */
+    top: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: auto !important;
+}
+@keyframes menuFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-5px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
-.comment-menu-dropdown.show {
-    display: block;
-    animation: fadeIn 0.1s ease-out;
-}
 /* ... (phần CSS menu items giữ nguyên) ... */
 /* Animation for comment deletion */
 @keyframes fadeOut {
@@ -2704,13 +2868,6 @@ textarea.comment-edit-input:focus {
 .comment-add-image-btn:active {
     transform: scale(0.95);
 }
-
-/* Nút trong reply box */
-.reply-add-image-btn {
-    margin-left: 5px;
-    margin-right: 5px;
-}
-
 /* Image preview container */
 .image-preview-container {
     margin-top: 10px;
@@ -2778,17 +2935,20 @@ textarea.comment-edit-input:focus {
 /* Chỉ hiển thị 1 ảnh trong comment */
 .comment-image-container {
     margin-top: 8px;
-    margin-bottom: 5px;
-    max-width: 300px; /* Giống Facebook */
+    max-width: 300px !important; /* 🟢 THÊM: giới hạn chiều rộng */
+    width: fit-content !important; /* 🟢 THÊM: chỉ chiếm đủ chỗ */
 }
 
+
 .comment-image {
+    max-width: 300px !important;
+    max-height: 300px !important;
     border-radius: 8px;
     overflow: hidden;
-    border: 1px solid #ced0d4;
     cursor: pointer;
-    transition: transform 0.2s;
-    max-height: 400px; /* Giới hạn chiều cao */
+    transition: transform 0.2s ease;
+    width: auto !important; /* 🟢 THÊM: tự động co giãn */
+    height: auto !important; /* 🟢 THÊM: tự động co giãn */
 }
 
 .comment-image:hover {
@@ -2797,11 +2957,12 @@ textarea.comment-edit-input:focus {
 }
 
 .comment-image img {
-    width: 100%;
-    height: auto;
-    max-height: 400px;
-    object-fit: contain;
+    max-width: 100% !important; /* 🟢 THAY ĐỔI: chỉ max 100% */
+    max-height: 300px !important;
+    height: auto !important;
+    width: auto !important;
     display: block;
+    border-radius: 8px;
 }
 
 /* Cho reply image nhỏ hơn */
@@ -2954,5 +3115,1422 @@ textarea.comment-edit-input:focus {
     .comment-image {
         max-width: 200px;
         max-height: 200px;
+    }
+}
+/* THÊM VÀO CUỐI FILE CSS */
+/* ===== FIX COMMENT IMAGE SIZE ===== */
+.comment-bubble + .comment-image-container {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    float: left; /* Giúp ảnh không đẩy text xuống */
+    clear: both;
+}
+
+/* Đảm bảo ảnh nằm trong bubble */
+.comment-body .comment-image-container {
+    display: inline-block;
+    vertical-align: top;
+    margin: 4px 0;
+}
+
+/* Cho reply images nhỏ hơn */
+.reply-level .comment-image-container {
+    max-width: 200px !important;
+}
+
+.reply-level .comment-image {
+    max-width: 200px !important;
+    max-height: 200px !important;
+}
+
+/* Giới hạn ảnh trong khung chat */
+.comment-item .comment-image-container {
+    position: relative;
+    z-index: 1;
+}
+/* ===== REPLY CON CÓ GIAO DIỆN NHƯ COMMENT ===== */
+
+/* Reply con sử dụng cùng class với comment */
+.reply-list .comment-item {
+    isolation: isolate !important; /* Tạo stacking context mới */
+    position: relative !important;
+    z-index: auto !important;
+}
+.reply-list .comment-menu-dropdown.show {
+    position: fixed !important;
+    top: 50% !important;
+    left: 36% !important;
+    transform: translate(-50%, -50%) !important;
+    width: 90vw !important;
+    max-width: 280px !important;
+    z-index: 2147483647 !important;
+    animation: slideInUp 0.2s ease !important;
+}
+.reply-list .comment-item .comment-footer {
+    position: relative !important;
+    z-index: 3 !important;
+}
+.reply-list .comment-item .cmt-action {
+    position: relative !important;
+    z-index: 4 !important;
+}
+.reply-list .comment-item > .reply-box {
+    order: 100 !important; /* Đẩy xuống dưới cùng */
+    margin-top: 4px !important;
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+}
+/* Thêm đường kẻ chỉ dẫn cho reply con */
+.reply-list .comment-item:before {
+    content: "";
+    position: absolute;
+    left: -25px;
+    top: 32px;
+    width: 20px;
+    height: 1px;
+    background: #e4e6eb;
+}
+
+/* Avatar reply con nhỏ hơn một chút */
+.reply-list .comment-avatar {
+    position: relative !important;
+    z-index: 3 !important;
+    background: white !important; /* Nền trắng để không bị đường kẻ xuyên qua */
+    border-radius: 50% !important;
+    border: 2px solid white !important;
+}
+.reply-list .comment-avatar-img {
+    width: 32px !important;
+    height: 32px !important;
+}
+
+.reply-list .comment-avatar .avatar-circle {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 14px !important;
+}
+
+/* Bubble reply con */
+.reply-list .comment-bubble {
+    max-width: calc(100% - 90px) !important;
+    background: #f0f2f5 !important;
+    padding: 6px 10px !important;
+    border-radius: 18px !important;
+}
+
+/* Tên user trong reply con */
+.reply-list .comment-name {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+}
+
+/* Thời gian trong reply con */
+.reply-list .comment-time {
+    font-size: 11px !important;
+}
+
+/* Footer trong reply con */
+.reply-list .comment-footer {
+    padding-left: 0 !important;
+}
+
+/* Menu trong reply con */
+.reply-list .comment-menu-btn {
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 16px !important;
+}
+
+/* Nút "Trả lời" trong reply con */
+.reply-list .cmt-action {
+    font-size: 12px !important;
+}
+
+/* Reaction icons trong reply con */
+.reply-list .cmt-react-icon {
+    width: 14px !important;
+    height: 14px !important;
+}
+/* Ẩn tất cả reply box mặc định */
+.reply-list .reply-box {
+    display: none !important;
+}
+
+/* Chỉ hiện reply box khi có class active */
+.reply-list .reply-box.active {
+    display: flex !important;
+}
+
+/* JavaScript cần thêm để xử lý click */
+.reply-list .cmt-action {
+    cursor: pointer !important;
+}
+
+/* Box reply trong reply con */
+.reply-list .reply-box {
+    display: none !important;
+    position: relative !important;
+    margin: 0 !important; /* Reset margin */
+    padding: 0 !important; /* Reset padding */
+    width: 100% !important;
+    clear: both !important;
+    z-index: 1 !important;
+}
+.reply-list .reply-box.active {
+    display: flex !important;
+    flex-direction: column !important;
+    margin-top: 8px !important; /* Khoảng cách với comment trên */
+    margin-left: 45px !important; /* Căn lề theo avatar */
+    margin-bottom: 8px !important;
+    width: calc(100% - 45px) !important;
+    position: relative !important;
+    animation: slideDown 0.2s ease !important;
+}
+@keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+/* Ảnh trong reply con nhỏ hơn */
+.reply-list .comment-image-container {
+    max-width: 200px !important;
+}
+
+.reply-list .comment-image {
+    max-width: 200px !important;
+    max-height: 200px !important;
+}
+
+/* Responsive cho reply con */
+@media (max-width: 768px) {
+    .reply-list .comment-item {
+        margin-left: 35px !important;
+    }
+    
+    .reply-list .comment-item:before {
+        left: -20px;
+        width: 15px;
+    }
+    
+    .reply-list .comment-avatar {
+        width: 28px !important;
+        height: 28px !important;
+    }
+    
+    .reply-list .comment-bubble {
+        max-width: calc(100% - 80px) !important;
+    }
+}
+
+.reply-input-wrapper {
+    position: relative !important;
+    z-index: 10000 !important;
+}
+.reply-input {
+    flex: 1 !important;
+    min-height: 36px !important;
+    max-height: 120px !important;
+    padding: 8px 90px 8px 12px !important; /* Tăng padding phải để chừa chỗ 2 nút */
+    background: #f0f2f5 !important;
+    border: 1px solid transparent !important;
+    border-radius: 20px !important;
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+    outline: none !important;
+    overflow-y: auto !important;
+    transition: all 0.2s !important;
+    box-sizing: border-box !important;
+    resize: none !important;
+}
+
+.reply-input:focus {
+    background: white !important;
+    border-color: #1877f2 !important;
+    box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.1) !important;
+}
+
+
+.reply-button-container {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+}
+.reply-send-btn.active:not(:disabled) {
+    background: #1877f2;
+}
+
+.comment-add-image-btn {
+    background: transparent;
+    border: none;
+    color: #65676b;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.comment-add-image-btn:hover {
+    background: #f0f2f5;
+}
+/* ===== REPLY IMAGE UPLOAD STYLES ===== */
+.reply-image-preview-container {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    margin: 4px 0 4px 0 !important; /* Giảm margin */
+    padding: 6px 10px !important; /* Giảm padding */
+    background: #f0f2f5 !important;
+    border-radius: 6px !important;
+    max-width: 180px !important; /* Nhỏ hơn */
+    width: fit-content !important;
+    animation: slideUp 0.15s ease !important;
+    position: relative !important;
+    z-index: 100 !important;
+    float: left !important;
+    clear: both !important;
+    
+    /* Đặt sát dưới input */
+    margin-top: 2px !important;
+    margin-left: 0 !important;
+}
+.reply-image-preview {
+    position: relative !important;
+    width: 60px !important;
+    height: 60px !important;
+    min-width: 60px !important;
+    min-height: 60px !important;
+    border-radius: 6px !important;
+    overflow: hidden !important;
+    flex-shrink: 0 !important;
+    background: white !important;
+}
+
+.reply-box:has(.reply-image-preview-container) {
+    padding-bottom: 10px !important;
+}
+@keyframes fadeIn {
+    from { 
+        opacity: 0; 
+        transform: translateY(-5px); 
+    }
+    to { 
+        opacity: 1; 
+        transform: translateY(0); 
+    }
+}
+.reply-image-preview img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    border-radius: 5px !important;
+}
+@media (max-width: 768px) {
+    .reply-image-preview-container {
+        max-width: calc(100% - 20px) !important;
+        margin-left: 0 !important;
+        margin-right: 0 !important;
+    }
+    
+    .reply-image-preview {
+        width: 50px !important;
+        height: 50px !important;
+    }
+}
+
+.reply-remove-image-btn {
+    position: absolute !important;
+    top: -6px !important;
+    right: -6px !important;
+    z-index: 2147483648 !important; /* Cao hơn cả container */
+    background: #ff4444 !important;
+    color: white !important;
+    border: 2px solid white !important;
+    width: 22px !important;
+    height: 22px !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 12px !important;
+    font-weight: bold !important;
+    cursor: pointer !important;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3) !important;
+}
+@keyframes slideDown {
+    from { 
+        opacity: 0; 
+        transform: translateY(-10px) scale(0.95); 
+    }
+    to { 
+        opacity: 1; 
+        transform: translateY(0) scale(1); 
+    }
+}
+.comment-item[style*="z-index"],
+.comment-item[style*="position: relative"],
+.comment-item[style*="position: absolute"] {
+    z-index: auto !important;
+    position: static !important;
+}
+
+/* 9. CLEARFIX ĐỂ PREVIEW KHÔNG ĐẨY NỘI DUNG */
+.reply-box:after {
+    content: "" !important;
+    display: table !important;
+    clear: both !important;
+}
+
+/* 10. KHI CÓ PREVIEW, TĂNG KHOẢNG CÁCH VỚI COMMENT TIẾP THEO */
+.reply-box.active:has(.reply-image-preview-container) + .comment-item,
+.reply-box.active:has(.reply-image-preview-container) + .reply-list {
+    margin-top: 80px !important;
+}
+
+/* 11. RESPONSIVE FIX */
+@media (max-width: 768px) {
+    .reply-image-preview-container {
+        position: fixed !important; /* Trên mobile dùng fixed */
+        top: auto !important;
+        bottom: 80px !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+        width: 90vw !important;
+        max-width: 300px !important;
+        z-index: 2147483647 !important;
+    }
+    
+    .reply-list .reply-image-preview-container {
+        position: fixed !important;
+        bottom: 80px !important;
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+    }
+    
+    /* Giảm margin trên mobile */
+    .reply-box.active:has(.reply-image-preview-container) + .comment-item,
+    .reply-box.active:has(.reply-image-preview-container) + .reply-list {
+        margin-top: 40px !important;
+    }
+}
+
+/* 12. NẾU VẪN BỊ CHE, THỬ IMPORTANT OVERRIDE */
+.reply-image-preview-container {
+    display: inline-flex !important; /* THAY ĐỔI QUAN TRỌNG */
+    align-items: center !important;
+    gap: 10px !important;
+    margin: 2px 0 0 0 !important; /* Chỉ margin-top */
+    padding: 6px 10px !important;
+    background: #f0f2f5 !important;
+    border-radius: 6px !important;
+    border: 1px solid #e4e6eb !important;
+    max-width: 180px !important;
+    animation: fadeIn 0.1s ease !important;
+    position: relative !important;
+    z-index: 100 !important;
+    vertical-align: top !important; /* Thêm dòng này */
+    
+    /* LOẠI BỎ các thuộc tính gây khoảng trống */
+    float: none !important;
+    clear: none !important;
+}
+
+.reply-remove-image-btn:hover {
+    background: #cc0000;
+    transform: scale(1.1);
+}
+
+.reply-image-file-name {
+    font-size: 12px;
+    color: #65676b;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.reply-add-image-btn {
+    background: none !important;
+    border: none !important;
+    color: #65676b !important;
+    cursor: pointer !important;
+    padding: 8px !important;
+    margin-right: 5px !important;
+    border-radius: 50% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: all 0.2s !important;
+    width: 36px !important;
+    height: 36px !important;
+    position: absolute !important;
+    right: 40px !important; /* Vị trí bên trái nút gửi */
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    z-index: 10 !important;
+}
+.reply-buttons-container {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    z-index: 10;
+}
+.reply-add-image-btn:hover {
+    background: #f0f2f5;
+    color: #1877f2;
+}
+.reply-add-image-btn:active {
+    transform: translateY(-50%) scale(0.95) !important;
+}
+/* Container cho nút thêm ảnh và gửi */
+.reply-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    margin-left: 45px;
+}
+.reply-input:focus {
+    background: white;
+    border-color: #1877f2;
+}
+.reply-send-btn.active:hover {
+    background: #166fe5 !important;
+    transform: translateY(-50%) scale(1.05) !important;
+}
+
+/* Animation */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .reply-input {
+        padding: 8px 80px 8px 12px !important;
+    }
+    
+    .reply-add-image-btn {
+        right: 35px !important;
+        width: 32px !important;
+        height: 32px !important;
+    }
+    
+    .reply-send-btn {
+        right: 6px !important;
+        width: 32px !important;
+        height: 32px !important;
+    }
+    
+    .reply-image-preview-container {
+        max-width: 250px !important;
+    }
+}
+
+/* Animation */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+/* ===== FIX REPLY OF REPLY (COMMENT CON) ===== */
+/* Container cho input và nút trong reply của reply */
+.reply-list .reply-input-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    position: relative !important;
+    width: 100% !important;
+    background: #f0f2f5 !important;
+    border-radius: 20px !important;
+    border: 1px solid transparent !important;
+    min-height: 36px !important;
+    max-height: 120px !important;
+    padding-right: 70px !important; /* Chừa chỗ cho nút */
+    transition: all 0.2s !important;
+}
+
+/* Input trong reply của reply */
+.reply-list .reply-input {
+    flex: 1 !important;
+    min-height: 36px !important;
+    max-height: 120px !important;
+    padding: 8px 12px !important;
+    background: transparent !important;
+    border: none !important;
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+    outline: none !important;
+    overflow-y: auto !important;
+    resize: none !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+}
+
+
+.reply-list .reply-input:focus {
+    background: white !important;
+    border-color: #1877f2 !important;
+    box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.1) !important;
+}
+
+/* Container cho các nút bên phải */
+.reply-list .reply-buttons-container {
+    position: absolute !important;
+    right: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    z-index: 10 !important;
+    height: 28px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Nút thêm ảnh trong reply của reply */
+.reply-list .reply-add-image-btn {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    color: #65676b !important;
+    cursor: pointer !important;
+    border-radius: 50% !important;
+    transition: all 0.2s !important;
+}
+
+.reply-list .reply-add-image-btn:hover {
+    background: rgba(0,0,0,0.05) !important;
+    color: #1877f2 !important;
+}
+
+.reply-list .reply-send-btn {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    color: #bcc0c4 !important;
+    cursor: default !important;
+    border-radius: 50% !important;
+    transition: all 0.2s !important;
+}
+
+.reply-list .reply-send-btn.active {
+    background: #1877f2 !important;
+    color: white !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+}
+.reply-list .reply-input-wrapper:focus-within {
+    background: white !important;
+    border-color: #1877f2 !important;
+    box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.1) !important;
+}
+
+.reply-list .reply-send-btn.active:hover {
+    background: #166fe5 !important;
+    transform: scale(1.05) !important;
+}
+/* Preview ảnh trong reply của reply */
+.reply-list .reply-image-preview-container {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    margin: 4px 0 4px 0 !important; /* Giảm margin */
+    padding: 6px 10px !important; /* Giảm padding */
+    background: #f0f2f5 !important;
+    border-radius: 6px !important;
+    max-width: 180px !important; /* Nhỏ hơn */
+    width: fit-content !important;
+    animation: slideUp 0.15s ease !important;
+    position: relative !important;
+    z-index: 100 !important;
+    float: left !important;
+    clear: both !important;
+    
+    /* Đặt sát dưới input */
+    margin-top: 2px !important;
+    margin-left: 0 !important;
+}
+
+/* Đường kẻ chỉ dẫn cho reply của reply (cấp sâu) */
+.reply-list .reply-list .comment-item:before {
+    left: -20px !important;
+    width: 15px !important;
+}
+
+/* ===== RESPONSIVE CHO REPLY COMMENT CON ===== */
+@media (max-width: 768px) {
+    .reply-list .reply-box {
+        margin-left: 35px !important;
+        width: calc(100% - 35px) !important;
+    }
+    
+    .reply-list .reply-input-wrapper {
+        padding-right: 60px !important;
+    }
+    
+    .reply-list .reply-add-image-btn,
+    .reply-list .reply-send-btn {
+        width: 26px !important;
+        height: 26px !important;
+    }
+    
+    .reply-list .reply-image-preview-container {
+        max-width: 200px !important;
+    }
+}
+/* ===== FIX NÚT LỆCH TRONG REPLY COMMENT CON ===== */
+
+/* Reset hoàn toàn vị trí các nút trong reply box */
+.reply-list .reply-box .reply-input-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    position: relative !important;
+    width: 100% !important;
+    background: #f0f2f5 !important;
+    border-radius: 20px !important;
+    border: 1px solid transparent !important;
+    min-height: 36px !important;
+    max-height: 120px !important;
+    padding-right: 70px !important;
+    transition: all 0.2s !important;
+}
+
+/* Input trong reply box */
+.reply-list .reply-box .reply-input {
+    flex: 1 !important;
+    min-height: 36px !important;
+    max-height: 120px !important;
+    padding: 8px 12px !important; /* Đã có padding-right ở wrapper */
+    background: transparent !important;
+    border: none !important;
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+    outline: none !important;
+    overflow-y: auto !important;
+    resize: none !important;    
+    margin: 0 !important;
+}
+/* Khi hover vào comment con */
+.reply-list .comment-item:hover {
+    background: rgba(0, 0, 0, 0.01) !important;
+    border-radius: 8px !important;
+    padding: 4px !important;
+    margin: -4px -4px 4px -4px !important;
+}
+
+/* Đảm bảo reply box không bị ảnh hưởng bởi hover */
+.reply-list .comment-item:hover .reply-box {
+    background: transparent !important;
+    margin: 8px 0 0 0 !important;
+}
+/* Container các nút bên phải - FIX QUAN TRỌNG */
+.reply-list .reply-box .reply-buttons-container {
+    position: absolute !important;
+    right: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important; /* Căn giữa theo chiều dọc */
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    height: 36px !important; /* Chiều cao cố định */
+    z-index: 10 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.reply-list .reply-box .reply-add-image-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    color: #65676b !important;
+    cursor: pointer !important;
+    border-radius: 50% !important;
+    transition: all 0.2s !important;
+}
+/* Cho phép click trên nút */
+.reply-list .reply-box .reply-buttons-container > * {
+    pointer-events: auto !important;
+}
+.reply-list .reply-box .reply-add-image-btn:hover {
+    background: rgba(0,0,0,0.05) !important;
+    color: #1877f2 !important;
+}
+
+/* Nút gửi */
+.reply-list .reply-box .reply-send-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    color: #bcc0c4 !important;
+    cursor: default !important;
+    border-radius: 50% !important;
+    transition: all 0.2s !important;
+}
+.reply-list .reply-box .reply-send-btn.active {
+    background: #1877f2 !important;
+    color: white !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+}
+/* Khi input có nội dung */
+.reply-list .reply-box .reply-input:not(:empty) ~ .reply-buttons-container .reply-send-btn {
+    background: #1877f2 !important;
+    color: white !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+}
+
+/* Focus state */
+.reply-list .reply-box .reply-input-wrapper:focus-within {
+    background: white !important;
+    border-color: #1877f2 !important;
+    box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.1) !important;
+}
+.reply-level .reply-box.active {
+    display: block !important;
+    animation: fadeInUp 0.2s ease !important;
+}
+
+
+/* Container input trong reply box của comment con */
+.reply-level .reply-input-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    position: relative !important;
+    width: 100% !important;
+    background: #f0f2f5 !important;
+    border-radius: 20px !important;
+    border: 1px solid transparent !important;
+    min-height: 36px !important;
+    max-height: 120px !important;
+    padding-right: 70px !important; /* Chừa chỗ cho nút */
+    transition: all 0.2s !important;
+    box-sizing: border-box !important;
+}
+/* Input trong reply của comment con */
+.reply-level .reply-input {
+    flex: 1 !important;
+    min-height: 36px !important;
+    max-height: 120px !important;
+    padding: 8px 12px !important;
+    background: transparent !important;
+    border: none !important;
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+    outline: none !important;
+    overflow-y: auto !important;
+    resize: none !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+}
+/* Container nút bên phải */
+.reply-level .reply-buttons-container {
+    position: absolute !important;
+    right: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    z-index: 10 !important;
+    height: 28px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+/* Nút thêm ảnh và gửi */
+.reply-level .reply-add-image-btn,
+.reply-level .reply-send-btn {
+    width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: none !important;
+    border-radius: 50% !important;
+    cursor: pointer !important;
+    transition: all 0.2s !important;
+}
+
+.reply-level .reply-add-image-btn {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    color: #65676b !important;
+    cursor: pointer !important;
+    border-radius: 50% !important;
+    transition: all 0.2s !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+.reply-level .reply-add-image-btn:hover {
+    background: rgba(0,0,0,0.05) !important;
+    color: #1877f2 !important;
+}
+
+.reply-level .reply-send-btn {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    color: #bcc0c4 !important;
+    cursor: default !important;
+    border-radius: 50% !important;
+    transition: all 0.2s !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+.reply-level .reply-send-btn.active {
+    background: #1877f2 !important;
+    color: white !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+}
+.comment-item {
+    position: relative !important;
+}
+/* Focus state */
+.reply-level .reply-input-wrapper:focus-within {
+    background: white !important;
+    border-color: #1877f2 !important;
+    box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.1) !important;
+}
+
+/* Comment footer phải có position relative */
+.comment-item .comment-footer {
+    position: relative !important;
+    z-index: 1 !important;
+}
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== RESPONSIVE CHO REPLY COMMENT CON ===== */
+@media (max-width: 768px) {
+    .reply-level .reply-box {
+        margin-left: 35px !important;
+        width: calc(100% - 35px) !important;
+    }
+    
+    .reply-level .reply-input-wrapper {
+        padding-right: 60px !important;
+    }
+    
+    .reply-level .reply-add-image-btn,
+    .reply-level .reply-send-btn {
+        width: 26px !important;
+        height: 26px !important;
+    }
+}
+/* Reply box phải nằm sau comment-footer */
+.comment-item > .reply-box {
+    order: 10 !important; /* Đẩy xuống dưới footer */
+}
+.reply-level {
+    position: relative !important;
+    margin-left: 45px !important;
+}
+
+.reply-level:before {
+    content: "" !important;
+    position: absolute !important;
+    left: -25px !important;
+    top: 40px !important;
+    width: 20px !important;
+    height: 1px !important;
+    background: #e4e6eb !important;
+}
+.comment-item .reply-box.active {
+    display: block !important;
+    animation: fadeInUp 0.2s ease !important;
+}
+.reply-box .reply-buttons-container,
+.reply-list .reply-box .reply-buttons-container,
+.reply-list .reply-box .reply-add-image-btn,
+.reply-list .reply-box .reply-send-btn {
+    /* Reset lại về visible */
+    visibility: visible !important;
+    opacity: 1 !important;
+    display: flex !important;
+}
+
+/* Đặc biệt fix cho reply của reply */
+.reply-list .reply-level .reply-box .reply-buttons-container {
+    right: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    display: flex !important;
+}
+.reply-level .reply-box {
+    display: none !important;
+    margin-left: 45px !important; /* Căn lề với avatar của comment con */
+    margin-top: 8px !important;
+    width: calc(100% - 45px) !important;
+    position: relative !important;
+}
+/* ===== ANIMATION ===== */
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+    .reply-level .reply-box.active {
+        margin-left: 35px !important;
+        width: calc(100% - 35px) !important;
+    }
+    
+    .reply-level .reply-input-wrapper {
+        padding-right: 60px !important;
+    }
+    
+    .reply-level .reply-add-image-btn,
+    .reply-level .reply-send-btn {
+        width: 26px !important;
+        height: 26px !important;
+    }
+}
+
+/* ===== FIX HOÀN TOÀN LỖI GIẬT COMMENT ===== */
+
+/* LOẠI BỎ TẤT CẢ TRANSITION VÀ ANIMATION GÂY GIẬT */
+.comment-item,
+.reply-level,
+.reply-list .comment-item,
+.comment-avatar,
+.comment-bubble,
+.comment-body,
+.comment-footer {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+}
+
+/* TẮT TẤT CẢ HOVER EFFECT GÂY THAY ĐỔI VỊ TRÍ */
+.reply-list .comment-item:hover,
+.comment-item:hover,
+.reply-level:hover {
+    background: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+/* LOẠI BỎ TẤT CẢ ::before TRÊN COMMENT-ITEM */
+.reply-list .comment-item:before {
+    display: none !important;
+    content: none !important;
+}
+
+.reply-level:before {
+    display: none !important;
+    content: none !important;
+}
+
+/* GIỮ NGUYÊN CONNECTOR LINES NHƯNG LOẠI BỎ HOVER EFFECT */
+.reply-list {
+    position: relative;
+    padding-left: 45px;
+    margin-top: 8px;
+}
+
+/* Đường dọc chính - CỐ ĐỊNH */
+.reply-list::before {
+    content: "";
+    position: absolute;
+    left: 20px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: #e0e0e0;
+    z-index: 1;
+    pointer-events: none;
+    display: block !important;
+}
+
+/* Đường kẻ ngang cho avatar - CỐ ĐỊNH */
+.reply-list .comment-avatar::before {
+    content: "";
+    position: absolute;
+    left: -25px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 1px;
+    background: #e0e0e0;
+    z-index: 1;
+    pointer-events: none;
+    display: block !important;
+}
+
+/* TẮT MỌI INTERACTION VỚI ĐƯỜNG KẺ */
+.reply-list::before,
+.reply-list .comment-avatar::before {
+    pointer-events: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -moz-user-select: none !important;
+    -ms-user-select: none !important;
+}
+
+/* ĐẢM BẢO COMMENT ITEM KHÔNG THAY ĐỔI KÍCH THƯỚC */
+.comment-item {
+    min-height: 50px !important;
+    height: auto !important;
+    overflow: visible !important;
+    will-change: auto !important;
+    contain: layout style paint !important;
+}
+
+/* CHỈ CHO PHÉP HOVER TRÊN CÁC PHẦN TỬ CỤ THỂ */
+.comment-item:hover .comment-name {
+    text-decoration: underline !important;
+}
+
+.comment-item:hover .comment-avatar {
+    opacity: 0.9 !important;
+}
+
+.comment-item:hover .comment-menu-btn {
+    opacity: 1 !important;
+}
+
+/* ĐẢM BẢO REPLY BOX KHÔNG BỊ ẢNH HƯỞNG */
+.reply-box,
+.reply-input-wrapper,
+.reply-buttons-container {
+    pointer-events: auto !important;
+}
+
+/* LOẠI BỎ TẤT CẢ TRANSFORM KHÔNG CẦN THIẾT */
+.comment-item,
+.comment-bubble,
+.comment-footer,
+.comment-avatar,
+.reply-box,
+.reply-list,
+.reply-level,
+.comment-body {
+    transform: none !important;
+}
+
+/* CỐ ĐỊNH LAYOUT - KHÔNG BAO GIỜ GIẬT */
+.comment-item,
+.reply-level,
+.reply-list .comment-item {
+    position: relative !important;
+    margin: 8px 0 !important;
+    padding: 0 !important;
+    background: none !important;
+}
+
+/* RESPONSIVE FIX */
+@media (max-width: 768px) {
+    .reply-list {
+        padding-left: 35px;
+    }
+    
+    .reply-list::before {
+        left: 15px;
+    }
+    
+    .reply-list .comment-avatar::before {
+        left: -20px;
+        width: 15px;
+    }
+}
+/* ===== COMMENT EDIT SIMPLE STYLES ===== */
+
+/* Edit box (giống comment box) */
+.comment-edit-box {
+    margin: 8px 0;
+    padding: 0;
+    background: transparent;
+    border-radius: 0;
+    position: relative;
+}
+
+/* Input wrapper (giống comment input) */
+.comment-edit-input-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    position: relative !important;
+    width: 100% !important;
+    background: #f0f2f5 !important;
+    border-radius: 20px !important;
+    border: 1px solid transparent !important;
+    min-height: 36px !important;
+    max-height: 120px !important;
+    padding-right: 70px !important;
+    transition: all 0.2s !important;
+    box-sizing: border-box !important;
+}
+
+/* Textarea */
+.comment-edit-input {
+    flex: 1 !important;
+    min-height: 36px !important;
+    max-height: 120px !important;
+    padding: 8px 12px !important;
+    background: transparent !important;
+    border: none !important;
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+    outline: none !important;
+    overflow-y: auto !important;
+    resize: none !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    font-family: inherit !important;
+}
+
+/* Buttons container */
+.comment-edit-buttons {
+    position: absolute !important;
+    right: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    z-index: 10 !important;
+    height: 28px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* Nút thêm ảnh */
+.comment-edit-add-image {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    color: #65676b !important;
+    cursor: pointer !important;
+    border-radius: 50% !important;
+    transition: all 0.2s !important;
+}
+
+.comment-edit-add-image:hover {
+    background: rgba(0,0,0,0.05) !important;
+    color: #1877f2 !important;
+}
+
+/* Nút lưu */
+.comment-edit-send {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    min-height: 28px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    color: #bcc0c4 !important;
+    cursor: default !important;
+    border-radius: 50% !important;
+    transition: all 0.2s !important;
+}
+
+.comment-edit-send.active {
+    background: #1877f2 !important;
+    color: white !important;
+    cursor: pointer !important;
+    pointer-events: auto !important;
+}
+
+/* Khi có nội dung thì nút lưu active */
+.comment-edit-input:not(:empty) ~ .comment-edit-buttons .comment-edit-send {
+    background: #1877f2 !important;
+    color: white !important;
+    cursor: pointer !important;
+}
+
+/* Preview container */
+.comment-edit-preview-container {
+    margin-top: 8px;
+    margin-left: 0;
+    display: inline-block;
+}
+
+/* Preview item */
+.comment-edit-preview {
+    position: relative;
+    display: inline-block;
+    margin-right: 8px;
+    margin-top: 4px;
+}
+
+.comment-edit-preview img {
+    width: 80px;
+    height: 80px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 2px solid #e4e6eb;
+    cursor: pointer;
+}
+
+.comment-edit-preview img:hover {
+    border-color: #1877f2;
+}
+
+/* Nút xóa ảnh */
+.remove-edit-image {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 22px;
+    height: 22px;
+    background: #ff4444;
+    color: white;
+    border: 2px solid white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    transition: all 0.2s;
+    padding: 0;
+}
+
+.remove-edit-image:hover {
+    background: #cc0000;
+    transform: scale(1.1);
+}
+
+/* Simple controls */
+.comment-edit-controls-simple {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+    margin-left: 45px;
+}
+
+.cancel-edit-btn {
+    padding: 6px 16px;
+    background: #e4e6eb;
+    color: #050505;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.cancel-edit-btn:hover {
+    background: #d8dadf;
+}
+
+.edit-tips {
+    font-size: 12px;
+    color: #65676b;
+    font-style: italic;
+}
+
+/* Focus state */
+.comment-edit-input-wrapper:focus-within {
+    background: white !important;
+    border-color: #1877f2 !important;
+    box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.1) !important;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .comment-edit-input-wrapper {
+        padding-right: 60px !important;
+    }
+    
+    .comment-edit-add-image,
+    .comment-edit-send {
+        width: 26px !important;
+        height: 26px !important;
+    }
+    
+    .comment-edit-preview img {
+        width: 70px;
+        height: 70px;
+    }
+    
+    .comment-edit-controls-simple {
+        margin-left: 35px;
     }
 }

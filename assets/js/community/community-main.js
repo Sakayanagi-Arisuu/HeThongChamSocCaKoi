@@ -63,6 +63,17 @@ function getSafeAvatarURL(avatarPath) {
 if (typeof window !== 'undefined' && window.CURRENT_USER_AVATAR) {
     window.CURRENT_USER_AVATAR = getSafeAvatarURL(window.CURRENT_USER_AVATAR);
 }
+const REACTION_TOOLTIP_MAP = {
+    like: "Thích",
+    love: "Yêu thích",
+    care: "Thương thương",
+    haha: "Haha",
+    wow: "Wow",
+    sad: "Buồn",
+    angry: "Tức giận"
+};
+
+// ===== GET POST ACTIONS HTML =====
 function getPostActionsHtml(post, userReact, reactIcon, reactColor, reactLabel) {
     const postId = post.PostID;
     const user = post.user || {};
@@ -85,7 +96,13 @@ function getPostActionsHtml(post, userReact, reactIcon, reactColor, reactLabel) 
                 </button>
                 <div class="reaction-picker" id="react-picker-${postId}">
                 ${["like","love","care","haha","wow","sad","angry"]
-                    .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${postId}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                    .map(t => `
+                    <div class="emoji-wrapper" data-type="${t}">
+                        <button class="reaction-emoji ${t}" onclick="chooseReaction(${postId}, '${t}')">
+                            <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                        </button>
+                        <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                    </div>`).join("")}
                 </div>
             </div>
             <button class="post-action-btn" onclick="toggleComments(${postId})">
@@ -115,7 +132,13 @@ function getPostActionsHtml(post, userReact, reactIcon, reactColor, reactLabel) 
                 </button>
                 <div class="reaction-picker" id="react-picker-${postId}">
                 ${["like","love","care","haha","wow","sad","angry"]
-                    .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${postId}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                    .map(t => `
+                    <div class="emoji-wrapper" data-type="${t}">
+                        <button class="reaction-emoji ${t}" onclick="chooseReaction(${postId}, '${t}')">
+                            <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                        </button>
+                        <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                    </div>`).join("")}
                 </div>
             </div>
             <button class="post-action-btn" onclick="toggleComments(${postId})">
@@ -148,8 +171,14 @@ function getPostActionsHtml(post, userReact, reactIcon, reactColor, reactLabel) 
                     <span style="color:${reactColor}; font-weight:600">${reactLabel}</span>
                 </button>
                 <div class="reaction-picker" id="react-picker-${postId}">
-                ${["like","love","care","haha","wow","sad","angry"]
-                    .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${postId}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                    ${["like","love","care","haha","wow","sad","angry"]
+                        .map(t => `
+                        <div class="emoji-wrapper" data-type="${t}">
+                            <button class="reaction-emoji ${t}" onclick="chooseReaction(${postId}, '${t}')">
+                                <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                            </button>
+                            <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                        </div>`).join("")}
                 </div>
             </div>
             <button class="post-action-btn" onclick="toggleComments(${postId})">
@@ -169,9 +198,63 @@ function getPostActionsHtml(post, userReact, reactIcon, reactColor, reactLabel) 
     }
 }
 let tooltipTimeout = null;
+/* ========== TOUCH SUPPORT FOR REACTION PICKER ========== */
+function initReactionPickerTouchSupport() {
+    document.addEventListener('touchstart', function(e) {
+        const emojiWrapper = e.target.closest('.emoji-wrapper');
+        if (emojiWrapper) {
+            // Xóa active class từ các wrapper khác
+            document.querySelectorAll('.emoji-wrapper.active-touch').forEach(wrapper => {
+                wrapper.classList.remove('active-touch');
+            });
+            
+            // Thêm active class cho wrapper hiện tại
+            emojiWrapper.classList.add('active-touch');
+            
+            // Ẩn tooltip sau 2 giây
+            setTimeout(() => {
+                emojiWrapper.classList.remove('active-touch');
+            }, 2000);
+        }
+    });
+    
+    // Touch để mở picker
+    document.addEventListener('touchstart', function(e) {
+        if (e.target.closest('.post-action-btn') && e.target.closest('.reaction-main-wrap')) {
+            const btn = e.target.closest('.post-action-btn');
+            const postId = btn.closest('.community-post').dataset.postId;
+            
+            // Đóng tất cả picker khác
+            document.querySelectorAll('.reaction-picker.show').forEach(picker => {
+                picker.classList.remove('show');
+            });
+            
+            // Mở picker hiện tại
+            const picker = document.getElementById(`react-picker-${postId}`);
+            if (picker) {
+                picker.classList.add('show');
+            }
+        }
+    });
+    
+    // Đóng picker khi touch ra ngoài
+    document.addEventListener('touchstart', function(e) {
+        if (!e.target.closest('.reaction-picker') && !e.target.closest('.reaction-main-wrap')) {
+            document.querySelectorAll('.reaction-picker.show').forEach(picker => {
+                picker.classList.remove('show');
+            });
+            
+            document.querySelectorAll('.emoji-wrapper.active-touch').forEach(wrapper => {
+                wrapper.classList.remove('active-touch');
+            });
+        }
+    });
+}
 
-// Lưu cache comment mỗi post để đổi filter không cần gọi API lại
-// commentStore[postId] = [list comment]
+// Khởi tạo touch support
+if ('ontouchstart' in window) {
+    document.addEventListener('DOMContentLoaded', initReactionPickerTouchSupport);
+}
 const commentStore = {};
 
 /* ========= Utils ========= */
@@ -199,13 +282,6 @@ document.addEventListener("DOMContentLoaded", () => {
         postInput.placeholder = `${window.CURRENT_USERNAME}, bạn đang nghĩ gì?`;
     }
 
-    // // Khởi tạo thông báo - CHỈ KHI CÓ NÚT THÔNG BÁO
-    // const notifyBtn = document.getElementById("community-notify-btn");
-    // if (notifyBtn) {
-    //     initNotifications();
-    // }
-
-    // Tab feed - CHỈ KHI CÓ TAB
     const tabButtons = document.querySelectorAll(".feed-tab-btn");
     if (tabButtons.length > 0) {
         tabButtons.forEach((btn) => {
@@ -528,8 +604,21 @@ async function loadCommunityFeed(page = 1, scope = COMMUNITY_SCOPE) {
     const feed = document.getElementById("community-feed");
     if (!feed) return;
     
-    feed.innerHTML = `<p class="feed-loading">Đang tải bài viết...</p>`;
-
+    // Reset infinite scroll
+    resetInfiniteScroll();
+    
+    // Nếu là tải trang đầu tiên, hiển thị loading
+    if (page === 1) {
+        feed.innerHTML = `<div class="feed-loading">
+            <div class="loading-spinner">
+                <div class="spinner-circle"></div>
+                <div class="spinner-circle"></div>
+                <div class="spinner-circle"></div>
+            </div>
+            <p>Đang tải bài viết...</p>
+        </div>`;
+    }
+    
     try {
         // ⭐ THÊM TIMESTAMP ĐỂ TRÁNH CACHE
         const timestamp = new Date().getTime();
@@ -540,24 +629,309 @@ async function loadCommunityFeed(page = 1, scope = COMMUNITY_SCOPE) {
         if (data.error) throw new Error(data.error);
 
         const posts = data.posts || [];
-        if (!posts.length) {
-            feed.innerHTML = `<div class="empty-feed">
-                <svg width="80" height="64" viewBox="0 0 24 24"><path fill="#cfd8dc" d="M5 20h14a2 2 0 0 0 2-2v-7h-4l-2-3H9L7 11H3v7a2 2 0 0 0 2 2"/></svg>
-                <h3>Chưa có bài viết nào.</h3>
-                <p>Hãy là người đầu tiên chia sẻ câu chuyện về hồ Koi của bạn!</p>
-            </div>`;
-            return;
+        
+        if (page === 1) {
+            if (!posts.length) {
+                feed.innerHTML = `<div class="empty-feed">
+                    <svg width="80" height="64" viewBox="0 0 24 24"><path fill="#cfd8dc" d="M5 20h14a2 2 0 0 0 2-2v-7h-4l-2-3H9L7 11H3v7a2 2 0 0 0 2 2"/></svg>
+                    <h3>Chưa có bài viết nào.</h3>
+                    <p>Hãy là người đầu tiên chia sẻ câu chuyện về hồ Koi của bạn!</p>
+                </div>`;
+                return;
+            }
+
+            feed.innerHTML = posts.map(renderPostCard).join("");
+        } else {
+            // Nếu không phải trang đầu, thêm vào cuối
+            feed.innerHTML += posts.map(renderPostCard).join("");
         }
-
-        feed.innerHTML = posts.map(renderPostCard).join("");
-        window._communityPosts = {};
+        
+        // Cập nhật global posts data
+        window._communityPosts = window._communityPosts || {};
         posts.forEach(p => window._communityPosts[p.PostID] = p);
-
+        
+        // Cập nhật phân trang
+        currentPage = page;
+        const totalPosts = data.total_posts || 0;
+        const loadedPosts = document.querySelectorAll('.community-post').length;
+        
+        if (loadedPosts >= totalPosts) {
+            hasMorePosts = false;
+        } else {
+            hasMorePosts = true;
+        }
+        
+        // Khởi tạo lại các tính năng
+        setTimeout(() => {
+            if (window.CURRENT_USER_ROLE === 'Admin') {
+                initPinFeatures();
+            }
+            classifyPostByUserRole();
+            addEventListenersToNewPosts();
+            
+            // Kích hoạt infinite scroll sau khi tải xong
+            if (page === 1) {
+                setupInfiniteScroll();
+            }
+        }, 100);
+        
     } catch (e) {
-        feed.innerHTML = `<p class="feed-error">Lỗi tải dữ liệu: ${escapeHtml(e.message)}</p>`;
+        console.error('Lỗi tải feed:', e);
+        
+        if (page === 1) {
+            feed.innerHTML = `<div class="feed-error">
+                <span class="material-icons">error</span>
+                <h3>Lỗi tải dữ liệu</h3>
+                <p>${escapeHtml(e.message)}</p>
+                <button onclick="retryLoadFeed()" class="retry-btn">
+                    <span class="material-icons">refresh</span>
+                    Thử lại
+                </button>
+            </div>`;
+        }
     }
 }
+// Hàm thiết lập infinite scroll
+function setupInfiniteScroll() {
+    // Xóa event listener cũ nếu có
+    window.removeEventListener('scroll', handleScroll);
+    window.removeEventListener('touchmove', handleScroll);
+    
+    // Thêm event listener mới
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('touchmove', handleScroll, { passive: true });
+    
+    // Thêm event listener cho resize để xử lý responsive
+    window.addEventListener('resize', handleScroll);
+    
+    console.log('✅ Infinite scroll đã được kích hoạt');
+}
 
+// Hàm tắt infinite scroll (khi cần)
+function disableInfiniteScroll() {
+    window.removeEventListener('scroll', handleScroll);
+    window.removeEventListener('touchmove', handleScroll);
+    window.removeEventListener('resize', handleScroll);
+    
+    if (scrollDebounceTimer) {
+        clearTimeout(scrollDebounceTimer);
+    }
+    
+    console.log('❌ Infinite scroll đã bị tắt');
+}
+// Thêm CSS cho infinite scroll
+const infiniteScrollCSS = `
+    /* Loading spinner */
+    .loading-spinner {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+        margin: 20px 0;
+    }
+    
+    .spinner-circle {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background-color: #1877f2;
+        animation: bounce 1.4s infinite ease-in-out both;
+    }
+    
+    .spinner-circle:nth-child(1) {
+        animation-delay: -0.32s;
+    }
+    
+    .spinner-circle:nth-child(2) {
+        animation-delay: -0.16s;
+    }
+    
+    @keyframes bounce {
+        0%, 80%, 100% {
+            transform: scale(0);
+            opacity: 0.5;
+        }
+        40% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+    
+    /* Feed loading */
+    .feed-loading {
+        text-align: center;
+        padding: 40px 20px;
+        color: #65676b;
+    }
+    
+    .feed-loading .loading-spinner {
+        margin-bottom: 15px;
+    }
+    
+    /* Infinite scroll loading */
+    .infinite-scroll-loading {
+        text-align: center;
+        padding: 30px 20px;
+        color: #65676b;
+        margin: 10px 0;
+    }
+    
+    /* No more posts */
+    .no-more-posts {
+        text-align: center;
+        padding: 30px 20px;
+        color: #65676b;
+        border-top: 1px solid #e4e6eb;
+        margin: 20px 0;
+    }
+    
+    .no-more-content {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .no-more-content .material-icons {
+        font-size: 32px;
+        color: #42b72a;
+    }
+    
+    /* Load more error */
+    .load-more-error {
+        text-align: center;
+        padding: 30px 20px;
+        color: #f44336;
+        border: 1px solid #ffcdd2;
+        border-radius: 8px;
+        margin: 20px;
+        background: #ffebee;
+    }
+    
+    .retry-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: #1877f2;
+        color: white;
+        border: none;
+        padding: 8px 16px;
+        border-radius: 6px;
+        margin-top: 10px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: background 0.2s;
+    }
+    
+    .retry-btn:hover {
+        background: #166fe5;
+    }
+    
+    /* Feed error */
+    .feed-error {
+        text-align: center;
+        padding: 40px 20px;
+        color: #f44336;
+    }
+    
+    .feed-error .material-icons {
+        font-size: 48px;
+        margin-bottom: 15px;
+        color: #f44336;
+    }
+    
+    /* Empty feed */
+    .empty-feed {
+        text-align: center;
+        padding: 60px 20px;
+        color: #65676b;
+    }
+    
+    .empty-feed svg {
+        margin-bottom: 20px;
+        opacity: 0.6;
+    }
+    
+    /* Smooth transitions */
+    .community-post {
+        transition: opacity 0.3s ease;
+    }
+    
+    .community-post.loading {
+        opacity: 0.5;
+    }
+    
+    /* Responsive */
+    @media (max-width: 768px) {
+        .infinite-scroll-loading,
+        .no-more-posts,
+        .load-more-error {
+            padding: 20px 15px;
+            margin: 10px 15px;
+        }
+        
+        .spinner-circle {
+            width: 10px;
+            height: 10px;
+        }
+    }
+`;
+
+// Thêm CSS vào head
+if (!document.getElementById('infinite-scroll-css')) {
+    const style = document.createElement('style');
+    style.id = 'infinite-scroll-css';
+    style.textContent = infiniteScrollCSS;
+    document.head.appendChild(style);
+}
+/* ========= Khởi động ========= */
+document.addEventListener("DOMContentLoaded", () => {
+    // Thiết lập placeholder cho input khi người dùng đã đăng nhập
+    const postInput = document.getElementById("community-content");
+    if (postInput && window.CURRENT_USERNAME) {
+        postInput.placeholder = `${window.CURRENT_USERNAME}, bạn đang nghĩ gì?`;
+    }
+
+    const tabButtons = document.querySelectorAll(".feed-tab-btn");
+    if (tabButtons.length > 0) {
+        tabButtons.forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const scope = btn.dataset.scope || "all";
+                // Đổi tab hoạt động
+                document.querySelectorAll(".feed-tab-btn").forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+                
+                // Reset và tải feed mới
+                resetInfiniteScroll();
+                loadCommunityFeed(1, scope);
+            });
+        });
+    }
+
+    // ⭐ QUAN TRỌNG: Load feed ban đầu - CHỈ KHI CÓ FEED
+    const feed = document.getElementById("community-feed");
+    if (feed) {
+        loadCommunityFeed();
+        
+        // Tự động kích hoạt infinite scroll sau 1 giây
+        setTimeout(() => {
+            setupInfiniteScroll();
+        }, 1000);
+    }
+    
+    // Thêm event listener cho việc reset infinite scroll khi quay lại trang
+    window.addEventListener('pageshow', function(event) {
+        if (event.persisted) {
+            // Nếu trang được tải từ cache, reset infinite scroll
+            resetInfiniteScroll();
+            setupInfiniteScroll();
+        }
+    });
+});
+// Hàm thử lại khi tải feed lỗi
+function retryLoadFeed() {
+    loadCommunityFeed(1, COMMUNITY_SCOPE);
+}
 function renderReactionIcons(summary, postId) {
     if (!summary || Object.keys(summary).length === 0) return "";
 
@@ -780,6 +1154,9 @@ async function loadFbReactionTab(postId, type) {
             };
 
             const reactIcon = iconMap[u.Type] || iconMap.like;
+            
+            // 🟢 QUAN TRỌNG: Kiểm tra nếu là chính người dùng hiện tại thì ẩn nút Theo dõi
+            const isCurrentUser = u.UserID == window.CURRENT_USER_ID;
 
             return `
                 <div class="fb-user-item">
@@ -799,12 +1176,18 @@ async function loadFbReactionTab(postId, type) {
                     <span class="fb-user-name">${escapeHtml(name)}</span>
                     </div>
 
+                    ${!isCurrentUser ? `
                     <button class="follow-btn ${u.IsFollowing ? 'following' : ''}"
                         id="follow-btn-${u.UserID}"
                         data-user-follow="${u.UserID}"
                         onclick="event.stopPropagation(); toggleFollowInPopup(${u.UserID})">
-                    ${u.IsFollowing ? 'Đang theo dõi' : 'Theo dõi'}
+                        ${u.IsFollowing ? 'Đang theo dõi' : 'Theo dõi'}
                     </button>
+                    ` : `
+                    <div class="current-user-badge" style="color: #666; font-size: 12px; padding: 5px 10px;">
+                        Bạn
+                    </div>
+                    `}
                 </div>`;
         })
         .join("");
@@ -823,6 +1206,7 @@ function renderPostMediaLayout(media, postId) {
     if (count === 0) return "";
     
     console.log(`🎨 Rendering ${count} media for post ${postId}`);
+    console.log('Media data:', media); // Thêm log này để debug
 
     function itemHTML(m, index, isLast = false, remaining = 0) {
         const isVideo = m.MediaType === "video";
@@ -851,14 +1235,29 @@ function renderPostMediaLayout(media, postId) {
     }
 
     // Layout theo số lượng
-    if (count === 1) return `<div class="post-media-grid grid-1">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
-    if (count === 2) return `<div class="post-media-grid grid-2">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
-    if (count === 3) return `<div class="post-media-grid grid-3">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
-    if (count === 4) return `<div class="post-media-grid grid-4">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
+    if (count === 1) {
+        console.log('✅ Rendering SINGLE image layout');
+        return `<div class="post-media-grid grid-1">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
+    }
     
-    // 🟢 FIX: Layout cho 5 ảnh - Facebook style
+    if (count === 2) {
+        console.log('✅ Rendering 2 images layout');
+        return `<div class="post-media-grid grid-2">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
+    }
+    
+    if (count === 3) {
+        console.log('✅ Rendering 3 images layout');
+        return `<div class="post-media-grid grid-3">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
+    }
+    
+    if (count === 4) {
+        console.log('✅ Rendering 4 images layout');
+        return `<div class="post-media-grid grid-4">${media.map((m, i) => itemHTML(m, i)).join('')}</div>`;
+    }
+    
     // Layout cho 5 ảnh - Facebook style
     if (count === 5) {
+        console.log('✅ Rendering 5 images layout');
         let html = `<div class="post-media-grid grid-5">`;
         
         for (let i = 0; i < 5; i++) {
@@ -898,6 +1297,7 @@ function renderPostMediaLayout(media, postId) {
 
     // Layout 6+ ảnh - Facebook style
     if (count >= 6) {
+        console.log(`✅ Rendering ${count} images layout (6+)`);
         let html = `<div class="post-media-grid grid-many">`;
         
         const displayCount = Math.min(count, 6);
@@ -943,8 +1343,10 @@ function renderPostMediaLayout(media, postId) {
         return html;
     }
     
+    console.log('❌ No layout matched for count:', count);
     return "";
 }
+// ===== RENDER POST CARD (FULL FUNCTION WITH TOOLTIP FIX) =====
 function renderPostCard(post) {
     const user = post.user || {};
     
@@ -961,6 +1363,13 @@ function renderPostCard(post) {
     const isCurrentUserPost = user.UserID == window.CURRENT_USER_ID;
     const isPostByAdmin = user.Role && user.Role.toString().toLowerCase().trim() === 'admin';
     const isPinned = post.IsPinned || post.is_pinned || false;
+    
+    // 🟢 THÊM: Kiểm tra trạng thái theo dõi
+    const isFollowing = (post.isFollowing === true) || 
+                    (user.IsFollowing === true) || 
+                    (user.IsFollowing === 1) || 
+                    (user.IsFollowing === "1") || 
+                    false;
     
     const isOriginalDeleted = post.is_original_deleted === 1 || 
                             post.is_original_deleted === true ||
@@ -1060,6 +1469,19 @@ function renderPostCard(post) {
             }
         }
         
+        // 🟢 THÊM: Nút theo dõi cho người chia sẻ (chỉ khi không phải chính mình)
+        let sharerFollowButtonHtml = '';
+        if (!isSharerCurrentUser) {
+            sharerFollowButtonHtml = `
+                <button class="follow-header-btn ${sharer.IsFollowing ? 'following' : ''}" 
+                        onclick="toggleFollow(${sharer.UserID})"
+                        data-user-id="${sharer.UserID}"
+                        style="margin-left: auto; margin-right: 10px; padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 600;">
+                    ${sharer.IsFollowing ? 'Đang theo dõi' : 'Theo dõi'}
+                </button>
+            `;
+        }
+        
         // 🟢 QUAN TRỌNG: HIỂN THỊ NẾU BÀI GỐC ĐÃ BỊ XÓA
         if (isOriginalDeleted) {
             console.log("📌 Rendering DELETED original shared post:", post.PostID);
@@ -1094,7 +1516,13 @@ function renderPostCard(post) {
                         </button>
                         <div class="reaction-picker" id="react-picker-${post.PostID}">
                             ${["like","love","care","haha","wow","sad","angry"]
-                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                            .map(t => `
+                            <div class="emoji-wrapper" data-type="${t}">
+                                <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                                    <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                                </button>
+                                <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                            </div>`).join("")}
                         </div>
                     </div>
                     <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1118,7 +1546,13 @@ function renderPostCard(post) {
                         </button>
                         <div class="reaction-picker" id="react-picker-${post.PostID}">
                             ${["like","love","care","haha","wow","sad","angry"]
-                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                            .map(t => `
+                            <div class="emoji-wrapper" data-type="${t}">
+                                <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                                    <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                                </button>
+                                <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                            </div>`).join("")}
                         </div>
                     </div>
                     <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1146,7 +1580,13 @@ function renderPostCard(post) {
                         </button>
                         <div class="reaction-picker" id="react-picker-${post.PostID}">
                             ${["like","love","care","haha","wow","sad","angry"]
-                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                            .map(t => `
+                            <div class="emoji-wrapper" data-type="${t}">
+                                <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                                    <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                                </button>
+                                <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                            </div>`).join("")}
                         </div>
                     </div>
                     <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1243,6 +1683,8 @@ function renderPostCard(post) {
                 </div>
                 <div class="post-time">${escapeHtml(shareTime)}</div>
                 </div>
+
+                ${sharerFollowButtonHtml} <!-- 🟢 THÊM NÚT THEO DÕI VÀO ĐÂY -->
 
                 ${menuHtml}
                 
@@ -1390,6 +1832,19 @@ function renderPostCard(post) {
                 }
             }
             
+            // 🟢 THÊM: Nút theo dõi cho người chia sẻ
+            let sharerFollowButtonHtml = '';
+            if (!isSharerCurrentUser) {
+                sharerFollowButtonHtml = `
+                    <button class="follow-header-btn ${sharer.IsFollowing ? 'following' : ''}" 
+                            onclick="toggleFollow(${sharer.UserID})"
+                            data-user-id="${sharer.UserID}"
+                            style="margin-left: auto; margin-right: 10px; padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 600;">
+                        ${sharer.IsFollowing ? 'Đang theo dõi' : 'Theo dõi'}
+                    </button>
+                `;
+            }
+            
             // Tạo HTML cho nút actions
             let actionsHtml = '';
             let actionsClass = '';
@@ -1410,7 +1865,13 @@ function renderPostCard(post) {
                         </button>
                         <div class="reaction-picker" id="react-picker-${post.PostID}">
                             ${["like","love","care","haha","wow","sad","angry"]
-                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                            .map(t => `
+                            <div class="emoji-wrapper" data-type="${t}">
+                                <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                                    <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                                </button>
+                                <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                            </div>`).join("")}
                         </div>
                     </div>
                     <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1436,7 +1897,13 @@ function renderPostCard(post) {
                         </button>
                         <div class="reaction-picker" id="react-picker-${post.PostID}">
                             ${["like","love","care","haha","wow","sad","angry"]
-                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                            .map(t => `
+                            <div class="emoji-wrapper" data-type="${t}">
+                                <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                                    <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                                </button>
+                                <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                            </div>`).join("")}
                         </div>
                     </div>
                     <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1466,7 +1933,13 @@ function renderPostCard(post) {
                         </button>
                         <div class="reaction-picker" id="react-picker-${post.PostID}">
                             ${["like","love","care","haha","wow","sad","angry"]
-                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                            .map(t => `
+                            <div class="emoji-wrapper" data-type="${t}">
+                                <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                                    <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                                </button>
+                                <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                            </div>`).join("")}
                         </div>
                     </div>
                     <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1492,7 +1965,13 @@ function renderPostCard(post) {
                         </button>
                         <div class="reaction-picker" id="react-picker-${post.PostID}">
                             ${["like","love","care","haha","wow","sad","angry"]
-                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                            .map(t => `
+                            <div class="emoji-wrapper" data-type="${t}">
+                                <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                                    <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                                </button>
+                                <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                            </div>`).join("")}
                         </div>
                     </div>
                     <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1518,7 +1997,13 @@ function renderPostCard(post) {
                         </button>
                         <div class="reaction-picker" id="react-picker-${post.PostID}">
                             ${["like","love","care","haha","wow","sad","angry"]
-                            .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                            .map(t => `
+                            <div class="emoji-wrapper" data-type="${t}">
+                                <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                                    <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                                </button>
+                                <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                            </div>`).join("")}
                         </div>
                     </div>
                     <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1678,6 +2163,8 @@ function renderPostCard(post) {
                 <div class="post-time">${escapeHtml(shareTime)}</div>
                 </div>
 
+                ${sharerFollowButtonHtml} <!-- 🟢 THÊM NÚT THEO DÕI VÀO ĐÂY -->
+
                 ${menuHtml}
                 
                 ${currentUserIsAdmin ? `
@@ -1795,6 +2282,19 @@ function renderPostCard(post) {
         : `${BASE_URL}/assets/images/like-outline.png`;
     let reactColor = userReact ? reactColorMapLocal[userReact] : "#6b6b6b";
 
+    // 🟢 THÊM: Nút theo dõi cho bài viết bình thường (chỉ khi không phải chính mình)
+    let followButtonHtml = '';
+    if (!isCurrentUserPost) {
+        followButtonHtml = `
+            <button class="follow-header-btn ${isFollowing ? 'following' : ''}" 
+                    onclick="toggleFollow(${user.UserID})"
+                    data-user-id="${user.UserID}"
+                    style="margin-left: auto; margin-right: 10px; padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 600;">
+                ${isFollowing ? 'Đang theo dõi' : 'Theo dõi'}
+            </button>
+        `;
+    }
+
     // Tạo HTML cho nút actions - BÀI BÌNH THƯỜNG
     let actionsHtml = '';
     let actionsClass = '';
@@ -1815,7 +2315,13 @@ function renderPostCard(post) {
                 </button>
                 <div class="reaction-picker" id="react-picker-${post.PostID}">
                 ${["like","love","care","haha","wow","sad","angry"]
-                    .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                    .map(t => `
+                    <div class="emoji-wrapper" data-type="${t}">
+                        <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                            <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                        </button>
+                        <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                    </div>`).join("")}
                 </div>
             </div>
             <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1841,7 +2347,13 @@ function renderPostCard(post) {
                 </button>
                 <div class="reaction-picker" id="react-picker-${post.PostID}">
                 ${["like","love","care","haha","wow","sad","angry"]
-                    .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                    .map(t => `
+                    <div class="emoji-wrapper" data-type="${t}">
+                        <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                            <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                        </button>
+                        <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                    </div>`).join("")}
                 </div>
             </div>
             <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1871,7 +2383,13 @@ function renderPostCard(post) {
                 </button>
                 <div class="reaction-picker" id="react-picker-${post.PostID}">
                 ${["like","love","care","haha","wow","sad","angry"]
-                    .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                    .map(t => `
+                    <div class="emoji-wrapper" data-type="${t}">
+                        <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                            <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                        </button>
+                        <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                    </div>`).join("")}
                 </div>
             </div>
             <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1897,7 +2415,13 @@ function renderPostCard(post) {
                 </button>
                 <div class="reaction-picker" id="react-picker-${post.PostID}">
                 ${["like","love","care","haha","wow","sad","angry"]
-                    .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                    .map(t => `
+                    <div class="emoji-wrapper" data-type="${t}">
+                        <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                            <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                        </button>
+                        <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                    </div>`).join("")}
                 </div>
             </div>
             <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1923,7 +2447,13 @@ function renderPostCard(post) {
                 </button>
                 <div class="reaction-picker" id="react-picker-${post.PostID}">
                 ${["like","love","care","haha","wow","sad","angry"]
-                    .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                    .map(t => `
+                    <div class="emoji-wrapper" data-type="${t}">
+                        <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                            <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                        </button>
+                        <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                    </div>`).join("")}
                 </div>
             </div>
             <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -1953,7 +2483,13 @@ function renderPostCard(post) {
                 </button>
                 <div class="reaction-picker" id="react-picker-${post.PostID}">
                 ${["like","love","care","haha","wow","sad","angry"]
-                    .map(t => `<button class="reaction-emoji" onclick="chooseReaction(${post.PostID}, '${t}')"><img src="${BASE_URL}/assets/images/${t}.png"></button>`).join("")}
+                    .map(t => `
+                    <div class="emoji-wrapper" data-type="${t}">
+                        <button class="reaction-emoji ${t}" onclick="chooseReaction(${post.PostID}, '${t}')">
+                            <img src="${BASE_URL}/assets/images/${t}.png" alt="${t}">
+                        </button>
+                        <div class="emoji-tooltip">${REACTION_TOOLTIP_MAP[t] || t}</div>
+                    </div>`).join("")}
                 </div>
             </div>
             <button class="post-action-btn" onclick="toggleComments(${post.PostID})">
@@ -2115,6 +2651,8 @@ function renderPostCard(post) {
         </div>
         <div class="post-time">${escapeHtml(created)}</div>
         </div>
+
+        ${followButtonHtml} <!-- 🟢 THÊM NÚT THEO DÕI VÀO ĐÂY -->
 
         ${menuHtml}
         
@@ -2621,51 +3159,486 @@ function closeShareModal() {
     if (modal) modal.remove();
     document.body.style.overflow = "";
 }
-
 async function submitShare(postId) {
     const content = document.getElementById("share-content").value.trim();
     const privacy = document.getElementById("share-privacy").value;
+
+    // Hiển thị loading
+    const submitBtn = document.querySelector('.share-footer .btn-primary');
+    const originalText = submitBtn ? submitBtn.textContent : '';
+    
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="material-icons">hourglass_empty</span> Đang chia sẻ...';
+    }
 
     try {
         const res = await fetch(`${BASE_URL}/backend/api/community/share/create.php`, {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
             body: `post_id=${encodeURIComponent(postId)}&content=${encodeURIComponent(content)}&privacy=${encodeURIComponent(privacy)}`,
-            credentials: "include" // 🟢 THÊM DÒNG NÀY
+            credentials: "include"
         });
 
         const data = await res.json();
         if (!data.success) throw new Error(data.error || "Không thể chia sẻ bài viết.");
 
         closeShareModal();
-        alert("✅ Đã chia sẻ bài viết thành công!");
-        loadCommunityFeed(1, COMMUNITY_SCOPE);
+        
+        // 🟢 THÔNG BÁO ĐẸP HƠN
+        showSuccessNotification("✅ Bài viết đã được chia sẻ thành công!");
+        
+        // Reload feed sau 1 giây
+        setTimeout(() => {
+            loadCommunityFeed(1, COMMUNITY_SCOPE);
+        }, 1000);
+        
     } catch (err) {
-        alert("Lỗi: " + err.message);
+        console.error("Lỗi chia sẻ:", err);
+        showErrorNotification("❌ Lỗi: " + err.message);
+        
+    } finally {
+        // Khôi phục nút
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalText || 'Chia sẻ ngay';
+        }
+    }
+}
+/* ========= NOTIFICATION SYSTEM ========= */
+function showSuccessNotification(message) {
+    showNotification(message, 'success');
+}
+
+function showErrorNotification(message) {
+    showNotification(message, 'error');
+}
+
+function showInfoNotification(message) {
+    showNotification(message, 'info');
+}
+
+function showNotification(message, type = 'info') {
+    // Xóa thông báo cũ nếu có
+    const oldNotification = document.getElementById('custom-notification');
+    if (oldNotification) oldNotification.remove();
+    
+    // Tạo thông báo mới
+    const notification = document.createElement('div');
+    notification.id = 'custom-notification';
+    notification.className = `custom-notification ${type}`;
+    
+    const icons = {
+        success: 'check_circle',
+        error: 'error',
+        info: 'info',
+        warning: 'warning'
+    };
+    
+    notification.innerHTML = `
+        <div class="notification-content">
+            <span class="material-icons notification-icon">${icons[type] || 'info'}</span>
+            <span class="notification-text">${message}</span>
+        </div>
+    `;
+    
+    document.body.appendChild(notification);
+    
+    // Animation hiển thị
+    setTimeout(() => {
+        notification.classList.add('show');
+    }, 10);
+    
+    // Tự động ẩn sau 3 giây
+    setTimeout(() => {
+        if (notification.parentNode) {
+            notification.classList.remove('show');
+            setTimeout(() => notification.remove(), 300);
+        }
+    }, 3000);
+}
+
+// Thêm CSS cho notification
+const notificationCSS = `
+    .custom-notification {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: white;
+        border-radius: 10px;
+        padding: 16px 20px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        z-index: 99999;
+        opacity: 0;
+        transform: translateY(-20px);
+        transition: all 0.3s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        max-width: 350px;
+        border-left: 4px solid;
+        animation: slideInRight 0.3s ease forwards;
+    }
+    
+    .custom-notification.success {
+        border-left-color: #4CAF50;
+        background: #f1f8e9;
+    }
+    
+    .custom-notification.error {
+        border-left-color: #f44336;
+        background: #ffebee;
+    }
+    
+    .custom-notification.info {
+        border-left-color: #2196f3;
+        background: #e3f2fd;
+    }
+    
+    .custom-notification.warning {
+        border-left-color: #ff9800;
+        background: #fff3e0;
+    }
+    
+    .custom-notification.show {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    
+    .notification-content {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    
+    .notification-icon {
+        font-size: 20px;
+        flex-shrink: 0;
+    }
+    
+    .custom-notification.success .notification-icon {
+        color: #4CAF50;
+    }
+    
+    .custom-notification.error .notification-icon {
+        color: #f44336;
+    }
+    
+    .custom-notification.info .notification-icon {
+        color: #2196f3;
+    }
+    
+    .custom-notification.warning .notification-icon {
+        color: #ff9800;
+    }
+    
+    .notification-text {
+        font-size: 14px;
+        color: #333;
+        line-height: 1.4;
+        font-weight: 500;
+        flex: 1;
+    }
+    
+    @keyframes slideInRight {
+        from { 
+            transform: translateX(100%);
+            opacity: 0;
+        }
+        to { 
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+    
+    @keyframes slideOutRight {
+        from { 
+            transform: translateX(0);
+            opacity: 1;
+        }
+        to { 
+            transform: translateX(100%);
+            opacity: 0;
+        }
+    }
+`;
+
+// Thêm CSS vào head nếu chưa có
+if (!document.getElementById('notification-css')) {
+    const style = document.createElement('style');
+    style.id = 'notification-css';
+    style.textContent = notificationCSS;
+    document.head.appendChild(style);
+}
+// ================== INFINITE SCROLL (PAGINATION) ==================
+
+let currentPage = 1;
+let isLoading = false;
+let hasMorePosts = true;
+let scrollDebounceTimer = null;
+let lastScrollPosition = 0;
+
+// Hàm kiểm tra nếu đang ở cuối trang
+function isAtBottom() {
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const scrollHeight = document.documentElement.scrollHeight;
+    const clientHeight = window.innerHeight || document.documentElement.clientHeight;
+    
+    // Khi còn cách đáy 300px thì bắt đầu tải
+    return (scrollTop + clientHeight) >= (scrollHeight - 300);
+}
+
+// Hàm tải thêm bài viết
+async function loadMorePosts() {
+    // Nếu đang tải hoặc không còn bài viết, không làm gì
+    if (isLoading || !hasMorePosts) return;
+    
+    const feed = document.getElementById("community-feed");
+    if (!feed) return;
+    
+    isLoading = true;
+    currentPage++;
+    
+    // Hiển thị loading indicator
+    const loadingIndicator = document.createElement('div');
+    loadingIndicator.className = 'infinite-scroll-loading';
+    loadingIndicator.innerHTML = `
+        <div class="loading-spinner">
+            <div class="spinner-circle"></div>
+            <div class="spinner-circle"></div>
+            <div class="spinner-circle"></div>
+        </div>
+        <p>Đang tải thêm bài viết...</p>
+    `;
+    feed.appendChild(loadingIndicator);
+    
+    try {
+        const timestamp = new Date().getTime();
+        const res = await fetch(
+            `${BASE_URL}/backend/api/community/posts/list.php?page=${currentPage}&scope=${encodeURIComponent(COMMUNITY_SCOPE)}&_=${timestamp}`
+        );
+        
+        const data = await res.json();
+        
+        if (data.error) {
+            throw new Error(data.error);
+        }
+        
+        const posts = data.posts || [];
+        
+        if (!posts.length) {
+            hasMorePosts = false;
+            
+            // Hiển thị thông báo không còn bài viết
+            const noMorePosts = document.createElement('div');
+            noMorePosts.className = 'no-more-posts';
+            noMorePosts.innerHTML = `
+                <div class="no-more-content">
+                    <span class="material-icons">check_circle</span>
+                    <p>Bạn đã xem hết bài viết</p>
+                </div>
+            `;
+            feed.appendChild(noMorePosts);
+            
+            // Ẩn loading indicator
+            loadingIndicator.remove();
+            
+            return;
+        }
+        
+        // Xóa loading indicator
+        loadingIndicator.remove();
+        
+        // Thêm bài viết mới vào feed
+        posts.forEach(post => {
+            const postHtml = renderPostCard(post);
+            feed.insertAdjacentHTML('beforeend', postHtml);
+        });
+        
+        // Cập nhật global posts data
+        posts.forEach(p => {
+            if (!window._communityPosts) window._communityPosts = {};
+            window._communityPosts[p.PostID] = p;
+        });
+        
+        // Kiểm tra xem có còn bài viết không
+        const totalPosts = data.total_posts || 0;
+        const loadedPosts = document.querySelectorAll('.community-post').length;
+        
+        if (loadedPosts >= totalPosts) {
+            hasMorePosts = false;
+        }
+        
+        // Re-initialize các tính năng cho bài viết mới
+        setTimeout(() => {
+            if (window.CURRENT_USER_ROLE === 'Admin') {
+                initPinFeatures();
+            }
+            classifyPostByUserRole();
+            addEventListenersToNewPosts();
+        }, 100);
+        
+    } catch (error) {
+        console.error('Lỗi tải thêm bài viết:', error);
+        
+        // Hiển thị lỗi
+        const errorElement = document.createElement('div');
+        errorElement.className = 'load-more-error';
+        errorElement.innerHTML = `
+            <p>Lỗi tải bài viết: ${escapeHtml(error.message)}</p>
+            <button onclick="retryLoadMore()" class="retry-btn">
+                <span class="material-icons">refresh</span>
+                Thử lại
+            </button>
+        `;
+        
+        // Thay thế loading indicator bằng lỗi
+        if (loadingIndicator.parentNode) {
+            loadingIndicator.replaceWith(errorElement);
+        }
+        
+        // Giảm currentPage để thử lại
+        currentPage--;
+        
+    } finally {
+        isLoading = false;
     }
 }
 
-/* ========= SAO CHÉP LIÊN KẾT ========= */
-function copyPostLink(postId) {
-    const link = `${window.location.origin}${BASE_URL}/frontend/community/post_detail.php?id=${postId}`;
-    navigator.clipboard.writeText(link)
-        .then(() => alert("📋 Đã sao chép liên kết bài viết!"))
-        .catch(() => alert("Không thể sao chép liên kết."));
+// Hàm thử lại khi có lỗi
+function retryLoadMore() {
+    const errorElement = document.querySelector('.load-more-error');
+    if (errorElement) {
+        errorElement.remove();
+    }
+    loadMorePosts();
 }
 
-/* ========= Follow ========= */
-async function toggleFollow(userId) {
-    const btn = document.querySelector(`[data-user-follow="${userId}"]`);
-    if (!btn) return;
-
-    // Lưu trạng thái hiện tại
-    const wasFollowing = btn.classList.contains("following");
-    const originalText = btn.textContent;
+// Hàm thêm event listeners cho bài viết mới
+function addEventListenersToNewPosts() {
+    // Thêm event listener cho các nút menu mới
+    document.querySelectorAll('.post-menu-btn').forEach(btn => {
+        if (!btn.hasAttribute('data-listener-added')) {
+            btn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                const postId = this.closest('.community-post').dataset.postId;
+                togglePostMenu(postId);
+            });
+            btn.setAttribute('data-listener-added', 'true');
+        }
+    });
     
-    // Disable button để tránh click nhiều lần
-    btn.disabled = true;
-    btn.textContent = wasFollowing ? "Đang bỏ theo dõi..." : "Đang theo dõi...";
+    // Thêm event listener cho các avatar mới
+    document.querySelectorAll('.post-avatar, .author-name').forEach(el => {
+        if (!el.hasAttribute('data-listener-added')) {
+            el.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const post = this.closest('.community-post');
+                if (!post) return;
+                
+                const username = post.dataset.username || 
+                               post.querySelector('.author-name')?.dataset.username ||
+                               post.querySelector('[data-username]')?.dataset.username;
+                
+                if (username) {
+                    openUserProfile(username);
+                }
+            });
+            el.setAttribute('data-listener-added', 'true');
+        }
+    });
+    
+    // Thêm event listener cho reaction picker mới
+    document.querySelectorAll('.reaction-main-wrap').forEach(wrap => {
+        if (!wrap.hasAttribute('data-listener-added')) {
+            const postId = wrap.closest('.community-post').dataset.postId;
+            
+            wrap.addEventListener('mouseenter', () => cancelCloseReactionPicker(postId));
+            wrap.addEventListener('mouseleave', () => delayedCloseReactionPicker(postId));
+            
+            wrap.setAttribute('data-listener-added', 'true');
+        }
+    });
+}
 
+// Hàm reset infinite scroll khi thay đổi tab hoặc reload
+function resetInfiniteScroll() {
+    currentPage = 1;
+    isLoading = false;
+    hasMorePosts = true;
+    
+    const feed = document.getElementById("community-feed");
+    if (feed) {
+        // Xóa các indicator cũ
+        const oldIndicators = feed.querySelectorAll('.infinite-scroll-loading, .no-more-posts, .load-more-error');
+        oldIndicators.forEach(el => el.remove());
+    }
+}
+
+// Hàm xử lý scroll với debounce để tối ưu hiệu suất
+function handleScroll() {
+    // Debounce để tránh gọi hàm quá nhiều lần
+    if (scrollDebounceTimer) {
+        clearTimeout(scrollDebounceTimer);
+    }
+    
+    scrollDebounceTimer = setTimeout(() => {
+        if (isAtBottom() && !isLoading && hasMorePosts) {
+            loadMorePosts();
+        }
+        
+        // Lưu vị trí scroll cuối cùng
+        lastScrollPosition = window.scrollY;
+        
+    }, 200); // Debounce 200ms
+}
+/* ========= SAO CHÉP LIÊN KẾT (FULL URL) ========= */
+function copyPostLink(postId) {
+    // 🟢 SAO CHÉP URL ĐẦY ĐỦ (Full URL)
+    const domain = window.location.origin;
+    const basePath = BASE_URL; // "/HeThongChamSocCaKoi"
+    
+    // Tạo URL đầy đủ
+    const fullUrl = `${domain}${basePath}/frontend/community/post_detail.php?id=${postId}`;
+    
+    console.log('🔗 Full URL to copy:', fullUrl);
+    
+    navigator.clipboard.writeText(fullUrl)
+        .then(() => {
+            showSuccessNotification("📋 Đã sao chép liên kết bài viết!");
+            console.log("✅ Link đã sao chép:", fullUrl);
+        })
+        .catch((err) => {
+            console.error("❌ Lỗi sao chép:", err);
+            showErrorNotification("Không thể sao chép liên kết.");
+            
+            // Fallback: Hiển thị link để copy thủ công
+            prompt("Sao chép liên kết sau (Ctrl+C):", fullUrl);
+        });
+}
+async function toggleFollow(userId) {
+    console.log("🔄 toggleFollow called for user:", userId);
+    
+    // Lấy tất cả nút theo dõi cho user này
+    const btns = document.querySelectorAll(`.follow-header-btn[data-user-id="${userId}"]`);
+    if (!btns.length) {
+        console.error("❌ Không tìm thấy nút theo dõi cho user:", userId);
+        return;
+    }
+    
+    // Lấy nút đầu tiên
+    const btn = btns[0];
+    const wasFollowing = btn.classList.contains("following");
+    
+    console.log("🔄 Current UI state:", wasFollowing ? "Đang theo dõi" : "Chưa theo dõi");
+    
+    // Disable button và hiển thị loading
+    btns.forEach(button => {
+        button.disabled = true;
+        button.innerHTML = wasFollowing ? 
+            `<span class="material-icons" style="font-size:16px;">hourglass_empty</span> Đang bỏ theo dõi...` : 
+            `<span class="material-icons" style="font-size:16px;">hourglass_empty</span> Đang theo dõi...`;
+    });
+    
     try {
         const res = await fetch("/HeThongChamSocCaKoi/backend/api/community/follow/toggle.php", {
             method: "POST",
@@ -2676,52 +3649,167 @@ async function toggleFollow(userId) {
         });
 
         const data = await res.json();
-        if (!data.success) throw new Error(data.error || "Lỗi theo dõi.");
+        console.log("📡 API response:", data);
+        
+        if (!data.success) {
+            throw new Error(data.error || "Lỗi theo dõi.");
+        }
 
-        // 🟢 CẬP NHẬT UI NGAY LẬP TỨC
-        if (data.isFollowing) {
-            // Đã follow thành công
-            btn.classList.add("following");
-            btn.textContent = "Đang theo dõi";
+        // 🟢 CẬP NHẬT STATE MỚI
+        const newState = data.isFollowing;
+        console.log("🔄 New state:", newState ? "Đang theo dõi" : "Đã bỏ theo dõi");
+        
+        // 1. Cập nhật UI
+        updateAllFollowButtons(userId, newState);
+        
+        // 2. Cập nhật trong localStorage
+        updateFollowStateInStorage(userId, newState);
+        
+        // 3. Cập nhật trong post data
+        updateFollowingStateInPostData(userId, newState);
+        
+        // 4. Hiển thị thông báo
+        showSuccessNotification(newState ? 
+            "✅ Đã theo dõi thành công!" : 
+            "Đã bỏ theo dõi");
             
-            // Hiển thị thông báo
-            showNotification("✅ Đã theo dõi thành công!", "success");
-        } else {
-            // Đã unfollow thành công
-            btn.classList.remove("following");
-            btn.textContent = "Theo dõi";
-            
-            // Hiển thị thông báo
-            showNotification("Đã bỏ theo dõi", "info");
+        // 🟢 THÊM: Nếu đang ở tab "Following", reload feed
+        if (COMMUNITY_SCOPE === 'following') {
+            setTimeout(() => {
+                loadCommunityFeed(1, 'following');
+            }, 500);
         }
         
-        // 🟢 CẬP NHẬT TẤT CẢ CÁC NÚT THEO DÕI CÙNG USER ID
-        updateAllFollowButtons(userId, data.isFollowing);
-
     } catch (err) {
         console.error("❌ Lỗi toggle follow:", err);
         
-        // Khôi phục trạng thái cũ nếu có lỗi
-        btn.classList.toggle("following", wasFollowing);
-        btn.textContent = originalText;
+        // Khôi phục trạng thái cũ
+        btns.forEach(button => {
+            button.classList.toggle("following", wasFollowing);
+            button.innerHTML = wasFollowing ? 
+                `<span class="material-icons" style="font-size:16px;color:#1877f2;">person_remove</span> Đang theo dõi` : 
+                `<span class="material-icons" style="font-size:16px;color:#1877f2;">person_add</span> Theo dõi`;
+            button.disabled = false;
+        });
         
-        // Hiển thị thông báo lỗi
-        showNotification("❌ Lỗi: " + err.message, "error");
-        
-    } finally {
-        // Re-enable button
-        btn.disabled = false;
+        showErrorNotification("❌ Lỗi: " + err.message);
+    }
+}
+function updateFollowStateInStorage(userId, isFollowing) {
+    try {
+        const followStates = JSON.parse(localStorage.getItem('followStates') || '{}');
+        followStates[userId] = isFollowing;
+        localStorage.setItem('followStates', JSON.stringify(followStates));
+        console.log(`💾 Saved follow state for user ${userId} to localStorage: ${isFollowing}`);
+    } catch (e) {
+        console.warn("⚠️ Could not save to localStorage:", e);
     }
 }
 
-// Hàm khi người dùng nhấn "Theo dõi" hoặc "Bỏ theo dõi"
-async function toggleFollowInPopup(userId) {
-    const btn = document.getElementById(`follow-btn-${userId}`);
-    if (!btn) return;
-
-    btn.disabled = true;
-
+// 🟢 Hàm cập nhật state theo dõi trong post data
+function updateFollowingStateInPostData(userId, isFollowing) {
+    if (!window._communityPosts) return;
+    
+    Object.values(window._communityPosts).forEach(post => {
+        const user = post.user || {};
+        if (user.UserID == userId) {
+            user.IsFollowing = isFollowing;
+            console.log(`✅ Updated follow state for user ${userId} in post ${post.PostID}: ${isFollowing}`);
+        }
+        
+        // Cập nhật cho shared posts
+        if (post.OriginalPostID && post.OriginalPost) {
+            const originalUser = post.OriginalPost.user || {};
+            if (originalUser.UserID == userId) {
+                originalUser.IsFollowing = isFollowing;
+                console.log(`✅ Updated follow state for original user ${userId} in shared post ${post.PostID}`);
+            }
+        }
+    });
+}
+function updateAllFollowButtons(userId, isFollowing) {
+    console.log("🔄 Updating ALL follow buttons for user:", userId, "State:", isFollowing);
+    
+    // 1. Nút trong header bài viết (tất cả các nút trong trang)
+    const headerBtns = document.querySelectorAll(`.follow-header-btn[data-user-id="${userId}"]`);
+    
+    // 2. Nút trong popup reaction (tooltip)
+    const popupBtns = document.querySelectorAll(`[data-user-follow="${userId}"]`);
+    
+    // 3. Nút trong modal reaction
+    const modalBtns = document.querySelectorAll(`#follow-btn-${userId}`);
+    
+    // 4. Gộp tất cả các nút lại
+    const allFollowButtons = [...headerBtns, ...popupBtns, ...modalBtns];
+    
+    console.log(`📌 Found ${allFollowButtons.length} follow buttons for user ${userId}`);
+    
+    allFollowButtons.forEach(btn => {
+        // Cập nhật class
+        btn.classList.toggle("following", isFollowing);
+        
+        // Cập nhật nội dung với icon đẹp hơn
+        btn.innerHTML = isFollowing ? 
+            `<span class="material-icons" style="font-size:16px;color:#1877f2;">person_remove</span> Đang theo dõi` : 
+            `<span class="material-icons" style="font-size:16px;color:#1877f2;">person_add</span> Theo dõi`;
+        
+        // Cập nhật trạng thái và data attribute
+        btn.disabled = false;
+        btn.dataset.isFollowing = isFollowing ? "1" : "0";
+        
+        // Cập nhật onclick function để đảm bảo tương lai click sẽ gọi đúng hàm
+        if (btn.closest('.fb-user-item') || btn.id === `follow-btn-${userId}`) {
+            // Nếu là nút trong popup reaction, gán lại onclick
+            btn.onclick = (e) => {
+                e.stopPropagation();
+                toggleFollowInPopup(userId);
+            };
+        } else {
+            // Nếu là nút ngoài giao diện chính
+            btn.onclick = (e) => {
+                e.stopPropagation();
+                toggleFollow(userId);
+            };
+        }
+    });
+}
+function syncFollowStateFromStorage() {
     try {
+        const followStates = JSON.parse(localStorage.getItem('followStates') || '{}');
+        
+        Object.keys(followStates).forEach(userId => {
+            const isFollowing = followStates[userId];
+            updateAllFollowButtons(userId, isFollowing);
+        });
+        
+        console.log('🔄 Synced follow states from localStorage');
+    } catch (e) {
+        console.warn('⚠️ Could not sync from localStorage:', e);
+    }
+}
+// 🟢 SỬA HÀM NÀY - toggleFollowInPopup
+// 🟢 SỬA HÀM NÀY - toggleFollowInPopup
+async function toggleFollowInPopup(userId) {
+    console.log("🔄 toggleFollowInPopup called for user:", userId);
+    
+    const btn = document.getElementById(`follow-btn-${userId}`);
+    if (!btn) {
+        console.error("❌ Không tìm thấy nút theo dõi trong popup:", userId);
+        return;
+    }
+    
+    const wasFollowing = btn.classList.contains("following");
+    
+    console.log("🔄 Current UI state in popup:", wasFollowing ? "Đang theo dõi" : "Chưa theo dõi");
+    
+    // Disable button và hiển thị loading
+    btn.disabled = true;
+    btn.innerHTML = wasFollowing ? 
+        `<span class="material-icons" style="font-size:16px;">hourglass_empty</span> Đang bỏ theo dõi...` : 
+        `<span class="material-icons" style="font-size:16px;">hourglass_empty</span> Đang theo dõi...`;
+    
+    try {
+        // Gọi API theo dõi/bỏ theo dõi
         const res = await fetch("/HeThongChamSocCaKoi/backend/api/community/follow/toggle.php", {
             method: "POST",
             headers: {
@@ -2731,26 +3819,81 @@ async function toggleFollowInPopup(userId) {
         });
 
         const data = await res.json();
-        if (!data.success) throw new Error(data.error || "Lỗi theo dõi.");
+        console.log("📡 API response from popup:", data);
+        
+        if (!data.success) {
+            throw new Error(data.error || "Lỗi theo dõi.");
+        }
 
-        // Cập nhật trạng thái nút
-        updateFollowButton(btn, data.isFollowing);
-
-        // Đồng bộ trạng thái với các nút theo dõi khác nếu có
-        const otherButtons = document.querySelectorAll(`[data-user-follow="${userId}"]`);
-        otherButtons.forEach(otherBtn => {
-            if (otherBtn !== btn) {
-                updateFollowButton(otherBtn, data.isFollowing);
-            }
-        });
-
-    } catch (err) {
-        alert("Lỗi: " + err.message);
-    } finally {
+        const newState = data.isFollowing;
+        console.log("🔄 New state from popup:", newState ? "Đang theo dõi" : "Đã bỏ theo dõi");
+        
+        // 🟢 1. Cập nhật nút trong POPUP
+        btn.classList.toggle("following", newState);
+        btn.innerHTML = newState ? 
+            `<span class="material-icons" style="font-size:16px;color:#1877f2;">person_remove</span> Đang theo dõi` : 
+            `<span class="material-icons" style="font-size:16px;color:#1877f2;">person_add</span> Theo dõi`;
         btn.disabled = false;
+        
+        // 🟢 2. QUAN TRỌNG: Cập nhật nút NGOÀI TRANG (trong post)
+        updateFollowButtonOutside(userId, newState);
+        
+        // 🟢 3. Lưu vào localStorage
+        saveFollowStateToLocalStorage(userId, newState);
+        
+        // 4. Hiển thị thông báo
+        showSuccessNotification(newState ? 
+            "✅ Đã theo dõi thành công!" : 
+            "Đã bỏ theo dõi");
+        
+    } catch (err) {
+        console.error("❌ Lỗi toggle follow in popup:", err);
+        
+        // Khôi phục trạng thái cũ
+        btn.classList.toggle("following", wasFollowing);
+        btn.innerHTML = wasFollowing ? 
+            `<span class="material-icons" style="font-size:16px;color:#1877f2;">person_remove</span> Đang theo dõi` : 
+            `<span class="material-icons" style="font-size:16px;color:#1877f2;">person_add</span> Theo dõi`;
+        btn.disabled = false;
+        
+        showErrorNotification("❌ Lỗi: " + err.message);
     }
 }
 
+// 🟢 THÊM HÀM MỚI: Cập nhật nút theo dõi ngoài trang
+function updateFollowButtonOutside(userId, isFollowing) {
+    console.log(`🔄 Updating follow button outside for user ${userId}: ${isFollowing ? 'Following' : 'Not following'}`);
+    
+    // Cập nhật tất cả nút theo dõi có data-user-id tương ứng
+    const allFollowButtons = document.querySelectorAll(`.follow-header-btn[data-user-id="${userId}"]`);
+    
+    allFollowButtons.forEach(btn => {
+        btn.classList.toggle("following", isFollowing);
+        btn.innerHTML = isFollowing ? 
+            `<span class="material-icons" style="font-size:16px;color:#1877f2;">person_remove</span> Đang theo dõi` : 
+            `<span class="material-icons" style="font-size:16px;color:#1877f2;">person_add</span> Theo dõi`;
+    });
+    
+    console.log(`✅ Updated ${allFollowButtons.length} follow buttons outside popup`);
+}
+
+// 🟢 THÊM HÀM MỚI: Lưu trạng thái vào localStorage
+function saveFollowStateToLocalStorage(userId, isFollowing) {
+    try {
+        let followStates = {};
+        const stored = localStorage.getItem('followStates');
+        if (stored) {
+            followStates = JSON.parse(stored);
+        }
+        
+        followStates[userId] = isFollowing;
+        localStorage.setItem('followStates', JSON.stringify(followStates));
+        
+        console.log(`💾 Saved follow state for user ${userId} to localStorage: ${isFollowing}`);
+    } catch (e) {
+        console.warn('⚠️ Could not save to localStorage:', e);
+    }
+}
 function updateFollowButton(btn, isFollowing) {
     btn.classList.toggle("following", isFollowing);
     btn.textContent = isFollowing ? "Đang theo dõi" : "Theo dõi";
@@ -5252,89 +6395,34 @@ function addReportButtons() {
 // =============================================
 function renderCommentForm(postId) {
     return `
-    <form class="comment-form" onsubmit="submitCommentWithImage(event, ${postId})">
-        <div class="comment-input-wrapper">
-            <input type="text" name="comment" placeholder="Viết bình luận..." autocomplete="off">
-            
-            <button type="button" class="comment-add-image-btn" 
-                    onclick="document.getElementById('comment-image-input-${postId}').click()"
-                    title="Thêm ảnh">
-                <span class="material-icons" style="font-size:20px;">image</span>
-            </button>
-            
-            <input type="file" 
-                   id="comment-image-input-${postId}" 
-                   class="comment-image-input" 
-                   accept="image/*" 
-                   style="display:none;"
-                   onchange="handleCommentImageUpload(${postId}, this)">
-        </div>
-        
-        <div class="image-preview-container" id="comment-preview-${postId}" style="display:none; margin-top:8px;"></div>
-        
-        <button type="submit" class="comment-send-btn">
-            <span class="material-icons">send</span>
-        </button>
-    </form>`;
-}
-
-// =============================================
-// 🟢 HÀM XỬ LÝ UPLOAD ẢNH COMMENT
-// =============================================
-// =============================================
-// 🟢 HÀM XỬ LÝ UPLOAD ẢNH CHO COMMENT
-// =============================================
-function handleCommentImageUpload(postId, input) {
-    console.log('🟡 Uploading image for comment:', postId);
-    
-    if (input.files && input.files[0]) {
-        const file = input.files[0];
-        
-        // Kiểm tra kích thước (5MB)
-        if (file.size > 5 * 1024 * 1024) {
-            alert('Kích thước ảnh tối đa 5MB');
-            input.value = '';
-            return;
-        }
-        
-        // Kiểm tra loại file
-        const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
-        if (!allowedTypes.includes(file.type)) {
-            alert('Chỉ chấp nhận file ảnh (JPEG, PNG, GIF, WebP)');
-            input.value = '';
-            return;
-        }
-        
-        // Hiển thị preview
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            const previewContainer = document.getElementById(`comment-preview-${postId}`);
-            if (previewContainer) {
-                previewContainer.innerHTML = `
-                    <div class="image-preview">
-                        <img src="${e.target.result}" alt="Preview">
-                        <button type="button" class="remove-image-btn" 
-                                onclick="removeCommentImagePreview(${postId})">
-                            <span style="font-size:14px;font-weight:bold;">×</span>
-                        </button>
-                    </div>
-                    <div class="image-file-name" title="${file.name}">
-                        ${file.name.length > 20 ? file.name.substring(0, 20) + '...' : file.name}
-                    </div>
-                `;
-                previewContainer.style.display = 'flex';
+    <div class="comment-form-container">
+        <form class="comment-form" onsubmit="submitCommentWithImage(event, ${postId})">
+            <div class="comment-input-wrapper">
+                <input type="text" name="comment" placeholder="Viết bình luận công khai..." autocomplete="off">
                 
-                // Kích hoạt nút gửi
-                const sendBtn = document.querySelector(`#comments-${postId} .comment-send-btn`);
-                if (sendBtn) {
-                    sendBtn.classList.add('active');
-                }
-            }
-        };
-        reader.readAsDataURL(file);
+                <button type="button" class="comment-add-image-btn" 
+                        onclick="document.getElementById('comment-image-input-${postId}').click()"
+                        title="Thêm ảnh">
+                    <span class="material-icons" style="font-size:20px;">image</span>
+                </button>
+            </div>
+            
+            <button type="submit" class="comment-send-btn">
+                <span class="material-icons">send</span>
+            </button>
+        </form>
         
-        console.log('✅ Image selected:', file.name);
-    }
+        <!-- 🟢 CHUYỂN PREVIEW RA NGOÀI FORM, DƯỚI Ô COMMENT -->
+        <div class="image-preview-wrapper" id="comment-preview-${postId}" style="display:none;"></div>
+        
+        <!-- Input file vẫn nằm trong form nhưng ẩn -->
+        <input type="file" 
+               id="comment-image-input-${postId}" 
+               class="comment-image-input" 
+               accept="image/*" 
+               style="display:none;"
+               onchange="handleCommentImageUpload(${postId}, this)">
+    </div>`;
 }
 // Hàm helper để kiểm tra ban trước khi đăng bài
 async function checkBanBeforePost() {

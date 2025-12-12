@@ -802,20 +802,346 @@ function addAdminToggleButtonForDetail() {
     
     const toggleBtn = document.createElement('div');
     toggleBtn.className = 'admin-view-toggle admin-view-toggle-detail';
-    toggleBtn.innerHTML = `
-        <button class="admin-view-toggle-btn" onclick="toggleAdminViewDetail()">
-            <span class="material-icons">admin_panel_settings</span>
-            <span>Admin View</span>
-        </button>
-    `;
-    
+
     // Thêm vào trang
     const headerBar = document.querySelector('.community-header-bar');
     if (headerBar) {
         headerBar.appendChild(toggleBtn);
     }
 }
+function addUserPostEditStyles() {
+    if (document.getElementById('user-post-edit-styles')) return;
+    
+    const style = document.createElement('style');
+    style.id = 'user-post-edit-styles';
+    style.textContent = `
+        /* ===== COMMENT FORM FACEBOOK STYLE ===== */
+        .reaction-display {
+            display: flex !important;
+            align-items: center !important;
+            flex-wrap: nowrap !important;
+            gap: 0px !important;
+            position: relative !important;
+            min-height: 20px !important;
+        }
+        
+        .reaction-icon {
+            width: 16px !important;
+            height: 16px !important;
+            object-fit: contain !important;
+            cursor: pointer !important;
+            z-index: 1 !important;
+            position: relative !important;
+        }
+        
+        /* Stack icons slightly overlapping */
+        .reaction-icon:not(:first-child) {
+            margin-left: -3px !important;
+        }
+        
+        .reaction-icon img {
+            width: 100% !important;
+            height: 100% !important;
+            display: block !important;
+        }
+        
+        .reaction-count {
+            font-weight: 600 !important;
+            font-size: 14px !important;
+            margin-left: 6px !important;
+            cursor: pointer !important;
+            position: relative !important;
+            z-index: 2 !important;
+            padding: 0 4px !important;
+            border-radius: 2px !important;
+        }
+        
+        .reaction-count:hover {
+            text-decoration: underline !important;
+        }
+        .post-stats {
+            display: flex !important;
+            align-items: center !important;
+            gap: 16px !important;
+            padding: 12px 0 !important;
+            font-size: 14px !important;
+            flex-wrap: wrap !important;
+        }
+        
+        .stat-item {
+            display: flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            flex-shrink: 0 !important;
+        }
+        
+        /* Đảm bảo có đủ không gian cho reaction display */
+        .reaction-display-container {
+            display: flex !important;
+            align-items: center !important;
+            padding: 2px 8px !important;
+            border-radius: 12px !important;
+            min-width: fit-content !important;
+        }
+        
+        /* Thêm style cho reaction icons không bị đè */
+        .reaction-icon-wrapper {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 1px !important;
+        }
+        
+        .reaction-icon-wrapper .reaction-icon {
+            margin-right: -2px !important;
+        }
+        
+        .reaction-icon-wrapper .reaction-icon:last-child {
+            margin-right: 4px !important;
+        }
+        .comment-form {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            height: 36px !important;
+            position: relative !important;
+            margin-top: 6px;
+            align-items: center;
+            width: 100%;
+        }
+        
+        .comment-form input[name="comment"] {
+            flex: 1;
+            box-sizing: border-box;
+            border-radius: 999px;
+            border: 1px solid #ddd;
+            padding: 8px 45px 8px 14px;
+            font-size: 14px;
+            min-height: 36px;
+            background: #f0f2f5;
+            border: none;
+        }
+        
+        .comment-form input[name="comment"]:focus {
+            height: 36px !important;
+            line-height: 20px !important;
+            padding: 8px 45px 8px 12px !important;
+            box-sizing: border-box !important;
+            outline: none;
+            border-color: #1976d2;
+            box-shadow: 0 0 0 1px rgba(25,118,210,0.1);
+            background: white;
+        }
+        
+        /* Nút mũi tên nằm bên phải input */
+        .comment-send-btn {
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: #bcc0c4;
+            cursor: default;
+            pointer-events: none;
+            z-index: 10;
+            margin-left: 10px !important;
+        }
+        .comment-form {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            height: 36px !important;
+            position: relative !important;
+            margin-top: 6px;
+            align-items: center;
+            gap: 8px; /* 🟢 THÊM DÒNG NÀY - tạo khoảng cách giữa các phần tử */
+            }
 
+        .comment-add-image-btn {
+            margin-right: 28px !important; /* 🟢 THÊM DÒNG NÀY */
+            }
+        .comment-send-btn .material-icons {
+            font-size: 20px !important;
+            line-height: 1 !important;
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        
+        /* Có chữ => active: nền xanh, icon trắng, bấm được */
+        .comment-send-btn.active {
+            background: #1877f2;
+            color: #fff;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+        
+        /* Hover effect */
+        .comment-send-btn.active:hover {
+            background: #166fe5;
+            transform: translateY(-50%) scale(1.05);
+        }
+        
+        /* ===== REPLY FORM FACEBOOK STYLE ===== */
+        .reply-box {
+            align-items: center !important;
+            justify-content: center !important;
+            height: 36px !important;
+            position: relative !important;
+            margin-left: 45px;
+            margin-top: 6px;
+            display: none;
+            position: relative;
+            width: calc(100% - 45px);
+        }
+        
+        .reply-input-wrapper {
+            position: relative !important;
+            display: flex !important;
+            align-items: center !important;
+            width: 100% !important;
+            background: #f0f2f5 !important;
+            border-radius: 20px !important;
+            border: 1px solid transparent !important;
+            min-height: 36px !important;
+            max-height: 120px !important;
+            padding-right: 0px !important;
+            transition: all 0.2s !important;
+        }
+        
+        .reply-input {
+            flex: 1 !important;
+            min-height: 36px !important;
+            max-height: 120px !important;
+            padding: 8px 12px !important;
+            background: transparent !important;
+            border: none !important;
+            font-size: 14px !important;
+            line-height: 1.5 !important;
+            outline: none !important;
+            overflow-y: auto !important;
+            resize: none !important;
+            margin: 0 !important;
+            box-sizing: border-box !important;
+        }
+        
+        .reply-input:focus {
+            background: white !important;
+            border-color: #1877f2 !important;
+            box-shadow: 0 0 0 2px rgba(24, 119, 242, 0.1) !important;
+        }
+        
+        /* Container cho nút thêm ảnh và gửi */
+        .reply-buttons-container {
+            position: absolute !important;
+            right: 8px !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            display: flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            z-index: 10 !important;
+            height: 28px !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        
+        /* Nút thêm ảnh */
+        .reply-add-image-btn {
+            width: 28px !important;
+            height: 28px !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            background: transparent !important;
+            border: none !important;
+            color: #65676b !important;
+            cursor: pointer !important;
+            border-radius: 50% !important;
+            transition: all 0.2s !important;
+        }
+        
+        .reply-add-image-btn:hover {
+            background: rgba(0,0,0,0.05) !important;
+            color: #1877f2 !important;
+        }
+        
+        /* Nút gửi */
+        .reply-send-btn {
+           position: absolute !important;
+            right: 8px !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: none;
+            cursor: default;
+            pointer-events: none;
+            z-index: 10;
+            transition: all 0.2s ease;
+        }
+        
+        .reply-send-btn.active {
+            background: #1877f2 !important;
+            color: white !important;
+            cursor: pointer !important;
+            pointer-events: auto !important;
+        }
+        
+        .reply-send-btn.active:hover {
+            background: #166fe5 !important;
+            transform: scale(1.05) !important;
+        }
+        
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .comment-form input[name="comment"] {
+                padding: 8px 42px 8px 12px;
+            }
+            
+            .reply-input {
+                padding: 8px 42px 8px 10px !important;
+            }
+            
+            .comment-send-btn,
+            .reply-send-btn {
+                right: 6px;
+                width: 26px;
+                height: 26px;
+            }
+            
+            .reply-add-image-btn {
+                width: 26px !important;
+                height: 26px !important;
+                right: 35px !important;
+            }
+        }
+    `;
+    
+    document.head.appendChild(style);
+}
+document.addEventListener('DOMContentLoaded', function() {
+    addUserPostEditStyles();
+    
+    // 🟢 Đảm bảo comment system được kích hoạt
+    initializeCommentSystem();
+});
 /**
  * Chuyển đổi chế độ xem admin trong post detail
  */
