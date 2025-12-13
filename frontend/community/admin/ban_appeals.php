@@ -802,6 +802,154 @@ $pageTitle = "Xử lý khiếu nại lệnh cộng đồng";
             color: #667eea;
         }
 
+        /* ============ MODAL XÁC NHẬN ============ */
+        #confirm-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 20000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        #confirm-modal .confirm-content {
+            background: white;
+            border-radius: 15px;
+            max-width: 500px;
+            width: 100%;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        #confirm-modal .confirm-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px 30px;
+            text-align: center;
+        }
+
+        #confirm-modal .confirm-header h3 {
+            margin: 0;
+            font-size: 22px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        #confirm-modal .confirm-body {
+            padding: 30px;
+            text-align: center;
+            font-size: 16px;
+            line-height: 1.6;
+            color: #555;
+            background: #f9f9f9;
+        }
+
+        #confirm-modal .confirm-icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+            display: block;
+        }
+
+        #confirm-modal .confirm-icon.warning {
+            color: #ff9800;
+        }
+
+        #confirm-modal .confirm-icon.success {
+            color: #4caf50;
+        }
+
+        #confirm-modal .confirm-icon.error {
+            color: #f44336;
+        }
+
+        #confirm-modal .confirm-info {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border-left: 4px solid #667eea;
+            text-align: left;
+        }
+
+        #confirm-modal .confirm-info strong {
+            color: #333;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        #confirm-modal .confirm-footer {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            border-top: 1px solid #e9ecef;
+        }
+
+        #confirm-modal .confirm-btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 15px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            transition: all 0.3s;
+            min-width: 140px;
+            justify-content: center;
+        }
+
+        #confirm-modal .confirm-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+
+        #confirm-modal .confirm-btn-approve {
+            background: linear-gradient(135deg, #4caf50, #2e7d32);
+            color: white;
+        }
+
+        #confirm-modal .confirm-btn-reject {
+            background: linear-gradient(135deg, #f44336, #c62828);
+            color: white;
+        }
+
+        #confirm-modal .confirm-btn-unban {
+            background: linear-gradient(135deg, #ff9800, #ff5722);
+            color: white;
+        }
+
+        #confirm-modal .confirm-btn-cancel {
+            background: #6c757d;
+            color: white;
+        }
+
+        #confirm-modal .confirm-btn-cancel:hover {
+            background: #5a6268;
+        }
+
         /* Responsive */
         @media (max-width: 1200px) {
             #appeal-modal .modal-content {
@@ -943,6 +1091,24 @@ $pageTitle = "Xử lý khiếu nại lệnh cộng đồng";
                 width: 100%;
                 justify-content: center;
                 flex-wrap: wrap;
+            }
+            
+            /* Confirm modal mobile */
+            #confirm-modal {
+                padding: 10px;
+            }
+            
+            #confirm-modal .confirm-content {
+                max-width: 100%;
+            }
+            
+            #confirm-modal .confirm-footer {
+                flex-direction: column;
+            }
+            
+            #confirm-modal .confirm-btn {
+                width: 100%;
+                min-width: 100%;
             }
         }
 
@@ -1132,6 +1298,37 @@ $pageTitle = "Xử lý khiếu nại lệnh cộng đồng";
         </div>
     </div>
 
+    <!-- Modal xác nhận hành động -->
+    <div id="confirm-modal">
+        <div class="confirm-content">
+            <div class="confirm-header">
+                <h3 id="confirm-title">
+                    <span class="material-icons">warning</span>
+                    Xác nhận hành động
+                </h3>
+            </div>
+            <div class="confirm-body">
+                <span class="material-icons confirm-icon warning" id="confirm-icon">warning</span>
+                <p id="confirm-message">Bạn có chắc muốn thực hiện hành động này?</p>
+                <div class="confirm-info">
+                    <strong>Mã khiếu nại:</strong>
+                    <span id="confirm-ban-id">#000</span>
+                </div>
+                <p id="confirm-note" style="font-size: 14px; color: #666; margin-top: 10px;"></p>
+            </div>
+            <div class="confirm-footer">
+                <button id="confirm-cancel-btn" class="confirm-btn confirm-btn-cancel">
+                    <span class="material-icons">close</span>
+                    Hủy bỏ
+                </button>
+                <button id="confirm-action-btn" class="confirm-btn confirm-btn-approve">
+                    <span class="material-icons">check</span>
+                    Xác nhận
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification Container -->
     <div id="toast-container"></div>
     
@@ -1187,6 +1384,102 @@ $pageTitle = "Xử lý khiếu nại lệnh cộng đồng";
                     toast.remove();
                 }, 300);
             }
+        }
+        
+        // ============ MODAL XÁC NHẬN ============
+        let pendingAction = null;
+        
+        function showConfirmModal(actionType, banId, userInfo = {}) {
+            const modal = document.getElementById('confirm-modal');
+            const title = document.getElementById('confirm-title');
+            const message = document.getElementById('confirm-message');
+            const note = document.getElementById('confirm-note');
+            const banIdElement = document.getElementById('confirm-ban-id');
+            const icon = document.getElementById('confirm-icon');
+            const actionBtn = document.getElementById('confirm-action-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            
+            // Cấu hình modal dựa trên loại hành động
+            let config = {};
+            
+            switch(actionType) {
+                case 'approve':
+                    config = {
+                        title: 'DUYỆT KHIẾU NẠI',
+                        message: `Bạn có chắc muốn duyệt khiếu nại #${banId}?`,
+                        note: 'Người dùng sẽ được mở khóa và có thể sử dụng cộng đồng trở lại.',
+                        icon: 'check_circle',
+                        iconClass: 'success',
+                        btnText: 'DUYỆT NGAY',
+                        btnClass: 'confirm-btn-approve',
+                        action: () => processAppeal(banId, 'approve')
+                    };
+                    break;
+                    
+                case 'reject':
+                    config = {
+                        title: 'TỪ CHỐI KHIẾU NẠI',
+                        message: `Bạn có chắc muốn từ chối khiếu nại #${banId}?`,
+                        note: 'Khiếu nại sẽ bị từ chối và lệnh cấm vẫn có hiệu lực.',
+                        icon: 'cancel',
+                        iconClass: 'error',
+                        btnText: 'TỪ CHỐI',
+                        btnClass: 'confirm-btn-reject',
+                        action: () => processAppeal(banId, 'reject')
+                    };
+                    break;
+                    
+                case 'unban':
+                    config = {
+                        title: 'MỞ KHÓA NGƯỜI DÙNG',
+                        message: `Bạn có chắc muốn mở khóa người dùng ngay lập tức?`,
+                        note: 'Lệnh cấm sẽ bị vô hiệu hóa và người dùng có thể sử dụng cộng đồng trở lại.',
+                        icon: 'lock_open',
+                        iconClass: 'warning',
+                        btnText: 'MỞ KHÓA',
+                        btnClass: 'confirm-btn-unban',
+                        action: () => removeBan(banId)
+                    };
+                    break;
+            }
+            
+            // Cập nhật nội dung modal
+            title.innerHTML = `<span class="material-icons">${config.icon}</span> ${config.title}`;
+            message.textContent = config.message;
+            note.textContent = config.note;
+            banIdElement.textContent = `#${banId}`;
+            icon.textContent = config.icon;
+            icon.className = `material-icons confirm-icon ${config.iconClass}`;
+            
+            // Cập nhật nút xác nhận
+            actionBtn.innerHTML = `<span class="material-icons">${config.icon}</span> ${config.btnText}`;
+            actionBtn.className = `confirm-btn ${config.btnClass}`;
+            
+            // Lưu action để thực hiện sau
+            pendingAction = config.action;
+            
+            // Hiển thị modal
+            modal.style.display = 'flex';
+            
+            // Thêm sự kiện
+            const confirmAction = () => {
+                modal.style.display = 'none';
+                if (pendingAction) pendingAction();
+            };
+            
+            const cancelAction = () => {
+                modal.style.display = 'none';
+                pendingAction = null;
+            };
+            
+            // Gán sự kiện mới
+            actionBtn.onclick = confirmAction;
+            cancelBtn.onclick = cancelAction;
+            
+            // Đóng modal khi click bên ngoài
+            modal.onclick = function(e) {
+                if (e.target === this) cancelAction();
+            };
         }
         
         // Load danh sách khiếu nại
@@ -1282,17 +1575,17 @@ $pageTitle = "Xử lý khiếu nại lệnh cộng đồng";
                                         Xem
                                     </button>
                                     ${appeal.AppealStatus === 'pending' ? `
-                                    <button class="btn-action btn-approve" onclick="processAppeal(${appeal.BanID}, 'approve')">
+                                    <button class="btn-action btn-approve" onclick="showConfirmModal('approve', ${appeal.BanID})">
                                         <span class="material-icons" style="font-size: 14px;">check</span>
                                         Duyệt
                                     </button>
-                                    <button class="btn-action btn-reject" onclick="processAppeal(${appeal.BanID}, 'reject')">
+                                    <button class="btn-action btn-reject" onclick="showConfirmModal('reject', ${appeal.BanID})">
                                         <span class="material-icons" style="font-size: 14px;">close</span>
                                         Từ chối
                                     </button>
                                     ` : ''}
                                     ${appeal.IsActive == 1 ? `
-                                    <button class="btn-action btn-info" onclick="removeBan(${appeal.BanID})">
+                                    <button class="btn-action btn-info" onclick="showConfirmModal('unban', ${appeal.BanID})">
                                         <span class="material-icons" style="font-size: 14px;">lock_open</span>
                                         Mở cấm
                                     </button>
@@ -1563,18 +1856,18 @@ $pageTitle = "Xử lý khiếu nại lệnh cộng đồng";
                         <!-- Footer -->
                         <div class="modal-footer">
                             ${appeal.AppealStatus === 'pending' ? `
-                            <button class="btn-modal-compact btn-approve-xl" onclick="processAppeal(${banId}, 'approve')">
+                            <button class="btn-modal-compact btn-approve-xl" onclick="showConfirmModal('approve', ${banId})">
                                 <span class="material-icons">check</span>
                                 DUYỆT
                             </button>
-                            <button class="btn-modal-compact btn-reject-xl" onclick="processAppeal(${banId}, 'reject')">
+                            <button class="btn-modal-compact btn-reject-xl" onclick="showConfirmModal('reject', ${banId})">
                                 <span class="material-icons">close</span>
                                 TỪ CHỐI
                             </button>
                             ` : ''}
                             
                             ${appeal.IsActive == 1 ? `
-                            <button class="btn-modal-compact btn-unban-xl" onclick="removeBan(${banId})">
+                            <button class="btn-modal-compact btn-unban-xl" onclick="showConfirmModal('unban', ${banId})">
                                 <span class="material-icons">lock_open</span>
                                 MỞ KHÓA
                             </button>
@@ -1611,13 +1904,6 @@ $pageTitle = "Xử lý khiếu nại lệnh cộng đồng";
         
         // Xử lý khiếu nại
         async function processAppeal(banId, action) {
-            const actionText = action === 'approve' ? 'duyệt' : 'từ chối';
-            const actionTitle = action === 'approve' ? 'DUYỆT' : 'TỪ CHỐI';
-            
-            if (!confirm(`Bạn có chắc muốn ${actionText} khiếu nại #${banId}?`)) {
-                return;
-            }
-            
             try {
                 const response = await fetch(`${BASE_URL}/backend/api/community/admin/process_appeal.php`, {
                     method: 'POST',
@@ -1642,7 +1928,9 @@ $pageTitle = "Xử lý khiếu nại lệnh cộng đồng";
                         ? `Đã duyệt khiếu nại #${banId} thành công. Người dùng đã được mở chặn.` 
                         : `Đã từ chối khiếu nại #${banId} thành công.`;
                     
-                    showToast(`✅ ${actionTitle} THÀNH CÔNG`, successMessage, 'success');
+                    const toastTitle = action === 'approve' ? '✅ DUYỆT THÀNH CÔNG' : '✅ TỪ CHỐI THÀNH CÔNG';
+                    
+                    showToast(toastTitle, successMessage, 'success');
                     closeModal();
                     loadAppeals(currentFilter);
                 } else {
@@ -1657,10 +1945,6 @@ $pageTitle = "Xử lý khiếu nại lệnh cộng đồng";
         
         // Xóa lệnh cấm
         async function removeBan(banId) {
-            if (!confirm('Bạn có chắc muốn mở chặn ngay lập tức? Lệnh cấm sẽ được vô hiệu hóa ngay.')) {
-                return;
-            }
-            
             try {
                 const response = await fetch(`${BASE_URL}/backend/api/community/admin/remove_ban.php`, {
                     method: 'POST',

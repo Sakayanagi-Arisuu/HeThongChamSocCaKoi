@@ -10,6 +10,7 @@ class UserBanChecker {
         this.banModal = null;
         this.banStatusBar = null;
         this.currentBanData = null;
+        this.appealModal = null;
         
         // Tự động khởi động khi load
         if (document.readyState === 'loading') {
@@ -22,9 +23,6 @@ class UserBanChecker {
     async init() {
         console.log('🟡 Initializing User Ban Checker...');
         
-        // KHÔNG kiểm tra ban status khi trang load nữa
-        // Chỉ setup interceptors
-        
         // Intercept các hành động
         this.setupInterceptors();
         
@@ -32,27 +30,22 @@ class UserBanChecker {
         this.setupNotificationClick();
     }
 
-    // Sửa hàm checkBanStatus - chỉ check
     async checkBanStatus(checkType = 'post_only') {
         if (this.isChecking) return null;
         
         this.isChecking = true;
         
         try {
-            console.log('🔍 Checking ban status for:', checkType);
-            
             const response = await fetch(`${BAN_CHECK_API}?check_type=${checkType}&_=${Date.now()}`, {
                 method: 'GET',
                 credentials: 'include'
             });
             
             if (!response.ok) {
-                console.warn(`⚠️ Ban check API returned ${response.status}`);
                 return null;
             }
             
             const data = await response.json();
-            console.log('🟡 Ban check result:', data);
             
             if (data.success && data.has_ban) {
                 this.currentBanData = data;
@@ -61,7 +54,6 @@ class UserBanChecker {
             
             return null;
         } catch (error) {
-            console.error('❌ Error checking ban status:', error);
             return null;
         } finally {
             this.isChecking = false;
@@ -78,53 +70,7 @@ class UserBanChecker {
             return false; // Không cho phép hành động
         }
         
-        // Nếu có ban nhưng không ảnh hưởng đến hành động này
-        if (banData && banData.has_ban && !banData.should_block) {
-            // KHÔNG hiển thị gì cả
-            console.log(`ℹ️ Có ban ${banData.ban_info.ban_type} nhưng không ảnh hưởng đến ${checkType}`);
-            return true; // Vẫn cho phép hành động
-        }
-        
         return true; // Cho phép hành động
-    }
-
-    // Hàm chỉ hiển thị status bar (không dùng nữa cho intercept, chỉ dùng cho notification)
-    showBanStatusBar(banData, isBlocking = true) {
-        // Xóa thanh cũ nếu có
-        this.hideBanStatusBar();
-        
-        const ban = banData.ban_info;
-        const display = banData.display_info;
-        
-        this.banStatusBar = document.createElement('div');
-        this.banStatusBar.className = `user-ban-status-bar ${isBlocking ? 'blocking' : 'warning'}`;
-        this.banStatusBar.innerHTML = `
-            <div class="ban-status-content">
-                <span class="material-icons">${isBlocking ? 'block' : 'warning'}</span>
-                <span class="ban-status-text">
-                    ${display.main_message}
-                    ${isBlocking ? ' (Đang bị hạn chế)' : ''}
-                </span>
-                <a href="javascript:void(0)" class="ban-status-details" onclick="if(window.userBanChecker) window.userBanChecker.showBanModal()">
-                    Xem chi tiết
-                </a>
-            </div>
-            <button class="ban-status-close" onclick="if(window.userBanChecker) window.userBanChecker.hideBanStatusBar()">
-                <span class="material-icons">close</span>
-            </button>
-        `;
-        
-        document.body.insertBefore(this.banStatusBar, document.body.firstChild);
-        
-        // Tự động ẩn sau 10 giây
-        setTimeout(() => this.hideBanStatusBar(), 10000);
-    }
-
-    hideBanStatusBar() {
-        if (this.banStatusBar) {
-            this.banStatusBar.remove();
-            this.banStatusBar = null;
-        }
     }
 
     showBanModal(banData = null) {
@@ -223,7 +169,7 @@ class UserBanChecker {
                         <span class="material-icons">check</span>
                         Đã hiểu
                     </button>
-                    <button class="ban-modal-btn primary" onclick="if(window.userBanChecker) window.userBanChecker.appealBan(${ban.ban_id})">
+                    <button class="ban-modal-btn primary" onclick="if(window.userBanChecker) window.userBanChecker.showAppealModal(${ban.ban_id})">
                         <span class="material-icons">contact_support</span>
                         Khiếu nại
                     </button>
@@ -243,78 +189,25 @@ class UserBanChecker {
         }
     }
 
-    async appealBan(banId) {
-        console.log('🟡 Starting appeal process for ban:', banId);
+    setupInterceptors() {
+        // 1. Intercept form đăng bài
+        this.interceptPostActions();
         
-        const reason = prompt('Nhập lý do khiếu nại của bạn:');
-        if (reason && reason.trim()) {
-            console.log('🟡 Reason:', reason);
-            
-            try {
-                const baseUrl = window.BASE_URL || '/HeThongChamSocCaKoi';
-                const apiUrl = `${baseUrl}/backend/api/community/admin/appeal_ban.php`;
-                
-                console.log('🟡 API URL:', apiUrl);
-                
-                const formData = new URLSearchParams();
-                formData.append('ban_id', banId);
-                formData.append('reason', reason);
-                
-                console.log('🟡 Sending appeal request...');
-                
-                const response = await fetch(apiUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    credentials: 'include',
-                    body: formData.toString()
-                });
-                
-                console.log('🟡 Response status:', response.status);
-                
-                const responseText = await response.text();
-                console.log('🟡 Raw response:', responseText);
-                
-                let data;
-                try {
-                    data = JSON.parse(responseText);
-                    console.log('🟡 Parsed data:', data);
-                } catch (parseError) {
-                    console.error('❌ JSON parse error:', parseError);
-                    console.error('❌ Response was:', responseText);
-                    throw new Error('Dữ liệu trả về không hợp lệ. Vui lòng thử lại.');
-                }
-                
-                if (data.success) {
-                    alert('✅ ' + data.message);
-                    this.hideBanModal();
-                    
-                    if (this.banStatusBar) {
-                        const statusText = this.banStatusBar.querySelector('.ban-status-text');
-                        if (statusText) {
-                            statusText.innerHTML += ' <span style="color: #4caf50;">(Đã gửi khiếu nại)</span>';
-                        }
-                    }
-                    
-                    if (this.currentBanData) {
-                        this.currentBanData.ban_info.appeal_status = 'pending';
-                    }
-                } else {
-                    alert('❌ Lỗi: ' + (data.error || 'Không thể gửi khiếu nại'));
-                }
-            } catch (error) {
-                console.error('❌ Appeal error:', error);
-                alert('❌ Lỗi: ' + (error.message || 'Không thể gửi khiếu nại. Vui lòng thử lại.'));
-            }
-        } else {
-            console.log('🟡 User cancelled or empty reason');
-            alert('❌ Vui lòng nhập lý do khiếu nại');
-        }
+        // 2. Intercept các hành động comment (comment mới, reply)
+        this.interceptCommentActions();
+        
+        // 3. Intercept các nút chỉnh sửa comment
+        this.interceptEditCommentActions();
+        
+        // 4. Intercept các nút thêm ảnh trong comment
+        this.interceptImageUploadActions();
+        
+        // 5. Override các hàm có sẵn
+        this.overrideExistingFunctions();
     }
 
-    setupInterceptors() {
-        // 1. Intercept form đăng bài chính
+    interceptPostActions() {
+        // Intercept form đăng bài
         const postForm = document.querySelector('#community-post-form, .post-form');
         if (postForm) {
             postForm.addEventListener('submit', async (e) => {
@@ -322,79 +215,176 @@ class UserBanChecker {
                 if (!canPost) {
                     e.preventDefault();
                     e.stopPropagation();
-                    return false;
                 }
             });
         }
         
-        // 2. Intercept nút đăng bài
-        const postBtn = document.querySelector('#post-submit-btn, .post-submit-btn');
-        if (postBtn) {
-            postBtn.addEventListener('click', async (e) => {
-                const canPost = await this.checkAndShowBanModal('post_only');
-                if (!canPost) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                }
-            });
-        }
-        
-        // 3. Intercept khi user focus vào input đăng bài
-        const postInput = document.querySelector('#community-content, textarea[name="content"]');
-        if (postInput) {
-            postInput.addEventListener('focus', async () => {
+        // Intercept khi click vào input đăng bài
+        document.addEventListener('click', async (e) => {
+            if (e.target.matches('#community-content, textarea[name="content"]')) {
                 await this.checkAndShowBanModal('post_only');
-            });
-            
-            // Khi click vào post input cũng kiểm tra
-            postInput.addEventListener('click', async () => {
-                await this.checkAndShowBanModal('post_only');
-            });
-        }
-        
-        // 4. Intercept tất cả form comment
-        document.addEventListener('submit', async (e) => {
-            if (e.target.matches('.comment-form')) {
-                const canComment = await this.checkAndShowBanModal('comment_only');
-                if (!canComment) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    return false;
-                }
             }
         });
         
-        // 5. Intercept khi user focus vào input comment
+        // Intercept khi focus vào input đăng bài
         document.addEventListener('focusin', async (e) => {
-            if (e.target.matches('.comment-form input[name="comment"], .comment-form textarea')) {
-                await this.checkAndShowBanModal('comment_only');
+            if (e.target.matches('#community-content, textarea[name="content"]')) {
+                await this.checkAndShowBanModal('post_only');
             }
         });
-        
-        // 6. Intercept khi click vào comment input
-        document.addEventListener('click', async (e) => {
-            if (e.target.matches('.comment-form input[name="comment"], .comment-form textarea')) {
-                await this.checkAndShowBanModal('comment_only');
-            }
-        });
-        
-        // 7. Intercept các nút gửi comment riêng lẻ
-        document.addEventListener('click', async (e) => {
-            const commentBtn = e.target.closest('.comment-submit-btn, .btn-comment, button[type="submit"]');
-            if (commentBtn && commentBtn.closest('.comment-form')) {
-                const canComment = await this.checkAndShowBanModal('comment_only');
-                if (!canComment) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                }
-            }
-        });
-        
-        // 8. Override hàm submitComment trong community-main.js nếu có
-        this.overrideCommentFunction();
     }
 
-    overrideCommentFunction() {
+    interceptCommentActions() {
+        // Intercept tất cả form comment và reply
+        document.addEventListener('submit', async (e) => {
+            if (e.target.matches('.comment-form, .reply-form')) {
+                const canComment = await this.checkAndShowBanModal('comment_only');
+                if (!canComment) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }
+        });
+        
+        // Intercept khi click vào input comment hoặc reply
+        document.addEventListener('click', async (e) => {
+            if (e.target.matches('.comment-form textarea, .reply-form textarea, .comment-form input, .reply-form input')) {
+                await this.checkAndShowBanModal('comment_only');
+            }
+        });
+        
+        // Intercept nút gửi comment và reply
+        document.addEventListener('click', async (e) => {
+            const submitBtn = e.target.closest('.comment-submit-btn, .reply-submit-btn, .btn-comment, .btn-reply, button[type="submit"]');
+            if (submitBtn && (submitBtn.closest('.comment-form') || submitBtn.closest('.reply-form'))) {
+                const canComment = await this.checkAndShowBanModal('comment_only');
+                if (!canComment) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }
+            
+            // Nút reply riêng
+            const replyBtn = e.target.closest('.reply-btn, .btn-reply, .comment-reply-btn');
+            if (replyBtn) {
+                const canReply = await this.checkAndShowBanModal('comment_only');
+                if (!canReply) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }
+        });
+    }
+
+    interceptEditCommentActions() {
+        // Intercept nút chỉnh sửa comment
+        document.addEventListener('click', async (e) => {
+            // Phát hiện nút chỉnh sửa comment
+            const editBtn = e.target.closest('.edit-comment-btn, .btn-edit-comment, [class*="edit-comment"]');
+            if (editBtn) {
+                const canEdit = await this.checkAndShowBanModal('comment_only');
+                if (!canEdit) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return false;
+                }
+            }
+            
+            // Phát hiện nút cập nhật comment (trong form chỉnh sửa)
+            const updateBtn = e.target.closest('.update-comment-btn, .btn-update-comment, [class*="update-comment"]');
+            if (updateBtn) {
+                const canUpdate = await this.checkAndShowBanModal('comment_only');
+                if (!canUpdate) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return false;
+                }
+            }
+        });
+        
+        // Intercept form chỉnh sửa comment
+        document.addEventListener('submit', async (e) => {
+            if (e.target.matches('.edit-comment-form, [class*="edit-comment-form"]')) {
+                const canEdit = await this.checkAndShowBanModal('comment_only');
+                if (!canEdit) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return false;
+                }
+            }
+        });
+    }
+
+    interceptImageUploadActions() {
+        // Intercept nút thêm ảnh trong comment
+        document.addEventListener('click', async (e) => {
+            // Phát hiện nút thêm ảnh trong khu vực comment
+            const imageBtn = e.target.closest('.add-image-btn, .upload-image-btn, .image-upload-btn, [class*="image-btn"]');
+            if (imageBtn && imageBtn.closest('.comment-form, .reply-form, .comment-item, .comments-section')) {
+                const canUpload = await this.checkAndShowBanModal('comment_only');
+                if (!canUpload) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return false;
+                }
+            }
+            
+            // Phát hiện icon thêm ảnh (material icons)
+            if (e.target.classList.contains('material-icons') && 
+                (e.target.textContent.includes('image') || e.target.textContent.includes('photo'))) {
+                const imageIcon = e.target.closest('button, .btn, [role="button"]');
+                if (imageIcon && imageIcon.closest('.comment-form, .reply-form, .comment-item')) {
+                    const canUpload = await this.checkAndShowBanModal('comment_only');
+                    if (!canUpload) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        return false;
+                    }
+                }
+            }
+        });
+        
+        // Intercept khi click vào input file trong comment
+        document.addEventListener('click', async (e) => {
+            if (e.target.type === 'file' && e.target.closest('.comment-form, .reply-form, .comment-item')) {
+                const canUpload = await this.checkAndShowBanModal('comment_only');
+                if (!canUpload) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    // Ngăn chặn mở file picker
+                    e.target.disabled = true;
+                    setTimeout(() => {
+                        e.target.disabled = false;
+                    }, 100);
+                    return false;
+                }
+            }
+        });
+        
+        // Intercept khi thay đổi input file (đã chọn file)
+        document.addEventListener('change', async (e) => {
+            if (e.target.type === 'file' && e.target.closest('.comment-form, .reply-form, .comment-item')) {
+                const canUpload = await this.checkAndShowBanModal('comment_only');
+                if (!canUpload) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    // Xóa file đã chọn
+                    e.target.value = '';
+                    
+                    // Hiển thị modal cảnh báo
+                    const banData = await this.checkBanStatus('comment_only');
+                    if (banData && banData.should_block) {
+                        this.showBanModal(banData);
+                    }
+                    
+                    return false;
+                }
+            }
+        });
+    }
+
+    overrideExistingFunctions() {
+        // Override hàm submitComment
         if (typeof window.submitComment === 'function') {
             const originalSubmitComment = window.submitComment;
             window.submitComment = async function(e, postId) {
@@ -407,7 +397,63 @@ class UserBanChecker {
                 }
                 return originalSubmitComment.call(this, e, postId);
             };
-            console.log('✅ Overridden submitComment function');
+        }
+        
+        // Override hàm editComment
+        if (typeof window.editComment === 'function') {
+            const originalEditComment = window.editComment;
+            window.editComment = async function(commentId) {
+                if (window.userBanChecker) {
+                    const canEdit = await window.userBanChecker.checkAndShowBanModal('comment_only');
+                    if (!canEdit) {
+                        return false;
+                    }
+                }
+                return originalEditComment.call(this, commentId);
+            };
+        }
+        
+        // Override hàm updateComment
+        if (typeof window.updateComment === 'function') {
+            const originalUpdateComment = window.updateComment;
+            window.updateComment = async function(e, commentId) {
+                if (window.userBanChecker) {
+                    const canUpdate = await window.userBanChecker.checkAndShowBanModal('comment_only');
+                    if (!canUpdate) {
+                        e.preventDefault();
+                        return false;
+                    }
+                }
+                return originalUpdateComment.call(this, e, commentId);
+            };
+        }
+        
+        // Override hàm replyComment
+        if (typeof window.replyComment === 'function') {
+            const originalReplyComment = window.replyComment;
+            window.replyComment = async function(commentId) {
+                if (window.userBanChecker) {
+                    const canReply = await window.userBanChecker.checkAndShowBanModal('comment_only');
+                    if (!canReply) {
+                        return false;
+                    }
+                }
+                return originalReplyComment.call(this, commentId);
+            };
+        }
+        
+        // Override hàm uploadImage (nếu có)
+        if (typeof window.uploadImage === 'function') {
+            const originalUploadImage = window.uploadImage;
+            window.uploadImage = async function() {
+                if (window.userBanChecker) {
+                    const canUpload = await window.userBanChecker.checkAndShowBanModal('comment_only');
+                    if (!canUpload) {
+                        return false;
+                    }
+                }
+                return originalUploadImage.apply(this, arguments);
+            };
         }
     }
 
@@ -429,19 +475,180 @@ class UserBanChecker {
         });
     }
 
-    // Hàm cũ để tương thích
-    async checkAction(actionType) {
-        return await this.checkAndShowBanModal(actionType);
+    // Hiển thị popup khiếu nại
+    showAppealModal(banId) {
+        this.hideBanModal();
+        
+        this.appealModal = document.createElement('div');
+        this.appealModal.className = 'appeal-modal-overlay';
+        this.appealModal.innerHTML = `
+            <div class="appeal-modal">
+                <div class="appeal-modal-header">
+                    <span class="material-icons">contact_support</span>
+                    <h2>Khiếu Nại Lệnh Cấm</h2>
+                    <button class="appeal-modal-close" onclick="if(window.userBanChecker) window.userBanChecker.hideAppealModal()">×</button>
+                </div>
+                
+                <div class="appeal-modal-body">
+                    <div class="appeal-info">
+                        <p><span class="material-icons">info</span> Vui lòng trình bày lý do khiếu nại của bạn.</p>
+                        <p class="appeal-note"><span class="material-icons">lightbulb</span> Lưu ý: Khiếu nại của bạn sẽ được xem xét bởi quản trị viên trong thời gian sớm nhất.</p>
+                    </div>
+                    
+                    <div class="appeal-form">
+                        <div class="form-group">
+                            <label for="appealReason">
+                                <span class="material-icons">description</span>
+                                Lý do khiếu nại:
+                            </label>
+                            <textarea 
+                                id="appealReason" 
+                                class="appeal-reason-input" 
+                                placeholder="Nhập lý do khiếu nại của bạn tại đây..." 
+                                rows="5"></textarea>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="appeal-modal-footer">
+                    <button class="appeal-modal-btn secondary" onclick="if(window.userBanChecker) window.userBanChecker.hideAppealModal()">
+                        <span class="material-icons">close</span>
+                        Hủy
+                    </button>
+                    <button class="appeal-modal-btn primary" onclick="if(window.userBanChecker) window.userBanChecker.submitAppeal(${banId})">
+                        <span class="material-icons">send</span>
+                        Gửi Khiếu Nại
+                    </button>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(this.appealModal);
+        document.body.style.overflow = 'hidden';
+        
+        setTimeout(() => {
+            const textarea = this.appealModal.querySelector('#appealReason');
+            if (textarea) {
+                textarea.focus();
+            }
+        }, 100);
     }
 
-    isUserTryingAction(actionType) {
-        const activeElement = document.activeElement;
-        const isPostInput = activeElement?.matches('#community-content, textarea[name="content"]');
-        const isCommentInput = activeElement?.matches('.comment-form input[name="comment"], .comment-form textarea');
+    hideAppealModal() {
+        if (this.appealModal) {
+            this.appealModal.remove();
+            this.appealModal = null;
+            document.body.style.overflow = '';
+        }
+    }
+
+    async submitAppeal(banId) {
+        const textarea = document.querySelector('#appealReason');
+        if (!textarea) return;
         
-        if (actionType === 'post_only' && isPostInput) return true;
-        if (actionType === 'comment_only' && isCommentInput) return true;
-        return false;
+        const reason = textarea.value.trim();
+        
+        if (!reason) {
+            this.showAppealError('Vui lòng nhập lý do khiếu nại.');
+            return;
+        }
+        
+        const submitBtn = this.appealModal?.querySelector('.appeal-modal-btn.primary');
+        if (submitBtn) {
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<span class="material-icons">hourglass_empty</span> Đang gửi...';
+            submitBtn.disabled = true;
+            
+            try {
+                const baseUrl = window.BASE_URL || '/HeThongChamSocCaKoi';
+                const apiUrl = `${baseUrl}/backend/api/community/admin/appeal_ban.php`;
+                
+                const formData = new URLSearchParams();
+                formData.append('ban_id', banId);
+                formData.append('reason', reason);
+                
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                    },
+                    credentials: 'include',
+                    body: formData.toString()
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    this.showAppealSuccess(data.message);
+                    
+                    if (this.currentBanData) {
+                        this.currentBanData.ban_info.appeal_status = 'pending';
+                    }
+                    
+                    setTimeout(() => {
+                        this.hideAppealModal();
+                    }, 2000);
+                } else {
+                    this.showAppealError(data.error || 'Không thể gửi khiếu nại. Vui lòng thử lại.');
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }
+            } catch (error) {
+                this.showAppealError('Lỗi kết nối. Vui lòng thử lại sau.');
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+            }
+        }
+    }
+
+    showAppealError(message) {
+        const oldError = this.appealModal?.querySelector('.appeal-error');
+        if (oldError) oldError.remove();
+        
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'appeal-error';
+        errorDiv.innerHTML = `
+            <span class="material-icons">error</span>
+            <span>${message}</span>
+        `;
+        
+        const form = this.appealModal?.querySelector('.appeal-form');
+        if (form) {
+            form.appendChild(errorDiv);
+        }
+        
+        setTimeout(() => {
+            if (errorDiv.parentNode) {
+                errorDiv.remove();
+            }
+        }, 5000);
+    }
+
+    showAppealSuccess(message) {
+        const modalBody = this.appealModal?.querySelector('.appeal-modal-body');
+        if (!modalBody) return;
+        
+        modalBody.innerHTML = `
+            <div class="appeal-success">
+                <div class="success-icon">
+                    <span class="material-icons">check_circle</span>
+                </div>
+                <h3>Gửi Khiếu Nại Thành Công!</h3>
+                <p>${message}</p>
+                <p class="success-note">Khiếu nại của bạn đã được gửi đến quản trị viên. Vui lòng chờ phản hồi qua thông báo hệ thống.</p>
+                <div class="success-actions">
+                    <button class="success-btn" onclick="if(window.userBanChecker) window.userBanChecker.hideAppealModal()">
+                        <span class="material-icons">check</span>
+                        Đã hiểu
+                    </button>
+                </div>
+            </div>
+        `;
+        
+        const modalFooter = this.appealModal?.querySelector('.appeal-modal-footer');
+        if (modalFooter) {
+            modalFooter.style.display = 'none';
+        }
     }
 
     // Utility functions

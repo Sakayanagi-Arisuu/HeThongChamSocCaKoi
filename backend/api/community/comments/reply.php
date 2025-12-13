@@ -131,7 +131,7 @@ try {
     $parentFullName = $parent['FullName'];
 
     // =============================================
-    // 4. XỬ LÝ NỘI DUNG VÀ MENTION
+    // 4. XỬ LÝ NỘI DUNG VÀ MENTION - PHIÊN BẢN MỚI
     // =============================================
     $processedContent = $content;
     $taggedUsers = [];
@@ -161,13 +161,22 @@ try {
             $mentionFullName = $mentionUser['FullName'] ?: $mentionUser['Username'];
             $mentionUsername = $mentionUser['Username'];
             
-            // Tạo HTML tag mention
-            $mentionHtml = '<span class="user-mention" data-user-id="' . $mentioned_user_id . '" data-username="' . $mentionUsername . '">@' . $mentionFullName . '</span>';
+            // 🟢 THAY ĐỔI: Tạo HTML tag mention mới - chỉ có tên in đậm và có thể click
+            $mentionHtml = '<span class="user-mention clickable-mention" 
+                              data-user-id="' . $mentioned_user_id . '" 
+                              data-username="' . $mentionUsername . '" 
+                              onclick="if(window.openUserProfile)window.openUserProfile(\'' . $mentionUsername . '\')"
+                              style="color: #1877f2; font-weight: 600; cursor: pointer; text-decoration: none;">
+                            ' . htmlspecialchars($mentionFullName, ENT_QUOTES, 'UTF-8') . '
+                          </span>';
             
-            // Kiểm tra xem content đã có mention chưa
-            if (strpos($processedContent, $mentionHtml) === false) {
+            // 🟢 THAY ĐỔI: Kiểm tra xem content đã có mention tên này chưa
+            $mentionNameRegex = '/' . preg_quote($mentionFullName, '/') . '/iu';
+            
+            if (!preg_match($mentionNameRegex, $processedContent)) {
                 // Nếu có nội dung khác, thêm khoảng trắng sau mention
-                $remainingContent = trim(str_replace('@' . $mentionFullName, '', $processedContent));
+                $remainingContent = $processedContent;
+                // Thêm mention vào đầu nội dung (không có @)
                 if ($remainingContent) {
                     $processedContent = $mentionHtml . ' ' . $remainingContent;
                 } else {

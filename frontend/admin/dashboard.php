@@ -101,6 +101,10 @@ $totalUsers = $stmtUsers->fetch_assoc()['total'] ?? 0;
 $stmtDispute = $conn->query("SELECT COUNT(*) as total FROM Orders WHERE Status = 'AdminReview'");
 $pendingDisputes = $stmtDispute->fetch_assoc()['total'] ?? 0;
 
+// NEW: Lấy số lượng yêu cầu rút tiền đang chờ
+$stmtWithdrawal = $conn->query("SELECT COUNT(*) as total FROM WithdrawalRequests WHERE Status = 'Pending'");
+$pendingWithdrawals = $stmtWithdrawal->fetch_assoc()['total'] ?? 0;
+
 // Lấy danh sách Shop cho Select Box
 $shops = $conn->query("SELECT UserID, FullName FROM Users WHERE Role = 'Shop'");
 
@@ -121,6 +125,7 @@ include '../../includes/header.php';
         --success-color: #10b981;
         --warning-color: #f59e0b;
         --danger-color: #ef4444;
+        --yellow-color: #ca8a04; /* New Color for Withdrawal */
     }
 
     body { background-color: var(--admin-bg); font-family: 'Inter', system-ui, sans-serif; }
@@ -157,10 +162,10 @@ include '../../includes/header.php';
     }
     .filter-select:focus { border-color: var(--accent-color); }
 
-    /* KPI Grid */
+    /* KPI Grid (Update to 5 columns if needed later, currently 4 is enough) */
     .kpi-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); /* Adjusted min-width for more cards */
         gap: 20px;
         margin-bottom: 30px;
     }
@@ -193,6 +198,7 @@ include '../../includes/header.php';
     .bg-green { background: #d1fae5; color: #059669; }
     .bg-orange { background: #ffedd5; color: #ea580c; }
     .bg-red { background: #fee2e2; color: #dc2626; }
+    .bg-yellow { background: #fef9c3; color: var(--yellow-color); } /* New Color for Withdrawal */
 
     /* Layout Content */
     .content-grid {
@@ -244,6 +250,7 @@ include '../../includes/header.php';
         margin-bottom: 8px;
         background: #f9fafb;
     }
+    .menu-item:last-child { margin-bottom: 0; }
     .menu-item:hover { background: #f3f4f6; color: var(--accent-color); }
     .menu-item i { width: 24px; text-align: center; font-size: 1.1rem; }
     .badge-count {
@@ -350,7 +357,17 @@ include '../../includes/header.php';
             <div class="kpi-sub">Quy mô dòng tiền qua sàn</div>
         </div>
 
-        <!-- 3. Người dùng -->
+        <!-- 3. Yêu cầu Rút tiền -->
+        <div class="kpi-card" style="<?= $pendingWithdrawals > 0 ? 'border-color:var(--warning-color);' : '' ?>">
+            <div class="kpi-icon bg-yellow"><i class="fa-solid fa-money-check-dollar"></i></div>
+            <div class="kpi-title">Yêu cầu Rút tiền Cần Xử Lý</div>
+            <div class="kpi-value" style="<?= $pendingWithdrawals > 0 ? 'color:var(--warning-color);' : '' ?>">
+                <?= $pendingWithdrawals ?>
+            </div>
+            <div class="kpi-sub" style="color:var(--warning-color);">Cần kiểm tra ngay</div>
+        </div>
+
+        <!-- 4. Người dùng -->
         <div class="kpi-card">
             <div class="kpi-icon bg-orange"><i class="fa-solid fa-users"></i></div>
             <div class="kpi-title">Tổng Người Dùng</div>
@@ -358,7 +375,7 @@ include '../../includes/header.php';
             <div class="kpi-sub">Shop & Khách hàng</div>
         </div>
 
-        <!-- 4. Khiếu nại -->
+        <!-- 5. Khiếu nại -->
         <div class="kpi-card" style="<?= $pendingDisputes > 0 ? 'border-color:var(--danger-color);' : '' ?>">
             <div class="kpi-icon bg-red"><i class="fa-solid fa-gavel"></i></div>
             <div class="kpi-title">Đơn Khiếu Nại Cần Xử Lý</div>
@@ -419,7 +436,14 @@ include '../../includes/header.php';
             <div class="menu-card">
                 <h3 style="margin-top:0; margin-bottom:15px; font-size:1.1rem; color:var(--text-primary);">Quản lý</h3>
                 <a href="users_management.php" class="menu-item"><i class="fa-solid fa-user-gear" style="color:#0ea5e9;"></i> Quản lý người dùng</a>
-                <a href="posts_management.php" class="menu-item"><i class="fa-solid fa-newspaper" style="color:#8b5cf6;"></i> Quản lý cộng đồng (Forum)</a>
+                <a href="/HeThongChamSocCaKoi/frontend/community/admin/ban_appeals.php" class="menu-item"><i class="fa-solid fa-newspaper" style="color:#8b5cf6;"></i> Quản lý cộng đồng (Forum)</a>
+                
+                <!-- NEW: Quản lý Rút tiền -->
+                <a href="withdrawal_management.php" class="menu-item" style="<?= $pendingWithdrawals > 0 ? 'background:#fef9c3; border:1px solid #fcd34d;' : '' ?>">
+                    <i class="fa-solid fa-money-check-dollar" style="color:#f59e0b;"></i> Xử lý Rút tiền
+                    <?php if($pendingWithdrawals > 0): ?><span class="badge-count"><?= $pendingWithdrawals ?></span><?php endif; ?>
+                </a>
+                
                 <a href="disputes.php" class="menu-item" style="<?= $pendingDisputes > 0 ? 'background:#fef2f2; border:1px solid #fecaca;' : '' ?>">
                     <i class="fa-solid fa-scale-balanced" style="color:#ef4444;"></i> Xử lý khiếu nại
                     <?php if($pendingDisputes > 0): ?><span class="badge-count"><?= $pendingDisputes ?></span><?php endif; ?>
@@ -617,19 +641,19 @@ include '../../includes/header.php';
                 // Hiển thị thông báo thành công
                 resultBox.classList.add('alert-box-success');
                 resultBox.innerHTML = `<div class="alert-title"><i class="fa-solid fa-circle-check"></i> Hoàn tất</div>
-                                       <div class="alert-desc">Đã xử lý hủy tự động. Tổng cộng <strong>${data.processed}</strong> đơn hàng đã được hủy và hoàn tiền (nếu đã thanh toán).</div>`;
+                                         <div class="alert-desc">Đã xử lý hủy tự động. Tổng cộng <strong>${data.processed}</strong> đơn hàng đã được hủy và hoàn tiền (nếu đã thanh toán).</div>`;
             } else {
                 // Hiển thị thông báo lỗi
                 resultBox.classList.add('alert-box-error');
                 resultBox.innerHTML = `<div class="alert-title"><i class="fa-solid fa-circle-xmark"></i> Lỗi xử lý</div>
-                                       <div class="alert-desc">Lỗi hệ thống: ${data.error || 'Lỗi không xác định.'} Vui lòng kiểm tra log server.</div>`;
+                                         <div class="alert-desc">Lỗi hệ thống: ${data.error || 'Lỗi không xác định.'} Vui lòng kiểm tra log server.</div>`;
             }
         } catch (error) {
             // Lỗi kết nối
             resultBox.style.display = 'block';
             resultBox.classList.add('alert-box-error');
             resultBox.innerHTML = `<div class="alert-title"><i class="fa-solid fa-circle-xmark"></i> Lỗi kết nối</div>
-                                   <div class="alert-desc">Không thể kết nối đến máy chủ API: ${error.message}</div>`;
+                                     <div class="alert-desc">Không thể kết nối đến máy chủ API: ${error.message}</div>`;
         } finally {
             btn.disabled = false;
             btn.innerHTML = '<i class="fa-solid fa-clock-rotate-left"></i> Chạy Hủy Đơn Quá Hạn (Test)';

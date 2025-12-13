@@ -25,17 +25,19 @@ if ($userId > 0 && isset($conn)) {
     $stmt->close();
 }
 
-// --- 2. LOGIC VÍ KOIPAY & SỐ DƯ ---
+// --- 2. LOGIC VÍ KOIPAY, SỐ DƯ & AVATAR ---
 $user_balance = 0;
 $wallet_url = '#';
+$avatar_db_url = ''; // Biến mới để lưu AvatarURL từ DB
 
 if ($userId > 0 && isset($conn)) {
-    // Lấy số dư thực tế
-    $stmtB = $conn->prepare("SELECT AccountBalance FROM Users WHERE UserID = ?");
+    // Lấy số dư thực tế và AvatarURL
+    $stmtB = $conn->prepare("SELECT AccountBalance, AvatarURL FROM Users WHERE UserID = ?");
     $stmtB->bind_param("i", $userId);
     $stmtB->execute();
     $resB = $stmtB->get_result()->fetch_assoc();
     $user_balance = $resB['AccountBalance'] ?? 0;
+    $avatar_db_url = $resB['AvatarURL'] ?? ''; // Lấy AvatarURL từ DB
     $stmtB->close();
 
     // Link ví
@@ -45,6 +47,12 @@ if ($userId > 0 && isset($conn)) {
         $wallet_url = '/HeThongChamSocCaKoi/frontend/users/wallet.php';
     }
 }
+
+// Xác định URL avatar cuối cùng: Ưu tiên DB, nếu không có thì dùng UI-Avatars
+$avatar_url_final = !empty($avatar_db_url) 
+    ? htmlspecialchars($avatar_db_url) 
+    : "https://ui-avatars.com/api/?name=" . urlencode($fullname) . "&background=random";
+
 
 // --- 3. LOGIC LINK DASHBOARD (CHO NÚT TỔNG QUAN) ---
 $dashboard_url = '/HeThongChamSocCaKoi/index.php'; // Mặc định
@@ -267,7 +275,8 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
                         <!-- User Menu (Avatar) - Chỉ hiện khi đã đăng nhập -->
                         <div class="relative dropdown-container ml-1">
                             <button onclick="toggleDropdown(event, 'user-dropdown')" class="w-9 h-9 rounded-full overflow-hidden border-2 border-slate-600 hover:border-orange-500 transition focus:outline-none">
-                                <img src="https://ui-avatars.com/api/?name=<?= urlencode($fullname) ?>&background=random" alt="User">
+                                <!-- Đã cập nhật để dùng $avatar_url_final -->
+                                <img src="<?= $avatar_url_final ?>" alt="Avatar" class="w-full h-full object-cover">
                             </button>
                             
                             <div id="user-dropdown" class="dropdown-content absolute right-0 top-full mt-2 w-64 bg-slate-800 rounded-xl shadow-2xl border border-slate-700 overflow-hidden z-50">
@@ -405,9 +414,9 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
 <!-- ================= CHATBOT ROBOT ICON (DRAGGABLE) ================= -->
 <div id="ai-robot-launcher" 
      class="w-14 h-14 cursor-pointer 
-            flex items-center justify-center rounded-full bg-orange-500 
-            shadow-xl border-4 border-white text-white transition-transform 
-            hover:scale-110 active:scale-95 duration-300">
+           flex items-center justify-center rounded-full bg-orange-500 
+           shadow-xl border-4 border-white text-white transition-transform 
+           hover:scale-110 active:scale-95 duration-300">
     <!-- Icon Robot -->
     <i class="fas fa-robot text-2xl"></i>
 </div>

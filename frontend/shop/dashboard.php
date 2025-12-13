@@ -363,9 +363,9 @@ include '../../includes/header.php';
             <a href="orders_manage.php?tab=Dispute" class="action-btn" style="color:#ef4444; border-color:#fca5a5; background:#fef2f2;">
                 <span style="font-size:1.2rem">⚠️</span> Giải quyết khiếu nại
             </a>
-            <a href="../../logout.php" class="action-btn" style="color:#64748b;">
+            <!-- <a href="../../logout.php" class="action-btn" style="color:#64748b;">
                 <span style="font-size:1.2rem">🚪</span> Đăng xuất
-            </a>
+            </a> -->
         </div>
     </div>
 

@@ -51,14 +51,14 @@ $page_title = "Sản phẩm yêu thích - KoiCare Shop";
   </div>
 
   <!-- Khi không có sản phẩm, JS sẽ hiển thị block này -->
-  <div id="wishlist-empty" class="wishlist-empty" style="display:none;">
-    <img src="https://img.icons8.com/clouds/300/hearts.png" alt="Wishlist trống">
-    <h3>Danh sách yêu thích của bạn đang trống</h3>
-    <p>Hãy bấm ❤ ở sản phẩm để lưu lại và so sánh sau.</p>
-    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php" class="btn primary">
-      Khám phá sản phẩm
-    </a>
-  </div>
+  <div id="wishlist-empty" class="wishlist-empty" style="display:none; text-align: center;">
+    <img src="https://img.icons8.com/clouds/300/hearts.png" alt="Wishlist trống" style="display: block; margin: 0 auto;">
+    <h3>Danh sách yêu thích của bạn đang trống</h3>
+    <p>Hãy bấm ❤ ở sản phẩm để lưu lại và so sánh sau.</p>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php" class="btn primary">
+      Khám phá sản phẩm
+    </a>
+</div>
 
   <!-- Grid sản phẩm yêu thích – sẽ được fill bằng JS -->
   <div id="wishlist-grid" class="wishlist-grid" style="display:none;"></div>

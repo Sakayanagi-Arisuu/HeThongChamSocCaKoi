@@ -20,7 +20,7 @@ $oldPass = $_POST['old_password'] ?? '';
 $newPass = $_POST['new_password'] ?? '';
 $confirmPass = $_POST['confirm_password'] ?? '';
 
-if (empty($oldPass) || empty($newPass)) {
+if (empty($oldPass) || empty($newPass) || empty($confirmPass)) {
     echo json_encode(['success' => false, 'message' => 'Vui lòng nhập đầy đủ thông tin.']);
     exit;
 }
@@ -30,10 +30,20 @@ if ($newPass !== $confirmPass) {
     exit;
 }
 
-if (strlen($newPass) < 6) {
-    echo json_encode(['success' => false, 'message' => 'Mật khẩu mới phải có ít nhất 6 ký tự.']);
+// YÊU CẦU MỚI VỀ ĐỘ PHỨC TẠP MẬT KHẨU
+// 1. Mật khẩu phải có ít nhất 8 ký tự.
+if (strlen($newPass) < 8) {
+    echo json_encode(['success' => false, 'message' => 'Mật khẩu mới phải có ít nhất 8 ký tự.']);
     exit;
 }
+
+// 2. Mật khẩu phải chứa ít nhất 1 chữ thường, 1 chữ hoa, và 1 số.
+// Regex: (?=.*[a-z]) (chữ thường), (?=.*[A-Z]) (chữ hoa), (?=.*\d) (số)
+if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/', $newPass)) {
+    echo json_encode(['success' => false, 'message' => 'Mật khẩu mới phải bao gồm chữ thường, chữ hoa và số.']);
+    exit;
+}
+// KẾT THÚC KIỂM TRA ĐỘ PHỨC TẠM MẬT KHẨU
 
 // Kiểm tra mật khẩu cũ
 $stmt = $conn->prepare("SELECT PasswordHash FROM Users WHERE UserID = ?");

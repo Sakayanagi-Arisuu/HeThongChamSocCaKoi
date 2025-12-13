@@ -118,12 +118,14 @@ function orderStatusClass($s) {
 
   <?php if (empty($orders)): ?>
     <div class="orders-empty">
-      <img src="https://img.icons8.com/clouds/300/shopping-cart.png" alt="No orders">
-      <p>Bạn chưa có đơn hàng nào.</p>
-      <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php" class="btn primary">
-        <i class="fas fa-shopping-bag"></i> Bắt đầu mua sắm
-      </a>
-    </div>
+    <center> 
+        <img src="https://img.icons8.com/clouds/300/shopping-cart.png" alt="No orders">
+        <p>Bạn chưa có đơn hàng nào.</p>
+        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php" class="btn primary">
+            <i class="fas fa-shopping-bag"></i> Bắt đầu mua sắm
+        </a>
+    </center>
+</div>
   <?php else: ?>
     <div class="orders-list">
       <?php foreach ($orders as $o): ?>

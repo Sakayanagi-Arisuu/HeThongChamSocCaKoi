@@ -22,7 +22,7 @@ $page_title = "Cộng đồng Koi";
 include '../../includes/header.php';
 
 $active_menu = 'community';
-include '../../includes/navbar.php';
+;
 
 // Load full user info
 $u = $_SESSION['username'];

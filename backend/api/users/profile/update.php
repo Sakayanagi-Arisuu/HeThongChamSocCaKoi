@@ -3,15 +3,21 @@
 session_start();
 header('Content-Type: application/json');
 
-require_once '../../../../includes/db.php'; // Điều chỉnh đường dẫn đến db.php
+require_once '../../../../includes/db.php'; // Đường dẫn DB theo file gốc bạn cung cấp
 
 // 1. Kiểm tra đăng nhập
-if (!isset($_SESSION['userid'])) {
+// Lưu ý: Kiểm tra key session cho chính xác với hệ thống của bạn (userid hay UserID)
+$userId = 0;
+if (isset($_SESSION['userid'])) {
+    $userId = $_SESSION['userid'];
+} elseif (isset($_SESSION['UserID'])) {
+    $userId = $_SESSION['UserID'];
+}
+
+if ($userId <= 0) {
     echo json_encode(['success' => false, 'message' => 'Bạn chưa đăng nhập.']);
     exit;
 }
-
-$userId = $_SESSION['userid'];
 
 // 2. Xử lý method POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -45,8 +51,8 @@ function handleUpload($fileInputName, $prefix, $userId, $uploadDir, $dbPathDir) 
     if (isset($_FILES[$fileInputName]) && $_FILES[$fileInputName]['error'] === UPLOAD_ERR_OK) {
         $fileTmpPath = $_FILES[$fileInputName]['tmp_name'];
         $fileName    = $_FILES[$fileInputName]['name'];
-        $fileSize    = $_FILES[$fileInputName]['size'];
-        $fileType    = $_FILES[$fileInputName]['type'];
+        // $fileSize    = $_FILES[$fileInputName]['size'];
+        // $fileType    = $_FILES[$fileInputName]['type'];
         
         $fileNameCmps = explode(".", $fileName);
         $fileExtension = strtolower(end($fileNameCmps));
@@ -71,7 +77,7 @@ $coverUrl  = handleUpload('cover', 'cover', $userId, $uploadDir, $dbPathDir);
 
 // 5. Cập nhật Database
 try {
-    // Xây dựng câu query động tùy vào việc có upload ảnh hay không
+    // --- A. Cập nhật thông tin User ---
     $sql = "UPDATE Users SET FullName = ?, Title = ?, Bio = ?, Phone = ?, Address = ?";
     $params = [$fullName, $title, $bio, $phone, $address];
     $types = "sssss";
@@ -97,8 +103,9 @@ try {
     $stmt->bind_param($types, ...$params);
 
     if ($stmt->execute()) {
-        // Cập nhật lại Session
-        $_SESSION['fullname'] = $fullName;
+        // Cập nhật lại Session tên hiển thị
+        if(isset($_SESSION['fullname'])) $_SESSION['fullname'] = $fullName;
+        if(isset($_SESSION['FullName'])) $_SESSION['FullName'] = $fullName;
         
         echo json_encode([
             'success' => true, 

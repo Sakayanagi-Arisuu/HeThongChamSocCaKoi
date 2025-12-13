@@ -1475,3 +1475,46 @@ ALTER TABLE Users
 ADD COLUMN IF NOT EXISTS SocialLinks JSON DEFAULT NULL AFTER Title;
 
 ALTER TABLE Users ADD COLUMN CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP;
+
+ALTER TABLE KoiFish ADD COLUMN IsFeatured TINYINT(1) DEFAULT 0;
+
+USE koi_care_system;
+
+-- =======================================================================================
+-- TÍNH NĂNG VÍ: BẢNG YÊU CẦU RÚT TIỀN (CHỦ YẾU DÀNH CHO SHOP)
+-- =======================================================================================
+
+CREATE TABLE IF NOT EXISTS WithdrawalRequests (
+    RequestID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    Amount DECIMAL(15,2) NOT NULL,
+    
+    -- Thông tin tài khoản nhận tiền
+    BankName VARCHAR(100) NOT NULL,
+    AccountName VARCHAR(100) NOT NULL,
+    AccountNumber VARCHAR(50) NOT NULL,
+    
+    -- Trạng thái yêu cầu
+    Status ENUM('Pending', 'Processing', 'Completed', 'Rejected') NOT NULL DEFAULT 'Pending',
+    
+    -- Giao dịch liên quan (tạo sau khi Completed)
+    TransactionID INT DEFAULT NULL, 
+    
+    RequestedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    ProcessedAt DATETIME DEFAULT NULL,
+    ProcessedByAdminID INT DEFAULT NULL,
+    AdminNote TEXT NULL,
+    
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    -- Giả định có TransactionID trong ShopTransactions sau khi rút thành công
+    -- FOREIGN KEY (TransactionID) REFERENCES ShopTransactions(TransactionID) ON DELETE SET NULL,
+    FOREIGN KEY (ProcessedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
+    INDEX (UserID),
+    INDEX (Status)
+);
+
+ALTER TABLE Users
+ADD COLUMN IsDeleted TINYINT(1) NOT NULL DEFAULT 0 AFTER LastSeen,
+ADD COLUMN DeletedAt DATETIME NULL AFTER IsDeleted;
+
+CREATE INDEX idx_user_isdeleted ON Users(IsDeleted);

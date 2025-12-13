@@ -877,18 +877,19 @@ async function submitReply(postId, parentId) {
     console.log('🟡 Input HTML:', input.innerHTML);
     console.log('🟡 Input text:', input.textContent);
     
-    // 🟢 FIX: LẤY TOÀN BỘ HTML LÀM NỘI DUNG
+    // 🟢 FIX: LẤY TOÀN BỘ HTML LÀM NỘI DUNG (giữ nguyên HTML từ PHP)
     let finalContent = input.innerHTML.trim();
     
     // Lấy tag mention nếu có
-    const mentionTag = input.querySelector('.user-mention');
+    const mentionTag = input.querySelector('.clickable-mention');
     let mentionedUserId = 0;
     let mentionedUsername = '';
+    let mentionedName = '';
     
     if (mentionTag) {
         mentionedUserId = mentionTag.getAttribute('data-user-id') || 0;
         mentionedUsername = mentionTag.getAttribute('data-username') || '';
-        const mentionedName = mentionTag.textContent.trim();
+        mentionedName = mentionTag.textContent.trim(); // 🟢 CHỈ LẤY TÊN, KHÔNG CÓ @
         
         console.log('🟡 Found mention tag:', { 
             userId: mentionedUserId, 
@@ -896,92 +897,9 @@ async function submitReply(postId, parentId) {
             name: mentionedName 
         });
         
-        // 🟢 FIX: LOẠI BỎ TÊN TEXT TRÙNG VỚI TAG
-        // Kiểm tra nếu text content có chứa tên mention
-        const textContent = input.textContent || '';
-        
-        // Nếu text content có tên mention (có thể ở đầu hoặc giữa)
-        if (textContent.includes(mentionedName)) {
-            // Tạo regex để loại bỏ tên mention
-            const nameRegex = new RegExp(mentionedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
-            
-            // Lấy HTML, loại bỏ text node chứa tên mention
-            const tempDiv = document.createElement('div');
-            tempDiv.innerHTML = finalContent;
-            
-            // Duyệt qua tất cả text nodes
-            const walker = document.createTreeWalker(tempDiv, NodeFilter.SHOW_TEXT, null, false);
-            let node;
-            const textNodes = [];
-            
-            while (node = walker.nextNode()) {
-                textNodes.push(node);
-            }
-            
-            // Loại bỏ tên mention từ text nodes
-            textNodes.forEach(textNode => {
-                if (textNode.textContent.includes(mentionedName)) {
-                    textNode.textContent = textNode.textContent.replace(nameRegex, '').trim();
-                    
-                    // Nếu text node trống, xóa nó
-                    if (textNode.textContent === '') {
-                        textNode.parentNode.removeChild(textNode);
-                    }
-                }
-            });
-            
-            // Lấy HTML đã sửa
-            finalContent = tempDiv.innerHTML.trim();
-            
-            // Loại bỏ tag mention trùng nếu có
-            const allTags = tempDiv.querySelectorAll('.user-mention');
-            if (allTags.length > 1) {
-                // Chỉ giữ lại tag đầu tiên
-                const firstTag = allTags[0].outerHTML;
-                // Xóa tất cả tags
-                allTags.forEach(tag => tag.remove());
-                // Thêm lại tag đầu tiên vào đầu
-                tempDiv.innerHTML = firstTag + tempDiv.innerHTML;
-                finalContent = tempDiv.innerHTML.trim();
-            }
-            
-            console.log('🟡 Cleaned HTML (removed duplicate name):', finalContent);
-        }
-    } else {
-        // Không có tag mention
-        finalContent = input.textContent.trim();
-    }
-    
-    // 🟢 LOẠI BỎ TAG TRÙNG LẶP CUỐI CÙNG
-    const tempCheckDiv = document.createElement('div');
-    tempCheckDiv.innerHTML = finalContent;
-    const allMentionTags = tempCheckDiv.querySelectorAll('.user-mention');
-    
-    if (allMentionTags.length > 1) {
-        console.log('🟡 Detected duplicate mention tags:', allMentionTags.length);
-        
-        // Chỉ giữ lại tag đầu tiên
-        const firstTag = allMentionTags[0].outerHTML;
-        
-        // Xóa tất cả text nodes
-        const textWalker = document.createTreeWalker(tempCheckDiv, NodeFilter.SHOW_TEXT, null, false);
-        let textNode;
-        let allText = '';
-        
-        while (textNode = textWalker.nextNode()) {
-            allText += textNode.textContent + ' ';
-        }
-        
-        // Loại bỏ tên mention từ text
-        if (allMentionTags[0].textContent) {
-            const name = allMentionTags[0].textContent.trim();
-            allText = allText.replace(new RegExp(name, 'g'), '').trim();
-        }
-        
-        // Tạo lại content
-        finalContent = firstTag + (allText ? ' ' + allText : '');
-        
-        console.log('🟡 Fixed duplicate tags:', finalContent);
+        // 🟢 QUAN TRỌNG: KHÔNG CẦN XỬ LÝ LẠI HTML, GIỮ NGUYÊN ĐỂ GỬI LÊN SERVER
+        // PHP sẽ xử lý và trả về HTML đã định dạng
+        console.log('🟡 Keeping HTML content for server processing');
     }
     
     console.log('🟡 Final content to send:', finalContent);
@@ -1405,16 +1323,21 @@ function buildCommentImageURL(imagePath) {
         return imagePath;
     }
     
-    // Nếu bắt đầu bằng /uploads/comments/ (từ database)
-    if (imagePath.startsWith('uploads/comments/')) {
-        // Đảm bảo có dấu / ở đầu
-        const finalPath = imagePath.startsWith('/') ? imagePath : '/' + imagePath;
-        console.log("🔍 Uploads path, adding base URL:", finalPath);
-        return BASE_URL + finalPath;
-    }
-    
-    // Nếu là đường dẫn tương đối khác
+    // Nếu là đường dẫn tương đối
     if (imagePath.includes('/')) {
+        // 🟢 FIX QUAN TRỌNG: Kiểm tra nếu bắt đầu bằng 'uploads/comments/'
+        if (imagePath.startsWith('uploads/comments/')) {
+            const finalPath = imagePath.startsWith('/') ? imagePath : '/' + imagePath;
+            console.log("🔍 Uploads path, adding base URL:", finalPath);
+            return BASE_URL + finalPath;
+        }
+        
+        // 🟢 FIX MỚI: Nếu là đường dẫn mới từ server trả về
+        if (imagePath.startsWith('/uploads/comments/')) {
+            console.log("🔍 Server path with slash:", imagePath);
+            return BASE_URL + imagePath;
+        }
+        
         const finalPath = imagePath.startsWith('/') ? imagePath : '/' + imagePath;
         console.log("🔍 Other path:", finalPath);
         return BASE_URL + finalPath;
@@ -1430,7 +1353,10 @@ function buildAvatarURL(u) {
     let url = u.AvatarURL.trim();
 
     if (url.startsWith("http://") || url.startsWith("https://")) return url;
-    if (url.startsWith("/")) return BASE_URL + url;
+    
+    // 🔴 FIX LỖI NHÂN ĐÔI BASE_URL
+    // Nếu URL bắt đầu bằng '/', nó là đường dẫn tuyệt đối (đã bao gồm BASE_URL)
+    if (url.startsWith("/")) return url; 
 
     return `${BASE_URL}/uploads/avatars/${url}`;
 }
@@ -1695,7 +1621,7 @@ function renderReplyItem(r) {
          data-has-image="${hasImageValue ? 1 : 0}"
          data-image-url="${r.ImageURL || ''}">
         
-        <div class="comment-avatar" onclick="if(window.openUserProfile)window.openUserProfile('${username}')">
+        <div class="comment-avatar" onclick="openUserProfileById(${userId})">
             ${avatarUrl ? `
                 <img class="comment-avatar-img"
                      src="${avatarUrl}"
@@ -1707,7 +1633,7 @@ function renderReplyItem(r) {
 
         <div class="comment-body">
             <div class="comment-bubble">
-                <div class="comment-name" onclick="if(window.openUserProfile)window.openUserProfile('${username}')">
+               <div class="comment-name" onclick="openUserProfileById(${userId})">
                     ${nameWithBadge}
                 </div>
                 <div class="comment-text">${contentHTML}</div>
@@ -1963,84 +1889,36 @@ function cleanCommentContent(html) {
     
     console.log("🔍 cleanCommentContent INPUT:", html);
     
-    // 🟢 FIX: LOẠI BỎ TAG TRÙNG LẶP
-    // Tìm tất cả các user-mention tags
-    const mentionRegex = /<span class="user-mention"[^>]*data-user-id="(\d+)"[^>]*data-username="([^"]*)"[^>]*>([^<]+)<\/span>/g;
-    const mentions = [];
-    let match;
+    // Tạo element tạm
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = html;
     
-    while ((match = mentionRegex.exec(html)) !== null) {
-        mentions.push({
-            userId: match[1],
-            username: match[2],
-            fullName: match[3],
-            start: match.index,
-            end: match.index + match[0].length
-        });
-    }
+    // Loại bỏ script nguy hiểm
+    const scripts = tempDiv.querySelectorAll('script, style, iframe, object, embed');
+    scripts.forEach(el => el.remove());
     
-    // 🟢 NẾU CÓ NHIỀU HƠN 1 MENTION CÙNG USER, LOẠI BỎ TRÙNG
-    let cleaned = html;
-    
-    if (mentions.length > 1) {
-        // Nhóm theo userId
-        const groupedByUser = {};
-        mentions.forEach((mention, index) => {
-            if (!groupedByUser[mention.userId]) {
-                groupedByUser[mention.userId] = [];
-            }
-            groupedByUser[mention.userId].push({...mention, index});
-        });
-        
-        // Giữ lại mention đầu tiên của mỗi user
-        const mentionsToKeep = [];
-        Object.values(groupedByUser).forEach(userMentions => {
-            if (userMentions.length > 0) {
-                mentionsToKeep.push(userMentions[0]);
-            }
-        });
-        
-        // Xây dựng lại HTML
-        if (mentionsToKeep.length < mentions.length) {
-            let result = '';
-            let lastIndex = 0;
+    // 🟢 FIX: Xử lý các tag mention - đảm bảo onclick đúng
+   // SỬA LẠI THÀNH:
+    const mentions = tempDiv.querySelectorAll('.user-mention, .clickable-mention');
+    mentions.forEach(mention => {
+        const mentionUserId = mention.getAttribute('data-user-id');
+        if (mentionUserId) {
+            mention.setAttribute('onclick', 
+                `openUserProfileById(${mentionUserId}); event.stopPropagation();`
+            );
             
-            mentionsToKeep.forEach(mention => {
-                // Thêm phần trước mention
-                result += cleaned.substring(lastIndex, mention.start);
-                // Thêm mention (giữ lại)
-                const mentionHtml = cleaned.substring(mention.start, mention.end);
-                result += mentionHtml;
-                lastIndex = mention.end;
-            });
-            
-            // Thêm phần còn lại
-            result += cleaned.substring(lastIndex);
-            cleaned = result;
-        }
-    }
-    
-    // 🟢 XỬ LÝ "NGƯỜI DÙNG MỚI" TRONG TAG
-    cleaned = cleaned.replace(
-        /<span class="user-mention"[^>]*data-user-id="(\d+)"[^>]*data-username="([^"]*)"[^>]*>([^<]+)<\/span>/g,
-        function(match, userId, username, fullName) {
-            // 🟢 NẾU LÀ "NGƯỜI DÙNG MỚI", DÙNG USERNAME
-            if (fullName.includes("Người dùng mới") || fullName.includes("New User")) {
-                return `<span class="user-mention" data-user-id="${userId}" data-username="${username}">${username}</span>`;
+            // Đảm bảo có style đúng
+            if (!mention.hasAttribute('style')) {
+                mention.setAttribute('style', 
+                    'color: #1877f2; font-weight: 600; cursor: pointer; text-decoration: none;'
+                );
             }
-            // 🟢 GIỮ NGUYÊN NẾU BÌNH THƯỜNG
-            return match;
         }
-    );
-    
-    // 🟢 LOẠI BỎ TAG RỖNG HOẶC TRÙNG LẶP SAU KHI XỬ LÝ
-    cleaned = cleaned.replace(/<span class="user-mention"[^>]*><\/span>/g, '');
-    cleaned = cleaned.replace(/(<span class="user-mention"[^>]*>.*?<\/span>)\s*\1/g, '$1');
-    
-    // 🟢 LOẠI BỎ KHOẢNG TRẮNG THỪA
-    cleaned = cleaned.replace(/\s+/g, ' ').trim();
-    
+    });
+        
+    const cleaned = tempDiv.innerHTML;
     console.log("🔍 cleanCommentContent OUTPUT:", cleaned);
+    
     return cleaned;
 }
 (function() {
@@ -2170,6 +2048,7 @@ function toggleCommentMenu(commentId, event) {
     
     console.log('✅ Menu toggled');
 }
+// 🟢 HÀM CHỈNH SỬA COMMENT VỚI GIAO DIỆN ĐẸP HƠN
 function editComment(commentId, event) {
     if (event) {
         event.stopPropagation();
@@ -2211,48 +2090,89 @@ function editComment(commentId, event) {
     // Kiểm tra nếu đang chỉnh sửa rồi
     if (commentElement.querySelector('.comment-edit-box')) return;
     
-    // 🟢 TẠO EDIT BOX ĐƠN GIẢN (giống comment box)
+    // 🟢 TẠO EDIT BOX ĐẸP HƠN
     const editBoxHTML = `
         <div class="comment-edit-box" id="comment-edit-${commentId}">
-            <div class="comment-edit-input-wrapper">
-                <textarea class="comment-edit-input" 
-                          placeholder="Chỉnh sửa bình luận..."
-                          rows="3">${plainText}</textarea>
-                
-                <div class="comment-edit-buttons">
-                    <button class="comment-edit-add-image" 
-                            onclick="document.getElementById('edit-image-input-${commentId}').click()">
-                        <span class="material-icons">image</span>
-                    </button>
-                    <button class="comment-edit-send" onclick="saveCommentEditSimple(${commentId}, event)">
-                        <span class="material-icons">check</span>
-                    </button>
+            <div class="edit-box-header">
+                <span class="edit-icon">
+                    <span class="material-icons">edit</span>
+                </span>
+                <h4 class="edit-title">Chỉnh sửa bình luận</h4>
+                <button class="edit-close-btn" onclick="cancelCommentEditSimple(${commentId}, event)">
+                    <span class="material-icons">close</span>
+                </button>
+            </div>
+            
+            <div class="edit-box-body">
+                <div class="edit-input-wrapper">
+                    <textarea class="comment-edit-input" 
+                              placeholder="Nhập nội dung chỉnh sửa..."
+                              rows="4">${plainText}</textarea>
+                    <div class="edit-char-counter">
+                        <span id="char-count-${commentId}">${plainText.length}</span>/2000
+                    </div>
                 </div>
                 
-                <input type="file" 
-                       class="edit-image-input" 
-                       id="edit-image-input-${commentId}" 
-                       accept="image/*" 
-                       style="display:none;"
-                       onchange="handleEditImageUpload(${commentId}, this)">
-            </div>
-            
-            <!-- Preview ảnh hiện tại/mới -->
-            <div class="comment-edit-preview-container" id="edit-preview-${commentId}">
-                ${hasCurrentImage ? `
-                    <div class="comment-edit-preview" id="current-image-${commentId}">
-                        <img src="${currentImageUrl}" alt="Ảnh hiện tại">
-                        <button type="button" class="remove-edit-image" onclick="removeEditImage(${commentId})">
-                            <span class="material-icons">close</span>
-                        </button>
+                <div class="edit-image-section">
+                    <div class="edit-image-preview" id="edit-preview-${commentId}">
+                        ${hasCurrentImage ? `
+                            <div class="current-image-preview">
+                                <div class="preview-header">
+                                    <span class="preview-label">Ảnh hiện tại</span>
+                                    <button type="button" class="remove-preview-btn" onclick="removeEditImage(${commentId})">
+                                        <span class="material-icons">delete</span>
+                                    </button>
+                                </div>
+                                <div class="image-wrapper">
+                                    <img src="${currentImageUrl}" alt="Ảnh hiện tại" 
+                                         onclick="openSimpleImagePreview('${currentImageUrl}')">
+                                    <div class="image-overlay">
+                                        <span class="material-icons">zoom_in</span>
+                                    </div>
+                                </div>
+                            </div>
+                        ` : ''}
                     </div>
-                ` : ''}
+                    
+                    <div class="edit-image-actions">
+                        <label class="add-image-btn" for="edit-image-input-${commentId}">
+                            <span class="material-icons">add_photo_alternate</span>
+                            <span class="btn-text">Thêm ảnh mới</span>
+                        </label>
+                        ${hasCurrentImage ? `
+                            <button class="remove-image-btn" onclick="removeEditImage(${commentId})">
+                                <span class="material-icons">delete</span>
+                                <span class="btn-text">Xóa ảnh</span>
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
             </div>
             
-            <div class="comment-edit-controls-simple">
-                <button class="cancel-edit-btn" onclick="cancelCommentEditSimple(${commentId}, event)">Hủy</button>
-                <div class="edit-tips">Ảnh bị xóa sẽ không được lưu</div>
+            <div class="edit-box-footer">
+                <div class="edit-tips">
+                    <span class="material-icons" style="font-size:16px;">info</span>
+                    <span>Kích thước ảnh tối đa: 5MB. Định dạng: JPG, PNG, GIF, WebP</span>
+                </div>
+                
+                <div class="edit-buttons">
+                    <button class="edit-cancel-btn" onclick="cancelCommentEditSimple(${commentId}, event)">
+                        <span class="material-icons">cancel</span>
+                        Hủy
+                    </button>
+                    <button class="edit-save-btn" onclick="saveCommentEditSimple(${commentId}, event)">
+                        <span class="material-icons">check_circle</span>
+                        Lưu thay đổi
+                    </button>
+                </div>
             </div>
+            
+            <input type="file" 
+                   class="edit-image-input" 
+                   id="edit-image-input-${commentId}" 
+                   accept="image/*" 
+                   style="display:none;"
+                   onchange="handleEditImageUpload(${commentId}, this)">
         </div>
     `;
     
@@ -2265,16 +2185,31 @@ function editComment(commentId, event) {
     // Thêm edit box vào DOM
     commentTextElement.insertAdjacentHTML('afterend', editBoxHTML);
     
-    // Focus vào textarea
+    // Focus vào textarea và đếm ký tự
     setTimeout(() => {
         const textarea = document.querySelector(`#comment-edit-${commentId} textarea`);
         if (textarea) {
             textarea.focus();
             textarea.select();
+            
+            // Đếm ký tự
+            textarea.addEventListener('input', function() {
+                const charCount = this.value.length;
+                document.getElementById(`char-count-${commentId}`).textContent = charCount;
+                
+                // Đổi màu khi gần giới hạn
+                const charCounter = this.parentElement.querySelector('.edit-char-counter');
+                if (charCount > 1800) {
+                    charCounter.style.color = '#ff9800';
+                } else if (charCount > 1900) {
+                    charCounter.style.color = '#f44336';
+                } else {
+                    charCounter.style.color = '#666';
+                }
+            });
         }
     }, 10);
 }
-
 // 🟢 HÀM UPLOAD ẢNH KHI CHỈNH SỬA
 function handleEditImageUpload(commentId, input) {
     console.log('🟡 Uploading image for edit:', commentId);
@@ -2442,8 +2377,7 @@ function removeEditImage(commentId) {
         fileInput.value = '';
     }
 }
-
-// 🟢 HÀM LƯU CHỈNH SỬA ĐƠN GIẢN
+// 🟢 HÀM LƯU CHỈNH SỬA ĐƠN GIẢN - FIX XỬ LÝ ẢNH
 async function saveCommentEditSimple(commentId, event) {
     if (event) {
         event.stopPropagation();
@@ -2468,7 +2402,7 @@ async function saveCommentEditSimple(commentId, event) {
     }
     
     try {
-        // 🟢 TẠO FORMDATA
+        // 🟢 TẠO FORMDATA VỚI ĐẦY ĐỦ THÔNG TIN
         const formData = new FormData();
         formData.append('comment_id', commentId);
         formData.append('content', newContent.replace(/\n/g, '<br>'));
@@ -2476,42 +2410,31 @@ async function saveCommentEditSimple(commentId, event) {
         // 🟢 KIỂM TRA TRẠNG THÁI ẢNH
         const fileInput = document.getElementById(`edit-image-input-${commentId}`);
         const previewContainer = document.getElementById(`edit-preview-${commentId}`);
+        
         const hasNewImage = fileInput && fileInput.files && fileInput.files.length > 0;
         const hasPreview = previewContainer && previewContainer.innerHTML.trim() !== '';
         
-        console.log('🟡 Image status for edit:', { 
+        console.log('🟡 Edit image status:', { 
             hasNewImage, 
             hasPreview,
             fileExists: fileInput?.files[0]?.name || 'none'
         });
         
-        // Debug: Kiểm tra file
+        // 🟢 XỬ LÝ ẢNH THEO 3 TRƯỜNG HỢP
         if (hasNewImage) {
-            console.log('🟡 New image file:', {
-                name: fileInput.files[0].name,
-                size: fileInput.files[0].size,
-                type: fileInput.files[0].type
-            });
-        }
-        
-        // 🟢 XỬ LÝ ẢNH
-        if (hasNewImage) {
-            // CÓ ẢNH MỚI - upload lên
+            // 1. CÓ ẢNH MỚI - thêm vào formData
             formData.append('image', fileInput.files[0]);
-            formData.append('has_image', '1');
-            formData.append('action', 'replace');
-            console.log('📤 Uploading new image for edit');
+            formData.append('image_action', 'replace');
+            console.log('📤 Adding new image to edit');
             
         } else if (!hasPreview) {
-            // ĐÃ XÓA ẢNH GỐC (không có preview)
-            formData.append('action', 'remove');
-            formData.append('has_image', '0');
+            // 2. ĐÃ XÓA ẢNH GỐC - gửi thông tin xóa
+            formData.append('image_action', 'remove');
             console.log('🗑️ Removing image from edit');
             
         } else {
-            // GIỮ NGUYÊN ẢNH CŨ
-            formData.append('action', 'keep');
-            formData.append('has_image', '1');
+            // 3. GIỮ NGUYÊN ẢNH CŨ - gửi thông tin giữ nguyên
+            formData.append('image_action', 'keep');
             console.log('💾 Keeping original image');
         }
         
@@ -2525,15 +2448,16 @@ async function saveCommentEditSimple(commentId, event) {
             }
         }
         
-        // 🟢 HIỂN THỊ LOADING
+        // 🟢 HIỂN THỊ LOADING (FIXED)
         const saveBtn = editBox.querySelector('.comment-edit-send');
-        const originalHTML = saveBtn ? saveBtn.innerHTML : '';
+        let originalHTML = ''; // 🟢 ĐẶT BIẾN Ở ĐÂY
         if (saveBtn) {
+            originalHTML = saveBtn.innerHTML; // 🟢 LƯU HTML GỐC
             saveBtn.innerHTML = '<span class="material-icons" style="animation: spin 1s linear infinite;">refresh</span>';
             saveBtn.disabled = true;
         }
         
-        // 🟢 GỬI REQUEST
+        // 🟢 GỬI REQUEST ĐẾN API UPDATE VỚI ẢNH
         console.log('🟡 Sending edit request to:', `${BASE_URL}/backend/api/community/comments/update.php`);
         
         const res = await fetch(`${BASE_URL}/backend/api/community/comments/update.php`, {
@@ -2557,36 +2481,115 @@ async function saveCommentEditSimple(commentId, event) {
             throw new Error('Server trả về dữ liệu không hợp lệ');
         }
         
+        // 🟢 DEBUG CHI TIẾT PHẢN HỒI
+        console.log('🔍 Detailed edit response:', {
+            success: data.success,
+            hasImageUrl: !!data.image_url,
+            image_url: data.image_url,
+            hasCommentImage: !!(data.comment && data.comment.ImageURL),
+            commentImage: data.comment?.ImageURL,
+            image_removed: data.image_removed,
+            fullData: data
+        });
+        
         if (!data.success) {
             throw new Error(data.error || 'Không thể cập nhật');
         }
         
-        // 🟢 CẬP NHẬT GIAO DIỆN - CẢI THIỆN PHẦN NÀY
+        // 🟢 CẬP NHẬT GIAO DIỆN DỰA TRÊN KẾT QUẢ TỪ SERVER
         commentTextElement.innerHTML = newContent.replace(/\n/g, '<br>');
         commentTextElement.style.display = 'block';
         
-        // 🟢 QUAN TRỌNG: XỬ LÝ ẢNH SAU KHI CẬP NHẬT
-        if (data.image_url || data.comment?.ImageURL) {
+        // 🟢 HÀM FIX URL ẢNH
+        function fixImageUrlForDisplay(url) {
+            console.log("🛠️ Fixing image URL:", url);
+            
+            if (!url) return '';
+            
+            // Nếu đã là URL đầy đủ
+            if (url.startsWith('http://') || url.startsWith('https://')) {
+                return url;
+            }
+            
+            // Nếu bắt đầu bằng 'uploads/comments/' (không có / ở đầu)
+            if (url.startsWith('uploads/comments/')) {
+                return BASE_URL + '/' + url;
+            }
+            
+            // Nếu bắt đầu bằng '/uploads/comments/' (có / ở đầu)
+            if (url.startsWith('/uploads/comments/')) {
+                return BASE_URL + url;
+            }
+            
+            // Nếu chỉ là tên file
+            if (!url.includes('/')) {
+                return BASE_URL + '/uploads/comments/' + url;
+            }
+            
+            // Mặc định
+            return BASE_URL + '/' + url;
+        }
+        
+        // 🟢 XỬ LÝ ẢNH THEO PHẢN HỒI TỪ SERVER
+        if (data.image_url || (data.comment && data.comment.ImageURL)) {
             // CÓ ẢNH MỚI HOẶC ẢNH ĐƯỢC GIỮ LẠI
-            const imageUrl = data.image_url || buildCommentImageURL(data.comment.ImageURL);
-            const imageHTML = `
-                <div class="comment-image-container">
-                    <div class="comment-image" onclick="openSimpleImagePreview('${imageUrl}')">
-                        <img src="${imageUrl}" alt="Ảnh đính kèm" loading="lazy">
+            let rawImageUrl = data.image_url || data.comment.ImageURL;
+            
+            // 🟢 SỬ DỤNG HÀM FIX URL
+            let imageUrl = fixImageUrlForDisplay(rawImageUrl);
+            console.log("✅ Final image URL (fixed):", imageUrl);
+            
+            // 🟢 THÊM TIMESTAMP ĐỂ TRÁNH CACHE
+            const timestamp = new Date().getTime();
+            const imageUrlWithTimestamp = `${imageUrl}?t=${timestamp}`;
+            
+            // Tạo HTML cho ảnh mới
+            const newImageHTML = `
+                <div class="comment-image-container" id="comment-image-${commentId}">
+                    <div class="comment-image" onclick="openSimpleImagePreview('${imageUrlWithTimestamp}')">
+                        <img src="${imageUrlWithTimestamp}" 
+                             alt="Ảnh đính kèm" 
+                             loading="lazy"
+                             onload="console.log('✅ Image loaded successfully:', this.src)"
+                             onerror="
+                                console.error('❌ Image load failed:', this.src);
+                                this.style.display='none';
+                                this.parentElement.innerHTML = '<div style=\'color:#f44336;padding:10px;background:#ffebee;border-radius:8px;\'>Không thể tải ảnh</div>';
+                             ">
                     </div>
                 </div>
             `;
             
             if (commentImageContainer) {
-                // Thay thế container ảnh cũ
-                commentImageContainer.outerHTML = imageHTML;
+                // Thay thế ảnh cũ
+                commentImageContainer.outerHTML = newImageHTML;
             } else {
-                // Thêm container ảnh mới
-                commentTextElement.insertAdjacentHTML('afterend', imageHTML);
+                // Thêm ảnh mới
+                commentTextElement.insertAdjacentHTML('afterend', newImageHTML);
             }
-            console.log('✅ Image updated in UI:', imageUrl);
             
-        } else if (data.remove_image || data.action === 'remove') {
+            // 🟢 KIỂM TRA NGAY LẬP TỨC NẾU ẢNH LOAD
+            setTimeout(() => {
+                const newImage = document.querySelector(`#comment-image-${commentId} img`);
+                if (newImage) {
+                    console.log('🔄 Checking image load status:', {
+                        src: newImage.src,
+                        complete: newImage.complete,
+                        naturalWidth: newImage.naturalWidth,
+                        naturalHeight: newImage.naturalHeight
+                    });
+                    
+                    if (!newImage.complete || newImage.naturalWidth === 0) {
+                        console.warn('⚠️ Image may not load properly, trying alternative URL');
+                        // Thử URL không có timestamp
+                        newImage.src = imageUrl + '?t=' + new Date().getTime();
+                    }
+                }
+            }, 100);
+            
+            console.log('✅ Image updated in UI with timestamp:', imageUrlWithTimestamp);
+            
+        } else if (data.image_removed) {
             // ĐÃ XÓA ẢNH
             if (commentImageContainer) {
                 commentImageContainer.remove();
@@ -2597,6 +2600,15 @@ async function saveCommentEditSimple(commentId, event) {
             // GIỮ NGUYÊN ẢNH CŨ
             if (commentImageContainer) {
                 commentImageContainer.style.display = 'block';
+                
+                // 🟢 THÊM TIMESTAMP ĐỂ TRÁNH CACHE CHO ẢNH CŨ
+                const oldImg = commentImageContainer.querySelector('img');
+                if (oldImg) {
+                    const timestamp = new Date().getTime();
+                    const oldSrc = oldImg.src.split('?')[0];
+                    oldImg.src = oldSrc + '?t=' + timestamp;
+                    console.log('🔄 Added timestamp to old image:', oldImg.src);
+                }
             }
             console.log('✅ Image kept unchanged');
         }
@@ -2604,17 +2616,17 @@ async function saveCommentEditSimple(commentId, event) {
         // 🟢 XÓA EDIT BOX
         editBox.remove();
         
-        // 🟢 THÔNG BÁO
-        showToast('✅ Đã cập nhật bình luận và ảnh');
+        // 🟢 THÔNG BÁO THÀNH CÔNG
+        showToast('✅ Đã cập nhật bình luận thành công');
         console.log('✅ Edit successful');
         
     } catch (err) {
         console.error("❌ Lỗi chỉnh sửa:", err);
         showToast('❌ Lỗi: ' + err.message, 'error');
         
-        // Khôi phục nút
-        const saveBtn = editBox.querySelector('.comment-edit-send');
-        if (saveBtn) {
+        // 🟢 FIX: KHÔI PHỤC NÚT (FIXED)
+        const saveBtn = editBox?.querySelector('.comment-edit-send');
+        if (saveBtn && originalHTML) { // 🟢 KIỂM TRA originalHTML TỒN TẠI
             saveBtn.innerHTML = originalHTML;
             saveBtn.disabled = false;
         }
@@ -3662,7 +3674,7 @@ function renderCommentItem(c, postId) {
          data-has-image="${c.HasImage ? 1 : 0}"
          data-image-url="${c.ImageURL || ''}">
         
-        <div class="comment-avatar" onclick="if(window.openUserProfile)window.openUserProfile('${username}')">
+       <div class="comment-avatar" onclick="openUserProfileById(${userId})">
             ${avatarUrl ? `
                 <img class="comment-avatar-img"
                      src="${avatarUrl}"
@@ -3674,7 +3686,7 @@ function renderCommentItem(c, postId) {
 
         <div class="comment-body">
             <div class="comment-bubble">
-                <div class="comment-name" onclick="if(window.openUserProfile)window.openUserProfile('${username}')">
+               <div class="comment-name" onclick="openUserProfileById(${userId})">
                     ${nameWithBadge} <!-- ĐÃ THÊM BADGE VÀO ĐÂY -->
                 </div>
                 <div class="comment-text">${contentHTML}</div>

@@ -243,7 +243,7 @@
     <label class="footer-text">
       <input type="checkbox" checked>
       Tôi đã đọc kỹ và đồng ý
-      <a href="https://sakayanagi-arisuu.github.io/koi-privacy/terms.html"
+      <a href="/HeThongChamSocCaKoi/privacy.html"
          target="_blank"
          rel="noopener noreferrer">
         điều khoản sử dụng

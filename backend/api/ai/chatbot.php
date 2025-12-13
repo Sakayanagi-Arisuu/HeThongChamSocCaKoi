@@ -1,53 +1,51 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 
-// 🔑 API key của bạn
+// 🔑 API key của bạn (Nên được lưu trữ an toàn hơn trong môi trường Production)
 $api_key = 'AIzaSyA3ZyLAlqboXcCGqI7Sliq54VIi2_tqXLA';
 
 // 📥 Lấy nội dung người dùng nhập
 $input = json_decode(file_get_contents('php://input'), true);
 $prompt = trim($input['prompt'] ?? '');
+// Nhận toàn bộ lịch sử trò chuyện (dưới dạng mảng)
+$history = $input['history'] ?? []; 
 
 if (!$prompt) {
     echo json_encode(['error' => 'Prompt không hợp lệ.']);
     exit;
 }
 
-/*
-  ✅ Thêm "lời nhắc hệ thống" để Gemini hiểu vai trò của mình:
-  - Là trợ lý KoiCare
-  - Trả lời bằng tiếng Việt, ngắn gọn, thân thiện
-  - Không giải thích lan man
-*/
-$data = [
-  "contents" => [
-    [
-      "role" => "user",
-      "parts" => [[
-  "text" => "Bạn là trợ lý của một trang web sát thủ chuyên nghiệp, bạn luôn tư vấn ngắn gọn nhưng chuẩn xác ( 2- 3 câu) , chuyên hướng dẫn khách hàng cách thủ tiêu mục tiêu một cách gọn gàng và ngắn gọn nhất."
-]]
+// 1. Thêm tin nhắn mới nhất của người dùng vào cuối lịch sử
+$history[] = [
+    "role" => "user",
+    "parts" => [[ "text" => $prompt ]]
+];
 
-    ],
-    [
-      "role" => "user",
-      "parts" => [[ "text" => $prompt ]]
+// 2. Định nghĩa lời nhắc hệ thống (Persona)
+$system_instruction = "Bạn là trợ lý KoiCare chuyên nghiệp. Bạn luôn tư vấn ngắn gọn nhưng chuẩn xác (tối đa 3 câu) và luôn trả lời bằng tiếng Việt.";
+
+// 3. Xây dựng payload với System Instruction và toàn bộ History trong Contents
+$data = [
+    "contents" => $history,
+    "systemInstruction" => [
+        "parts" => [[ "text" => $system_instruction ]]
     ]
-  ]
 ];
 
 // 🧠 Model mới nhất, ổn định (2025)
-$url = "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=$api_key";
+$url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$api_key";
 
 // 🚀 Cấu hình cURL
 $ch = curl_init($url);
 curl_setopt_array($ch, [
-  CURLOPT_RETURNTRANSFER => true,
-  CURLOPT_POST => true,
-  CURLOPT_POSTFIELDS => json_encode($data, JSON_UNESCAPED_UNICODE),
-  CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
-  // Nếu test trên localhost bị SSL error, bật 2 dòng dưới:
-  // CURLOPT_SSL_VERIFYPEER => false,
-  // CURLOPT_SSL_VERIFYHOST => false,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST => true,
+    // Đảm bảo JSON được mã hóa mà không thoát Unicode
+    CURLOPT_POSTFIELDS => json_encode($data, JSON_UNESCAPED_UNICODE), 
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    // Tùy chọn nếu cần
+    // CURLOPT_SSL_VERIFYPEER => false,
+    // CURLOPT_SSL_VERIFYHOST => false,
 ]);
 
 $response = curl_exec($ch);

@@ -19,11 +19,21 @@ function goToUserProfileWithBack(username) {
     localStorage.setItem('community_previous_title', document.title);
     localStorage.setItem('community_previous_scroll', window.scrollY.toString());
     
-    // Tạo URL profile
-    const profileUrl = `${window.BASE_URL}/frontend/community/user_posts.php?u=${encodeURIComponent(username)}`;
+    let profileUrl;
+    
+    if (window.CURRENT_USERNAME && username === window.CURRENT_USERNAME) {
+        // Mở profile của chính mình
+        profileUrl = `${window.BASE_URL || '/HeThongChamSocCaKoi'}/frontend/users/public_profile.php?id=${window.CURRENT_USER_ID || 0}`;
+    } else {
+        // 🟢 FIX: Sử dụng User ID thay vì username
+        profileUrl = `${window.BASE_URL || '/HeThongChamSocCaKoi'}/frontend/users/public_profile.php?u=${encodeURIComponent(username)}`;
+    }
     
     // 🟢 ĐÓNG MODAL TRƯỚC KHI CHUYỂN TRANG
-    closePostModal();
+    const modal = document.getElementById("post-modal");
+    if (modal && modal.style.display === "flex") {
+        closePostModal();
+    }
     
     // 🟢 CHUYỂN TRANG TRONG CÙNG TAB
     setTimeout(() => {
@@ -31,47 +41,35 @@ function goToUserProfileWithBack(username) {
     }, 100);
 }
 
-// Khi chọn ảnh
-document.addEventListener("DOMContentLoaded", () => {
-    // Focus vào textarea khi click input Facebook
-    const facebookInput = document.querySelector('.facebook-input');
-    if (facebookInput) {
-        facebookInput.addEventListener('click', focusTextarea);
+// Hàm mở profile bằng user ID
+function openUserProfileById(userId) {
+    console.log("🎯 openUserProfileById called from create:", userId);
+    
+    // Chuyển đổi sang số
+    const id = Number(userId);
+    
+    // Kiểm tra hợp lệ
+    if (!id || isNaN(id) || id <= 0) {
+        console.error("❌ Invalid user ID:", userId);
+        
+        // Fallback: Mở profile của chính mình
+        const currentId = Number(window.CURRENT_USER_ID) || 0;
+        if (currentId && currentId > 0) {
+            console.log("🔄 Falling back to current user ID:", currentId);
+            window.location.href = `${window.BASE_URL || '/HeThongChamSocCaKoi'}/frontend/users/public_profile.php?id=${currentId}`;
+        } else {
+            alert("Không tìm thấy thông tin người dùng");
+        }
+        return false;
     }
     
-    // Setup các event listeners cũ (vẫn dùng grid cũ)
-    setupOldComposerEvents();
-    setupUserProfileLinksInModal();
-});
-
-// Thêm vào đầu file community-post-create.js (sau phần DOMContentLoaded)
-function openUserProfileFromModal() {
-    const username = window.CURRENT_USERNAME;
-    if (!username) {
-        console.error('❌ Không tìm thấy username');
-        return;
-    }
-    
-    // 🟢 SỬA: MỞ TRONG CÙNG TAB
-    goToUserProfileWithBack(username);
+    // Mở profile
+    console.log("✅ Opening profile for ID:", id);
+    window.location.href = `${window.BASE_URL || '/HeThongChamSocCaKoi'}/frontend/users/public_profile.php?id=${id}`;
+    return true;
 }
 
-function openUserProfileInSameTab() {
-    const username = window.CURRENT_USERNAME;
-    
-    if (!username || username === 'undefined' || username === 'null') {
-        console.error('❌ Không tìm thấy username');
-        alert('Không thể mở trang cá nhân');
-        return;
-    }
-    
-    console.log('🟡 Mở trang cá nhân của:', username);
-    
-    // Gọi hàm mới để điều hướng
-    goToUserProfileWithBack(username);
-}
-
-// Xóa dòng gây lỗi và thay bằng hàm mới
+// ========= KHỞI TẠO KHI DOM LOADED =========
 document.addEventListener("DOMContentLoaded", () => {
     // Focus vào textarea khi click input Facebook
     const facebookInput = document.querySelector('.facebook-input');
@@ -88,9 +86,156 @@ document.addEventListener("DOMContentLoaded", () => {
     // Setup các event listeners cũ
     setupOldComposerEvents();
     
+    // 🟢 THIẾT LẬP PROFILE LINKS TRONG COMPOSER
+    setupComposerProfileLinks();
+    
+    // 🟢 THIẾT LẬP PROFILE LINKS TRONG MODAL
+    setupModalProfileLinks();
 });
 
-// Xoá 1 ảnh
+// ========= THIẾT LẬP PROFILE LINKS TRONG COMPOSER =========
+function setupComposerProfileLinks() {
+    console.log("🔗 Setting up profile links in composer...");
+    
+    // 🟢 1. Avatar trong composer Facebook-style
+    const composerAvatar = document.querySelector('.composer-avatar, .composer-user-avatar');
+    if (composerAvatar) {
+        composerAvatar.style.cursor = 'pointer';
+        composerAvatar.title = 'Xem trang cá nhân của bạn';
+        
+        composerAvatar.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const userId = window.CURRENT_USER_ID;
+            if (userId) {
+                openUserProfileById(userId);
+            }
+        });
+        
+        // Nếu có img bên trong, cũng thêm event
+        const avatarImg = composerAvatar.querySelector('img');
+        if (avatarImg) {
+            avatarImg.style.cursor = 'pointer';
+            avatarImg.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const userId = window.CURRENT_USER_ID;
+                if (userId) {
+                    openUserProfileById(userId);
+                }
+            });
+        }
+    }
+    
+    // 🟢 2. Tên trong composer Facebook-style (placeholder)
+    const composerInput = document.querySelector('.facebook-input, #community-content');
+    if (composerInput && window.CURRENT_USERNAME) {
+        // Set placeholder với tên người dùng
+        composerInput.placeholder = `${window.CURRENT_USERNAME}, bạn đang nghĩ gì?`;
+        
+        // Khi click vào input, không mở profile (vì đây là để nhập nội dung)
+        composerInput.style.cursor = 'text';
+    }
+    
+    // 🟢 3. Avatar trong composer cũ (community-composer cũ)
+    const oldComposerAvatar = document.querySelector('.community-composer:not(.facebook-style) .user-avatar');
+    if (oldComposerAvatar) {
+        oldComposerAvatar.style.cursor = 'pointer';
+        oldComposerAvatar.title = 'Xem trang cá nhân của bạn';
+        
+        oldComposerAvatar.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const userId = window.CURRENT_USER_ID;
+            if (userId) {
+                openUserProfileById(userId);
+            }
+        });
+    }
+    
+    console.log("✅ Composer profile links setup complete");
+}
+
+// ========= THIẾT LẬP PROFILE LINKS TRONG MODAL =========
+function setupModalProfileLinks() {
+    console.log("🔗 Setting up profile links in modal...");
+    
+    // 🟢 1. Avatar trong modal
+    const modalAvatar = document.querySelector('.modal-user-avatar, .post-modal-avatar');
+    if (modalAvatar) {
+        modalAvatar.style.cursor = 'pointer';
+        modalAvatar.title = `Xem trang cá nhân của ${window.CURRENT_FULLNAME || window.CURRENT_USERNAME || 'bạn'}`;
+        
+        modalAvatar.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const userId = window.CURRENT_USER_ID;
+            if (userId) {
+                openUserProfileById(userId);
+            }
+        });
+        
+        // Nếu có img bên trong
+        const modalAvatarImg = modalAvatar.querySelector('img');
+        if (modalAvatarImg) {
+            modalAvatarImg.style.cursor = 'pointer';
+            modalAvatarImg.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const userId = window.CURRENT_USER_ID;
+                if (userId) {
+                    openUserProfileById(userId);
+                }
+            });
+        }
+    }
+    
+    // 🟢 2. Tên trong modal
+    const modalName = document.querySelector('.modal-user-details strong, .modal-username, .post-modal-user-info strong');
+    if (modalName) {
+        modalName.style.cursor = 'pointer';
+        modalName.style.color = '#385898';
+        modalName.title = `Xem trang cá nhân của ${window.CURRENT_FULLNAME || window.CURRENT_USERNAME || 'bạn'}`;
+        
+        modalName.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const userId = window.CURRENT_USER_ID;
+            if (userId) {
+                openUserProfileById(userId);
+            }
+        });
+    }
+    
+    // 🟢 3. Thông tin user trong modal
+    const modalUserInfo = document.querySelector('.modal-user-info, .post-modal-user-details');
+    if (modalUserInfo) {
+        modalUserInfo.style.cursor = 'pointer';
+        
+        modalUserInfo.addEventListener('click', function(e) {
+            // Chỉ xử lý nếu click vào chính phần tử này, không phải các phần tử con khác
+            if (e.target === modalUserInfo) {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const userId = window.CURRENT_USER_ID;
+                if (userId) {
+                    openUserProfileById(userId);
+                }
+            }
+        });
+    }
+    
+    console.log("✅ Modal profile links setup complete");
+}
+
+// ========= HÀM XỬ LÝ PREVIEW ẢNH =========
 function removePreviewImage(index) {
     // Giải phóng URL trước khi xóa (tùy chọn, để tránh memory leak)
     const file = window.SELECTED_FILES[index];
@@ -145,6 +290,8 @@ function setupOldComposerEvents() {
         form.addEventListener("submit", submitCommunityPost);
     }
 }
+
+// ========= RENDER PREVIEW ẢNH =========
 function renderCreatePreview() {
     const wrap = document.getElementById("community-media-preview");
     if (!wrap) return;
@@ -254,6 +401,7 @@ function renderCreatePreview() {
         }
     }
 }
+
 function resetComposerForm() {
     // Reset textarea
     const hiddenTextarea = document.getElementById("hidden-community-content");
@@ -287,45 +435,7 @@ function resetComposerForm() {
     
     console.log("✅ Composer đã được reset hoàn toàn");
 }
-// Nếu bạn đã có hàm này trong community-post-create.js, cập nhật nó:
-function setupUserProfileLinksInModal() {
-    const username = window.CURRENT_USERNAME;
-    if (!username) {
-        console.warn("Không tìm thấy username");
-        return;
-    }
-    
-    const profileUrl = `${window.BASE_URL}/frontend/community/user_posts.php?u=${encodeURIComponent(username)}`;
-    
-    // Avatar trong modal
-    const avatar = document.querySelector('.modal-user-avatar');
-    if (avatar) {
-        // Xóa event cũ nếu có
-        avatar.onclick = null;
-        // Thêm event mới - MỞ TRONG CÙNG TAB
-        avatar.onclick = () => {
-            // 🟢 SỬA: MỞ TRONG CÙNG TAB CÓ THỂ QUAY LẠI
-            goToUserProfileWithBack(username);
-        };
-        avatar.style.cursor = 'pointer';
-        avatar.title = `Xem trang cá nhân của ${window.CURRENT_FULLNAME || username}`;
-    }
-    
-    // Tên trong modal
-    const nameElement = document.querySelector('.modal-user-details strong');
-    if (nameElement) {
-        // Xóa event cũ nếu có
-        nameElement.onclick = null;
-        // Thêm event mới - MỞ TRONG CÙNG TAB
-        nameElement.onclick = () => {
-            // 🟢 SỬA: MỞ TRONG CÙNG TAB CÓ THỂ QUAY LẠI
-            goToUserProfileWithBack(username);
-        };
-        nameElement.style.cursor = 'pointer';
-        nameElement.style.color = '#385898';
-        nameElement.title = `Xem trang cá nhân của ${window.CURRENT_FULLNAME || username}`;
-    }
-}
+
 // ========= HÀM MỞ MODAL VỚI CÀI ĐẶT MẶC ĐỊNH =========
 function openPostModal() {
     const modal = document.getElementById("post-modal");
@@ -350,8 +460,8 @@ function openPostModal() {
             }
         }, 100);
         
-        // Thiết lập link cho avatar và tên
-        setupUserProfileLinksInModal();
+        // 🟢 THIẾT LẬP PROFILE LINKS CHO MODAL
+        setupModalProfileLinks();
         
         // Thiết lập sự kiện cho form modal
         setupModalEvents();
@@ -417,6 +527,7 @@ function resetModal() {
     // 🟢 RESET MẢNG FILES
     window.SELECTED_FILES = [];
 }
+
 // 🟢 HÀM MỚI: Reset hoàn toàn (gọi khi đóng modal)
 function resetModalCompletely() {
     resetModal();
@@ -490,6 +601,7 @@ function setupModalEvents() {
         });
     }
 }
+
 function handleModalFileSelect(files) {
     if (!files || files.length === 0) return;
     
@@ -510,6 +622,7 @@ function handleModalFileSelect(files) {
     const fileInput = document.getElementById("modal-media");
     if (fileInput) fileInput.value = "";
 }
+
 function renderModalPreview() {
     const preview = document.getElementById("modal-media-preview");
     if (!preview) return;
@@ -657,6 +770,7 @@ function renderModalPreview() {
         }
     }
 }
+
 function removeModalImage(index) {
     const file = window.SELECTED_FILES[index];
     
@@ -676,6 +790,7 @@ function removeModalImage(index) {
     const modalTextarea = document.getElementById("modal-content");
     if (modalTextarea) modalTextarea.focus();
 }
+
 // Gửi bài từ modal - KHÔNG HIỆN ALERT
 async function submitModalPost() {
     const content = document.getElementById("modal-content").value.trim();
@@ -733,6 +848,7 @@ async function submitModalPost() {
         submitBtn.textContent = "Đăng";
     }
 }
+
 function renderCreateMediaItem(file, index, container) {
     // KIỂM TRA FILE TỒN TẠI
     if (!file || typeof file !== 'object') {
@@ -903,6 +1019,7 @@ async function submitCommunityPost(e) {
         alert("Lỗi kết nối, vui lòng thử lại!");
     }
 }
+
 function removeClearButtons() {
     const clearBtn = document.querySelector('.clear-all-preview');
     if (clearBtn) {
@@ -929,6 +1046,7 @@ function removeClearButtons() {
     }
 }
 
+// ========= PREVIEW MEDIA VIEWER =========
 function openPreviewMediaViewer(startIndex = 0) {
     const files = window.SELECTED_FILES;
     if (!files || files.length === 0) return;
@@ -1155,48 +1273,7 @@ function nextMedia() {
     s.index = (s.index + 1) % s.list.length;
     updateMediaSlider();
 }
-async function loadCommunityFeed(page = 1, scope = COMMUNITY_SCOPE) {
-    COMMUNITY_SCOPE = scope;
-    const feed = document.getElementById("community-feed");
-    if (!feed) return;
-    
-    feed.innerHTML = `<p class="feed-loading">Đang tải bài viết...</p>`;
 
-    try {
-        const timestamp = new Date().getTime();
-        const res = await fetch(
-            `${BASE_URL}/backend/api/community/posts/list.php?page=${page}&scope=${encodeURIComponent(scope)}&_=${timestamp}`
-        );
-        const data = await res.json();
-        
-        // 🟢 DEBUG API RESPONSE
-        console.log("🔍 API Response:", data);
-        
-        if (data.posts && data.posts.length > 0) {
-            console.log("🔍 First post user data:", data.posts[0].user);
-            console.log("🔍 displayName result:", displayName(data.posts[0].user));
-        }
-        
-        if (data.error) throw new Error(data.error);
-
-        const posts = data.posts || [];
-        if (!posts.length) {
-            feed.innerHTML = `<div class="empty-feed">
-                <svg width="80" height="64" viewBox="0 0 24 24"><path fill="#cfd8dc" d="M5 20h14a2 2 0 0 0 2-2v-7h-4l-2-3H9L7 11H3v7a2 2 0 0 0 2 2"/></svg>
-                <h3>Chưa có bài viết nào.</h3>
-                <p>Hãy là người đầu tiên chia sẻ câu chuyện về hồ Koi của bạn!</p>
-            </div>`;
-            return;
-        }
-
-        feed.innerHTML = posts.map(renderPostCard).join("");
-        window._communityPosts = {};
-        posts.forEach(p => window._communityPosts[p.PostID] = p);
-
-    } catch (e) {
-        feed.innerHTML = `<p class="feed-error">Lỗi tải dữ liệu: ${escapeHtml(e.message)}</p>`;
-    }
-}
 function prevMedia() {
     if (!window._mediaSlider) return;
     const s = window._mediaSlider;
@@ -1208,7 +1285,8 @@ function closeMediaViewer() {
     const v = document.getElementById("media-viewer");
     if (v) v.remove();
 }
-// Thêm vào đầu file hoặc cuối file
+
+// ========= TOAST NOTIFICATION =========
 function showToast(message, type = 'success') {
     // Xóa toast cũ nếu có
     const oldToast = document.getElementById('post-toast');
@@ -1240,7 +1318,7 @@ function showToast(message, type = 'success') {
     }, 3000);
 }
 
-// Thêm CSS cho toast
+// ========= CSS CHO TOAST =========
 const toastStyles = `
     .post-toast {
         position: fixed;
@@ -1281,10 +1359,83 @@ if (!document.getElementById('toast-styles')) {
     style.textContent = toastStyles;
     document.head.appendChild(style);
 }
+
+// ========= CSS CHO CLICKABLE AVATAR/TÊN =========
+const profileLinksStyles = `
+    /* Avatar và tên clickable trong composer */
+    .composer-avatar,
+    .modal-user-avatar,
+    .composer-user-avatar,
+    .post-modal-avatar,
+    .modal-user-avatar img,
+    .composer-avatar img,
+    .modal-user-details strong,
+    .modal-username,
+    .post-modal-user-info strong {
+        cursor: pointer !important;
+        transition: opacity 0.2s, transform 0.2s;
+    }
+    
+    .composer-avatar:hover,
+    .modal-user-avatar:hover,
+    .composer-avatar img:hover,
+    .modal-user-avatar img:hover {
+        opacity: 0.8;
+        transform: scale(1.05);
+    }
+    
+    .modal-user-details strong:hover,
+    .modal-username:hover {
+        opacity: 0.8;
+        text-decoration: underline;
+    }
+    
+    /* Tooltip */
+    .composer-avatar[title],
+    .modal-user-avatar[title],
+    .modal-user-details strong[title] {
+        position: relative;
+    }
+    
+    .composer-avatar[title]:hover::after,
+    .modal-user-avatar[title]:hover::after,
+    .modal-user-details strong[title]:hover::after {
+        content: attr(title);
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(0, 0, 0, 0.8);
+        color: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        white-space: nowrap;
+        z-index: 1000;
+    }
+`;
+
+// Thêm styles vào trang
+if (!document.getElementById('profile-links-styles')) {
+    const style = document.createElement('style');
+    style.id = 'profile-links-styles';
+    style.textContent = profileLinksStyles;
+    document.head.appendChild(style);
+}
+
 // ========= EXPORT HÀM RA GLOBAL =========
 if (typeof window !== 'undefined') {
-    window.openUserProfileFromModal = openUserProfileFromModal;
-    window.setupUserProfileLinksInModal = setupUserProfileLinksInModal;
+    window.openUserProfileById = openUserProfileById;
     window.goToUserProfileWithBack = goToUserProfileWithBack;
-    window.openUserProfileInSameTab = openUserProfileInSameTab;
+    window.setupComposerProfileLinks = setupComposerProfileLinks;
+    window.setupModalProfileLinks = setupModalProfileLinks;
+    window.openPostModal = openPostModal;
+    window.closePostModal = closePostModal;
+    window.submitModalPost = submitModalPost;
+    window.submitCommunityPost = submitCommunityPost;
+    window.openPreviewMediaViewer = openPreviewMediaViewer;
+    window.closePreviewMediaViewer = closePreviewMediaViewer;
+    window.openMediaViewer = openMediaViewer;
+    window.closeMediaViewer = closeMediaViewer;
+    window.showToast = showToast;
 }

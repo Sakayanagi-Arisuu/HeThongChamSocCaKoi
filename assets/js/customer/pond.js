@@ -208,7 +208,7 @@ function renderPondCards() {
                 </div>
                 <div class="details-footer">
                     <a href="/HeThongChamSocCaKoi/frontend/customer/kois.php?pond_id=${pond.PondID}" class="btn-view-fish">
-                        <span class="material-icons">pets</span> Quản lý cá trong hồ
+                        <span class="material-icons">🐟</span> Quản lý cá trong hồ
                     </a>
                 </div>
             </div>

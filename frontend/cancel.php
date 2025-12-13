@@ -266,7 +266,7 @@ if ($orderID) {
       <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="btn btn-primary">
         ⬅️ Quay lại cửa hàng
       </a>
-      <a href="/HeThongChamSocCaKoi/frontend/shop/orders.php" class="btn btn-outline">
+      <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/orders.php" class="btn btn-outline">
         📦 Xem lịch sử đơn hàng
       </a>
     </div>

@@ -146,7 +146,7 @@ body::after {
     backdrop-filter: blur(8px);
     padding: 5px 14px;
     border-radius: 99px;
-    color: #fff;
+    color: #080808;
     font-size: 13px;
     font-weight: 700;
     display: inline-flex;

@@ -278,7 +278,7 @@ if (isset($_GET['fish_id'])) {
     <div class="custom-modal-box" style="max-width: 550px; text-align: left; padding: 0; border-radius: 16px; overflow: hidden;">
         <div style="background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); padding: 20px 24px; color: white;">
             <h3 style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 1.2rem;">
-                <span class="material-icons-round">pets</span> 
+                <span class="material-icons-round">🐟</span> 
                 Chọn Cá Koi Để Khám
             </h3>
             <p style="margin: 8px 0 0 0; opacity: 0.9; font-size: 0.9rem; font-weight: 400;">

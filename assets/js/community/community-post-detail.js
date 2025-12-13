@@ -1,23 +1,6 @@
 // community-post-detail.js
 // ================== POST DETAIL SPECIFIC FUNCTIONS ==================
 
-// KHÔNG KHAI BÁO LẠI BASE_URL Ở ĐÂY
-// SỬ DỤNG BASE_URL TỪ community-main.js
-
-// ===========================================
-// HÀM LOAD BÀI VIẾT CHI TIẾT
-// ===========================================
-
-/**
- * Load chi tiết bài viết
- */
-// ===========================================
-// POST MENU FUNCTIONS FOR POST DETAIL
-// ===========================================
-
-/**
- * Toggle menu 3 chấm cho bài viết (trong post detail)
- */
 function togglePostMenuDetail(postId, event) {
     if (event) {
         event.stopPropagation();
@@ -826,7 +809,7 @@ function addUserPostEditStyles() {
         }
         
         .reaction-icon {
-            width: 16px !important;
+            width: 30px !important;
             height: 16px !important;
             object-fit: contain !important;
             cursor: pointer !important;
@@ -836,7 +819,7 @@ function addUserPostEditStyles() {
         
         /* Stack icons slightly overlapping */
         .reaction-icon:not(:first-child) {
-            margin-left: -3px !important;
+            margin-left: -10px !important;
         }
         
         .reaction-icon img {
@@ -848,12 +831,13 @@ function addUserPostEditStyles() {
         .reaction-count {
             font-weight: 600 !important;
             font-size: 14px !important;
-            margin-left: 6px !important;
+            margin-left: -10px !important;
             cursor: pointer !important;
             position: relative !important;
             z-index: 2 !important;
             padding: 0 4px !important;
             border-radius: 2px !important;
+            top:5px;
         }
         
         .reaction-count:hover {

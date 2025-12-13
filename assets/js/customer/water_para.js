@@ -584,7 +584,7 @@ function openPondSelectModal() {
             } else { html += "<p style='grid-column:1/-1; text-align:center'>Chưa có hồ nào.</p>"; }
             
             html += `
-            <div class="pond-add-card" onclick="window.location.href='/HeThongChamSocCaKoi/frontend/customer/pond/add.php'">
+            <div class="pond-add-card" onclick="window.location.href='/HeThongChamSocCaKoi/frontend/customer/ponds.php'">
                 <span class="material-icons-round pond-add-icon">add_circle_outline</span>
                 <span class="pond-add-text">Thêm Hồ Mới</span>
             </div>`;
