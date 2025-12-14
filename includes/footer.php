@@ -42,9 +42,9 @@
       <div class="footer-section">
         <h4 class="footer-column-title">Thông Tin</h4>
         <ul class="footer-links">
-          <li><a href="/HeThongChamSocCaKoi/about.php">Về Chúng Tôi</a></li>
-          <li><a href="/HeThongChamSocCaKoi/privacy.html">Chính Sách Bảo Mật</a></li>
-          <li><a href="/HeThongChamSocCaKoi/terms.html">Điều Khoản Dịch Vụ</a></li>
+          <li><a href="/HeThongChamSocCaKoi/frontend/about.php">Về Chúng Tôi</a></li>
+          <li><a href="/HeThongChamSocCaKoi/frontend/privacy.html">Chính Sách Bảo Mật</a></li>
+          <li><a href="/HeThongChamSocCaKoi/frontend/terms.html">Điều Khoản Dịch Vụ</a></li>
           <!-- <li><a href="#">Chính Sách Hoàn Lại</a></li> -->
           <li><a href="#">Liên Hệ</a></li>
         </ul>

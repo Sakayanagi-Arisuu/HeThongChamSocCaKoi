@@ -1,8 +1,15 @@
 -- =======================================================================================
--- KOI CARE SYSTEM - MASTER DATABASE SCHEMA
--- Phiên bản: Final Optimized (Đã gộp tất cả ALTER và Patch lỗi Logic)
+-- KOI CARE SYSTEM - MASTER DATABASE SCHEMA (OPTIMIZED & CONSOLIDATED)
+-- Phiên bản: Consolidated (Đã gộp tất cả ALTER và Patch lỗi Logic vào CREATE)
 -- =======================================================================================
 
+-- Cài đặt mặc định
+SET time_zone = '+07:00';
+SET default_storage_engine = InnoDB;
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0; -- Tắt kiểm tra FK tạm thời để tạo bảng nhanh
+
+-- Tạo Database
 CREATE DATABASE IF NOT EXISTS koi_care_system CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE koi_care_system;
 
@@ -17,11 +24,16 @@ CREATE TABLE Users (
     PasswordHash VARCHAR(255) NOT NULL,
     Username VARCHAR(50) NOT NULL,
     Phone VARCHAR(20),
+    IsPhoneVerified TINYINT(1) DEFAULT 0 COMMENT 'Cờ xác thực số điện thoại', -- MERGED
     Address VARCHAR(255),
+    Bio TEXT DEFAULT NULL COMMENT 'Giới thiệu bản thân', -- MERGED
+    Title VARCHAR(100) DEFAULT 'Thành viên mới' COMMENT 'Danh hiệu/Tagline', -- MERGED
+    SocialLinks JSON DEFAULT NULL COMMENT 'Link mạng xã hội', -- MERGED
     Role ENUM('Admin', 'Shop', 'Customer') DEFAULT 'Customer',
     
-    -- [Tài chính] Tích hợp từ lệnh ALTER cũ
+    -- [Tài chính]
     AccountBalance DECIMAL(15,2) DEFAULT 0.00,
+    DepositBalance DECIMAL(15,2) DEFAULT 0.00 COMMENT 'Ví ký quỹ cho Shop', -- MERGED
 
     -- [Social Auth]
     AuthProvider ENUM('local', 'google', 'facebook', 'github') DEFAULT 'local',
@@ -29,15 +41,21 @@ CREATE TABLE Users (
     
     -- [Trạng thái]
     AvatarURL VARCHAR(255),
+    CoverURL VARCHAR(255) DEFAULT NULL COMMENT 'Ảnh bìa', -- MERGED
     IsActive TINYINT(1) DEFAULT 1,
     LastSeen DATETIME DEFAULT NULL,
     
-    -- [Xác minh Email] Tích hợp từ lệnh ALTER cũ
+    -- [Xác minh Email]
     EmailVerified TINYINT(1) NOT NULL DEFAULT 0,
     EmailVerifiedAt DATETIME NULL,
+    
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP, -- MERGED
+    IsDeleted TINYINT(1) NOT NULL DEFAULT 0, -- MERGED
+    DeletedAt DATETIME NULL, -- MERGED
 
     INDEX (Username),
-    INDEX (Email)
+    INDEX (Email),
+    INDEX idx_user_isdeleted (IsDeleted)
 );
 
 CREATE TABLE LoginAttempts (
@@ -87,6 +105,35 @@ CREATE TABLE PasswordResetTokens (
     INDEX (UserID)
 );
 
+CREATE TABLE SystemSettings (
+    SettingKey VARCHAR(50) PRIMARY KEY,
+    SettingValue TEXT NOT NULL,
+    Description VARCHAR(255) NULL
+);
+
+CREATE TABLE WithdrawalRequests (
+    RequestID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    Amount DECIMAL(15,2) NOT NULL,
+    
+    BankName VARCHAR(100) NOT NULL,
+    AccountName VARCHAR(100) NOT NULL,
+    AccountNumber VARCHAR(50) NOT NULL,
+    
+    Status ENUM('Pending', 'Processing', 'Completed', 'Rejected') NOT NULL DEFAULT 'Pending',
+    TransactionID INT DEFAULT NULL, 
+    
+    RequestedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    ProcessedAt DATETIME DEFAULT NULL,
+    ProcessedByAdminID INT DEFAULT NULL,
+    AdminNote TEXT NULL,
+    
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (ProcessedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
+    INDEX (UserID),
+    INDEX (Status)
+);
+
 -- =======================================================================================
 -- 2. HỆ THỐNG E-COMMERCE (SHOP, PRODUCT, ORDER)
 -- =======================================================================================
@@ -99,7 +146,6 @@ CREATE TABLE Category (
 CREATE TABLE Product (
     ProductID INT AUTO_INCREMENT PRIMARY KEY,
     CategoryID INT NOT NULL,
-    -- [Shop] Tích hợp ShopID
     ShopID INT NULL, 
     Name VARCHAR(100) NOT NULL,
     Description TEXT,
@@ -107,7 +153,7 @@ CREATE TABLE Product (
     Stock INT DEFAULT 0,
     ImageURL VARCHAR(255),
     
-    -- [Thống kê] Tích hợp SoldCount, Rating
+    -- [Thống kê]
     SoldCount INT NOT NULL DEFAULT 0,
     RatingAverage DECIMAL(3,2) NOT NULL DEFAULT 0.00,
     RatingCount INT NOT NULL DEFAULT 0,
@@ -122,8 +168,7 @@ CREATE TABLE ProductImage (
     ProductImageID INT AUTO_INCREMENT PRIMARY KEY,
     ProductID INT NOT NULL,
     ImageURL VARCHAR(255) NOT NULL,
-    -- [Media] Tích hợp MediaType
-    MediaType ENUM('image','video') NOT NULL DEFAULT 'image',
+    MediaType ENUM('image','video') NOT NULL DEFAULT 'image', -- MERGED
     IsPrimary TINYINT(1) NOT NULL DEFAULT 0,
     SortOrder INT NOT NULL DEFAULT 0,
     CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -194,7 +239,6 @@ CREATE TABLE Voucher (
     INDEX (StartDate, EndDate)
 );
 
--- Bảng Orders: Đã gộp tất cả các cột Shipping, Finance, Dispute vào đây
 CREATE TABLE Orders (
     OrderID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,
@@ -208,6 +252,7 @@ CREATE TABLE Orders (
     -- [Tài chính đơn hàng]
     SubTotal DECIMAL(10,2) DEFAULT NULL,
     VoucherDiscount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    PlatformVoucherAmount DECIMAL(10,2) DEFAULT 0.00, -- MERGED (Sàn tài trợ)
     VoucherCodeSnapshot VARCHAR(50) NULL,
     TotalAmount DECIMAL(12,2),
     
@@ -343,6 +388,13 @@ CREATE TABLE Pond (
     INDEX (UserID)
 );
 
+CREATE TABLE KoiVarieties (
+    VarietyID INT AUTO_INCREMENT PRIMARY KEY,
+    VarietyName VARCHAR(50) NOT NULL UNIQUE,
+    Description TEXT,
+    Origin VARCHAR(100) DEFAULT 'Japan'
+);
+
 CREATE TABLE KoiFish (
     FishID INT AUTO_INCREMENT PRIMARY KEY,
     PondID INT NOT NULL,
@@ -360,11 +412,11 @@ CREATE TABLE KoiFish (
     Remarks TEXT,
     GrowthHistory TEXT, -- Json/Text cũ
     ImageURL VARCHAR(255),
+    IsFeatured TINYINT(1) DEFAULT 0, -- MERGED
     FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE,
     INDEX (PondID)
 );
 
--- [Fix Logic] Đã thêm index idx_measured_at để fix lỗi Stale Data
 CREATE TABLE KoiGrowthHistory (
     GrowthID INT AUTO_INCREMENT PRIMARY KEY,
     FishID INT NOT NULL,
@@ -387,7 +439,6 @@ CREATE TABLE FeedingSchedule (
     INDEX (FishID)
 );
 
--- [Water Parameter] Đã gộp toàn bộ cột Nitrite, Salt... vào đây
 CREATE TABLE WaterParameter (
     ParameterID INT AUTO_INCREMENT PRIMARY KEY,
     PondID INT NOT NULL,
@@ -407,7 +458,24 @@ CREATE TABLE WaterParameter (
     Note TEXT,
     FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE,
     INDEX (PondID),
-    INDEX (PondID, RecordedAt) -- Index tối ưu truy vấn lịch sử
+    INDEX (PondID, RecordedAt), -- Index tối ưu truy vấn lịch sử
+    INDEX idx_water_val_lookup (PondID, RecordedAt) -- Index hỗ trợ truy vấn Latest Known Value
+);
+
+CREATE TABLE PondEnvironmentLog (
+    LogID INT AUTO_INCREMENT PRIMARY KEY,
+    PondID INT NOT NULL,
+    RecordedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    Temperature DECIMAL(4,1) NULL,
+    Oxygen DECIMAL(5,2) NULL,
+    Ammonia DECIMAL(4,2) NULL,
+    Nitrite DECIMAL(4,2) NULL,
+    pH DECIMAL(3,1) NULL,
+    Salt DECIMAL(5,2) NULL,
+    WeatherData JSON NULL,
+    Note TEXT NULL,
+    INDEX (PondID, RecordedAt),
+    FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE
 );
 
 -- =======================================================================================
@@ -422,7 +490,6 @@ CREATE TABLE SaltCalculation (
     FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE
 );
 
--- [Fix Logic] Đã thêm SourceWaterSalinity, FishCountSnapshot, AvgWeightSnapshot
 CREATE TABLE SaltPlan (
     PlanID INT AUTO_INCREMENT PRIMARY KEY,
     PondID INT NOT NULL,
@@ -438,7 +505,7 @@ CREATE TABLE SaltPlan (
     
     StartPercent DECIMAL(5,2) NOT NULL DEFAULT 0,
     TargetPercent DECIMAL(5,2) NOT NULL,
-    SourceWaterSalinity DECIMAL(5,2) DEFAULT 0.00 COMMENT 'Độ mặn của nước nguồn thay vào',
+    SourceWaterSalinity DECIMAL(5,2) DEFAULT 0.00 COMMENT 'Độ mặn của nước nguồn thay vào', -- MERGED
     
     StepPercent DECIMAL(5,2) NOT NULL DEFAULT 0.10,
     IntervalHours INT NOT NULL DEFAULT 12,
@@ -447,12 +514,18 @@ CREATE TABLE SaltPlan (
     EndAt DATETIME DEFAULT NULL,
     Note TEXT NULL,
     CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    
+    WeatherSnapshot JSON NULL COMMENT 'Dữ liệu thời tiết snapshot khi tạo kế hoạch', -- MERGED
+    EnvironmentSnapshot JSON NULL COMMENT 'Dữ liệu môi trường snapshot khi tạo kế hoạch', -- MERGED
+    ReduceByWaterChange TINYINT(1) DEFAULT 0 COMMENT '1 nếu giảm độ mặn bằng cách thay nước', -- MERGED
+    
     FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE,
     INDEX (PondID),
-    INDEX (Status)
+    INDEX (Status),
+    INDEX idx_saltplan_pond_status (PondID, Status),
+    INDEX idx_saltplan_created (CreatedAt)
 );
 
--- [Fix Logic] Đã thêm cột Note
 CREATE TABLE SaltDoseStep (
     StepID INT AUTO_INCREMENT PRIMARY KEY,
     PlanID INT NOT NULL,
@@ -465,20 +538,41 @@ CREATE TABLE SaltDoseStep (
     AddedSaltGrams DECIMAL(10,2) DEFAULT NULL,
     WaterChangeLiters DECIMAL(10,2) DEFAULT NULL,
     MeasuredPercent DECIMAL(5,2) DEFAULT NULL,
-    Note TEXT DEFAULT NULL COMMENT 'Ghi chú khi thực hiện bước này',
+    
+    SourceSalinity DECIMAL(5,2) DEFAULT 0.00 COMMENT 'Độ mặn nước nguồn cho bước thay nước', -- MERGED
+    Note TEXT DEFAULT NULL COMMENT 'Ghi chú khi thực hiện bước này', -- MERGED
+    
     ParameterID INT DEFAULT NULL,
     CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (PlanID) REFERENCES SaltPlan(PlanID) ON DELETE CASCADE,
     FOREIGN KEY (ParameterID) REFERENCES WaterParameter(ParameterID) ON DELETE SET NULL,
     INDEX (PlanID),
-    INDEX (ScheduledAt)
+    INDEX (ScheduledAt),
+    INDEX idx_saltdosestep_plan (PlanID, StepIndex),
+    INDEX idx_saltdosestep_executed (ExecutedAt)
 );
+
+CREATE TABLE SaltSafetyAudit (
+    AuditID INT AUTO_INCREMENT PRIMARY KEY,
+    PlanID INT NOT NULL,
+    UserID INT NOT NULL,
+    ActionType ENUM('create', 'update', 'complete', 'cancel', 'warning_override') NOT NULL,
+    SafetyLevel ENUM('safe', 'warning', 'danger') DEFAULT 'safe',
+    ValidationWarnings TEXT NULL,
+    OverrideReason TEXT NULL,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX (PlanID),
+    INDEX (UserID),
+    INDEX (SafetyLevel),
+    FOREIGN KEY (PlanID) REFERENCES SaltPlan(PlanID) ON DELETE CASCADE,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE
+);
+
 
 -- =======================================================================================
 -- 5. MODULE CHO ĂN (FEEDING PLANNER & AI)
 -- =======================================================================================
 
--- [Fix Logic] Đã thêm PlanningDate, TemplateID, WeatherCondition
 CREATE TABLE FeedingPlan (
     PlanID INT AUTO_INCREMENT PRIMARY KEY,
     PondID INT NOT NULL,
@@ -497,8 +591,10 @@ CREATE TABLE FeedingPlan (
     Status ENUM('active','done','cancelled') DEFAULT 'active',
     Note TEXT NULL,
     CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    IsDeleted TINYINT(1) DEFAULT 0 COMMENT '0: Active, 1: Deleted by user', -- MERGED
     FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE,
-    INDEX (PondID)
+    INDEX (PondID),
+    INDEX idx_feedingplan_deleted (IsDeleted)
 );
 
 CREATE TABLE FeedingEvent (
@@ -544,155 +640,152 @@ CREATE TABLE FeedingInsight (
     INDEX (PondID)
 );
 
+
 -- =======================================================================================
 -- 6. CỘNG ĐỒNG (SOCIAL NETWORK MINI)
 -- =======================================================================================
 
-CREATE TABLE IF NOT EXISTS CommunityPost (
-  PostID INT AUTO_INCREMENT PRIMARY KEY,
-  UserID INT NOT NULL,
-  Content TEXT NOT NULL,
-  Privacy ENUM('public','followers','private') NOT NULL DEFAULT 'public',
-  Status ENUM('active','hidden','deleted') NOT NULL DEFAULT 'active',
-  OriginalPostID INT DEFAULT NULL,                 -- nếu là bài share thì trỏ về Post gốc
-  CommentCount INT NOT NULL DEFAULT 0,
-  ReactionCount INT NOT NULL DEFAULT 0,
-  ShareCount INT NOT NULL DEFAULT 0,
-  CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UpdatedAt DATETIME DEFAULT NULL,
-  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
-  FOREIGN KEY (OriginalPostID) REFERENCES CommunityPost(PostID) ON DELETE SET NULL,
-  INDEX (UserID, CreatedAt),
-  INDEX (OriginalPostID),
-  INDEX (Status)
-);
-  ALTER TABLE CommunityPost 
-  ADD COLUMN IsReported TINYINT(1) DEFAULT 0 AFTER ShareCount,
-  ADD COLUMN ReportCount INT DEFAULT 0 AFTER IsReported,
-  ADD COLUMN IsHiddenByAdmin TINYINT(1) DEFAULT 0 AFTER ReportCount,
-  ADD COLUMN HiddenByAdminID INT DEFAULT NULL AFTER IsHiddenByAdmin,
-  ADD COLUMN HiddenReason TEXT DEFAULT NULL AFTER HiddenByAdminID,
-  ADD COLUMN HiddenAt DATETIME DEFAULT NULL AFTER HiddenReason,   
-  ADD COLUMN IsLocked TINYINT(1) DEFAULT 0 AFTER HiddenAt,
-  ADD COLUMN LockedByAdminID INT DEFAULT NULL AFTER IsLocked,
-  ADD COLUMN LockReason TEXT DEFAULT NULL AFTER LockedByAdminID,
-  ADD COLUMN LockedAt DATETIME DEFAULT NULL AFTER LockReason,
-  ADD FOREIGN KEY (HiddenByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
-  ADD FOREIGN KEY (LockedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
-  ADD INDEX (IsReported),
-  ADD INDEX (IsHiddenByAdmin),
-  ADD INDEX (IsLocked),
-  ADD COLUMN IsPinned TINYINT(1) DEFAULT 0 AFTER IsLocked,
-  ADD COLUMN PinnedByAdminID INT DEFAULT NULL AFTER IsPinned,
-  ADD COLUMN PinnedAt DATETIME DEFAULT NULL AFTER PinnedByAdminID,
-  ADD COLUMN UnpinnedAt DATETIME DEFAULT NULL AFTER PinnedAt,
-  ADD COLUMN PinReason TEXT DEFAULT NULL AFTER UnpinnedAt,
-  ADD FOREIGN KEY (PinnedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
-  ADD INDEX idx_pinned (IsPinned, PinnedAt),
-  ADD COLUMN is_original_deleted TINYINT(1) DEFAULT 0 
-  COMMENT 'Đánh dấu bài gốc đã bị xóa (chỉ áp dụng cho bài chia sẻ)',
-  ADD COLUMN original_content TEXT NULL AFTER is_original_deleted,
-  ADD COLUMN original_created_at DATETIME NULL AFTER original_content,
-  ADD COLUMN original_user_id INT NULL AFTER original_created_at,
-  ADD COLUMN original_username VARCHAR(100) NULL AFTER original_user_id,
-  ADD COLUMN original_fullname VARCHAR(255) NULL AFTER original_username,
-  ADD COLUMN original_avatar VARCHAR(500) NULL AFTER original_fullname,
-  ADD COLUMN original_role VARCHAR(50) NULL AFTER original_avatar,
-  ADD INDEX idx_pinned_by_admin (PinnedByAdminID);
+CREATE TABLE CommunityPost (
+    PostID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    Content TEXT NOT NULL,
+    Privacy ENUM('public','followers','private') NOT NULL DEFAULT 'public',
+    Status ENUM('active','hidden','deleted') NOT NULL DEFAULT 'active',
+    OriginalPostID INT DEFAULT NULL, 
+    CommentCount INT NOT NULL DEFAULT 0,
+    ReactionCount INT NOT NULL DEFAULT 0,
+    ShareCount INT NOT NULL DEFAULT 0,
+    
+    -- Các cột quản trị và trạng thái (MERGED từ ALTER)
+    IsReported TINYINT(1) DEFAULT 0,
+    ReportCount INT DEFAULT 0,
+    IsHiddenByAdmin TINYINT(1) DEFAULT 0,
+    HiddenByAdminID INT DEFAULT NULL,
+    HiddenReason TEXT DEFAULT NULL,
+    HiddenAt DATETIME DEFAULT NULL, 
+    IsLocked TINYINT(1) DEFAULT 0,
+    LockedByAdminID INT DEFAULT NULL,
+    LockReason TEXT DEFAULT NULL,
+    LockedAt DATETIME DEFAULT NULL,
+    IsPinned TINYINT(1) DEFAULT 0,
+    PinnedByAdminID INT DEFAULT NULL,
+    PinnedAt DATETIME DEFAULT NULL,
+    UnpinnedAt DATETIME DEFAULT NULL,
+    PinReason TEXT DEFAULT NULL,
+    
+    is_original_deleted TINYINT(1) DEFAULT 0 COMMENT 'Đánh dấu bài gốc đã bị xóa (chỉ áp dụng cho bài chia sẻ)',
+    original_content TEXT NULL,
+    original_created_at DATETIME NULL,
+    original_user_id INT NULL,
+    original_username VARCHAR(100) NULL,
+    original_fullname VARCHAR(255) NULL,
+    original_avatar VARCHAR(500) NULL,
+    original_role VARCHAR(50) NULL,
 
--- Media đính kèm bài viết (ảnh / video)
-CREATE TABLE IF NOT EXISTS CommunityPostMedia (
-  MediaID INT AUTO_INCREMENT PRIMARY KEY,
-  PostID INT NOT NULL,
-  MediaType ENUM('image','video') NOT NULL,
-  FilePath VARCHAR(255) NOT NULL,
-  ThumbnailPath VARCHAR(255) DEFAULT NULL,
-  SortOrder INT DEFAULT 0,
-  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
-  INDEX (PostID),
-  INDEX (MediaType)
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt DATETIME DEFAULT NULL,
+    
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (OriginalPostID) REFERENCES CommunityPost(PostID) ON DELETE SET NULL,
+    FOREIGN KEY (HiddenByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL, -- MERGED
+    FOREIGN KEY (LockedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL, -- MERGED
+    FOREIGN KEY (PinnedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL, -- MERGED
+    
+    INDEX (UserID, CreatedAt),
+    INDEX (OriginalPostID),
+    INDEX (Status),
+    INDEX (IsReported), -- MERGED
+    INDEX (IsHiddenByAdmin), -- MERGED
+    INDEX (IsLocked), -- MERGED
+    INDEX idx_pinned (IsPinned, PinnedAt), -- MERGED
+    INDEX idx_pinned_by_admin (PinnedByAdminID) -- MERGED
 );
 
--- Reaction cho bài viết
-CREATE TABLE IF NOT EXISTS CommunityReaction (
-  ReactionID INT AUTO_INCREMENT PRIMARY KEY,
-  PostID INT NOT NULL,
-  UserID INT NOT NULL,
-  Type ENUM('like','love','care','haha','wow','sad','angry') NOT NULL DEFAULT 'like',
-  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
-  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
-  UNIQUE KEY uniq_post_user (PostID, UserID),
-  INDEX (PostID),
-  INDEX (UserID)
+CREATE TABLE CommunityPostMedia (
+    MediaID INT AUTO_INCREMENT PRIMARY KEY,
+    PostID INT NOT NULL,
+    MediaType ENUM('image','video') NOT NULL,
+    FilePath VARCHAR(255) NOT NULL,
+    ThumbnailPath VARCHAR(255) DEFAULT NULL,
+    SortOrder INT DEFAULT 0,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
+    INDEX (PostID),
+    INDEX (MediaType)
 );
 
--- Bình luận
-CREATE TABLE IF NOT EXISTS CommunityComment (
-  CommentID INT AUTO_INCREMENT PRIMARY KEY,
-  PostID INT NOT NULL,
-  UserID INT NOT NULL,
-  ParentCommentID INT DEFAULT NULL,  -- cho reply 1 cấp
-  Content TEXT NOT NULL,
-  Status ENUM('active','hidden','deleted') NOT NULL DEFAULT 'active',
-  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
-  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
-  FOREIGN KEY (ParentCommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
-  INDEX (PostID),
-  INDEX (UserID),
-  INDEX (ParentCommentID)
+CREATE TABLE CommunityReaction (
+    ReactionID INT AUTO_INCREMENT PRIMARY KEY,
+    PostID INT NOT NULL,
+    UserID INT NOT NULL,
+    Type ENUM('like','love','care','haha','wow','sad','angry') NOT NULL DEFAULT 'like',
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    UNIQUE KEY uniq_post_user (PostID, UserID),
+    INDEX (PostID),
+    INDEX (UserID)
 );
 
-ALTER TABLE CommunityComment 
-ADD COLUMN ImageURL VARCHAR(500) DEFAULT NULL AFTER Content,
-ADD COLUMN HasImage TINYINT(1) DEFAULT 0 AFTER ImageURL;
-
--- Reaction cho bình luận (giống facebook, có thể dùng sau)
-CREATE TABLE IF NOT EXISTS CommunityCommentReaction (
-  ReactionID INT AUTO_INCREMENT PRIMARY KEY,
-  CommentID INT NOT NULL,
-  UserID INT NOT NULL,
-  Type ENUM('like','love','care','haha','wow','sad','angry') NOT NULL DEFAULT 'like',
-  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
-  FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
-  UNIQUE KEY uniq_comment_user (CommentID, UserID),
-  INDEX (CommentID),
-  INDEX (UserID)
+CREATE TABLE CommunityComment (
+    CommentID INT AUTO_INCREMENT PRIMARY KEY,
+    PostID INT NOT NULL,
+    UserID INT NOT NULL,
+    ParentCommentID INT DEFAULT NULL, 
+    Content TEXT NOT NULL,
+    ImageURL VARCHAR(500) DEFAULT NULL, -- MERGED
+    HasImage TINYINT(1) DEFAULT 0, -- MERGED
+    Status ENUM('active','hidden','deleted') NOT NULL DEFAULT 'active',
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (ParentCommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
+    INDEX (PostID),
+    INDEX (UserID),
+    INDEX (ParentCommentID)
 );
 
--- Theo dõi người dùng (follower/following)
-CREATE TABLE IF NOT EXISTS CommunityFollow (
-  FollowerID INT NOT NULL,
-  FollowingID INT NOT NULL,
-  CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (FollowerID, FollowingID),
-  FOREIGN KEY (FollowerID) REFERENCES Users(UserID) ON DELETE CASCADE,
-  FOREIGN KEY (FollowingID) REFERENCES Users(UserID) ON DELETE CASCADE
+CREATE TABLE CommunityCommentReaction (
+    ReactionID INT AUTO_INCREMENT PRIMARY KEY,
+    CommentID INT NOT NULL,
+    UserID INT NOT NULL,
+    Type ENUM('like','love','care','haha','wow','sad','angry') NOT NULL DEFAULT 'like',
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    UNIQUE KEY uniq_comment_user (CommentID, UserID),
+    INDEX (CommentID),
+    INDEX (UserID)
 );
 
-  -- Thông báo
-  CREATE TABLE CommunityNotification (
+CREATE TABLE CommunityFollow (
+    FollowerID INT NOT NULL,
+    FollowingID INT NOT NULL,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (FollowerID, FollowingID),
+    FOREIGN KEY (FollowerID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (FollowingID) REFERENCES Users(UserID) ON DELETE CASCADE
+);
+
+CREATE TABLE CommunityNotification (
     NotificationID INT AUTO_INCREMENT PRIMARY KEY,
-    UserID INT NOT NULL,   
+    UserID INT NOT NULL, 
     ActorID INT DEFAULT NULL, 
     Type ENUM(
-      'post_reaction',
-      'comment', 
-      'comment_reaction', 
-      'share', 
-      'follow', 
-      'comment_reported',    
-      'comment_deleted',      
-      'user_banned',
-      'post_reported',        -- THÊM
-      'user_warned',          -- THÊM
-      'ban_appeal',
-      'post_pinned',          
-      'post_unpinned'
-    ) NOT NULL,
+        'post_reaction',
+        'comment', 
+        'comment_reaction', 
+        'share', 
+        'follow', 
+        'comment_reported', 
+        'comment_deleted', 
+        'user_banned',
+        'post_reported', 
+        'user_warned', 
+        'ban_appeal',
+        'post_pinned', 
+        'post_unpinned' 
+    ) NOT NULL, -- MERGED ENUM VALUES
     PostID INT DEFAULT NULL,
     CommentID INT DEFAULT NULL,
     Message TEXT DEFAULT NULL,
@@ -706,12 +799,12 @@ CREATE TABLE IF NOT EXISTS CommunityFollow (
     INDEX (PostID),
     INDEX (CommentID),
     INDEX (Type)
-  );
--- Thêm bảng này vào database
-CREATE TABLE IF NOT EXISTS CommunityHiddenComment (
+);
+
+CREATE TABLE CommunityHiddenComment (
     HiddenID INT AUTO_INCREMENT PRIMARY KEY,
-    UserID INT NOT NULL,           -- Người dùng ẩn comment
-    CommentID INT NOT NULL,        -- Comment bị ẩn
+    UserID INT NOT NULL, 
+    CommentID INT NOT NULL, 
     HiddenAt DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
     FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE CASCADE,
@@ -719,8 +812,8 @@ CREATE TABLE IF NOT EXISTS CommunityHiddenComment (
     INDEX (UserID),
     INDEX (CommentID)
 );
--- 1. BẢNG BÁO CÁO COMMENT
-CREATE TABLE IF NOT EXISTS CommunityReport (
+
+CREATE TABLE CommunityReport (
     ReportID INT AUTO_INCREMENT PRIMARY KEY,
     CommentID INT NOT NULL,
     ReporterID INT NOT NULL,
@@ -738,11 +831,28 @@ CREATE TABLE IF NOT EXISTS CommunityReport (
     INDEX (CommentID),
     INDEX (ReporterID)
 );
--- 2. BẢNG CẤM CHAT USER
--- ===================================
--- CẤM NGƯỜI DÙNG VÀ KHIẾU NẠI
--- ===================================
-CREATE TABLE IF NOT EXISTS UserBan (
+
+CREATE TABLE CommunityPostReport (
+    ReportID INT AUTO_INCREMENT PRIMARY KEY,
+    PostID INT NOT NULL,
+    ReporterID INT NOT NULL,
+    Reason TEXT NOT NULL,
+    ReportType ENUM('spam', 'abuse', 'inappropriate', 'copyright', 'other') DEFAULT 'other',
+    Status ENUM('pending', 'reviewed', 'dismissed') DEFAULT 'pending',
+    AdminNotes TEXT DEFAULT NULL,
+    ReviewedBy INT DEFAULT NULL,
+    ReviewedAt DATETIME DEFAULT NULL,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
+    FOREIGN KEY (ReporterID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (ReviewedBy) REFERENCES Users(UserID) ON DELETE SET NULL,
+    UNIQUE KEY uniq_user_post_report (ReporterID, PostID),
+    INDEX (Status),
+    INDEX (PostID),
+    INDEX (ReporterID)
+);
+
+CREATE TABLE UserBan (
     BanID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,
     BannedBy INT NOT NULL,
@@ -784,72 +894,7 @@ CREATE TABLE IF NOT EXISTS UserBan (
     INDEX idx_has_appeal (HasAppeal)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 2. Xóa bảng UserChatBan cũ nếu tồn tại (sau khi đã sao lưu dữ liệu nếu cần)
-DROP TABLE IF EXISTS UserChatBan;
-CREATE TABLE IF NOT EXISTS AdminActionLog (
-    LogID INT AUTO_INCREMENT PRIMARY KEY,
-    AdminID INT NOT NULL,
-    ActionType ENUM('delete_comment', 'ban_user', 'dismiss_report', 'delete_and_ban', 'report_created') NOT NULL,
-    TargetUserID INT DEFAULT NULL,
-    CommentID INT DEFAULT NULL,
-    ReportID INT DEFAULT NULL,
-    Details TEXT,
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (AdminID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    FOREIGN KEY (TargetUserID) REFERENCES Users(UserID) ON DELETE SET NULL,
-    FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE SET NULL,
-    FOREIGN KEY (ReportID) REFERENCES CommunityReport(ReportID) ON DELETE SET NULL,
-    INDEX (AdminID),
-    INDEX (TargetUserID),
-    INDEX (CreatedAt)
-);
--- CẬP NHẬT BẢNG AdminActionLog
-  ALTER TABLE AdminActionLog 
-  MODIFY COLUMN ActionType ENUM(
-      'delete_comment', 
-      'ban_user', 
-      'dismiss_report', 
-      'delete_and_ban',
-      'report_created',
-      'delete_post',
-      'hide_post',
-      'lock_post',
-      'unlock_post',
-      'warn_user',
-      'delete_post_report',
-      'dismiss_post_report',
-      'ban_appeal_created',    
-      'ban_appeal_reviewed',
-      'pin_post',       
-      'unpin_post'   
-  ) NOT NULL;
-
-  ALTER TABLE AdminActionLog
-  ADD COLUMN PostID INT DEFAULT NULL AFTER CommentID,
-  ADD FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE SET NULL;
-
--- Quản lý báo cáo bài viết
-CREATE TABLE IF NOT EXISTS CommunityPostReport (
-    ReportID INT AUTO_INCREMENT PRIMARY KEY,
-    PostID INT NOT NULL,
-    ReporterID INT NOT NULL,
-    Reason TEXT NOT NULL,
-    ReportType ENUM('spam', 'abuse', 'inappropriate', 'copyright', 'other') DEFAULT 'other',
-    Status ENUM('pending', 'reviewed', 'dismissed') DEFAULT 'pending',
-    AdminNotes TEXT DEFAULT NULL,
-    ReviewedBy INT DEFAULT NULL,
-    ReviewedAt DATETIME DEFAULT NULL,
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE CASCADE,
-    FOREIGN KEY (ReporterID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    FOREIGN KEY (ReviewedBy) REFERENCES Users(UserID) ON DELETE SET NULL,
-    UNIQUE KEY uniq_user_post_report (ReporterID, PostID),
-    INDEX (Status),
-    INDEX (PostID),
-    INDEX (ReporterID)
-);
--- Cảnh cáo người dùng
-CREATE TABLE IF NOT EXISTS UserWarning (
+CREATE TABLE UserWarning (
     WarningID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,
     AdminID INT NOT NULL,
@@ -871,8 +916,91 @@ CREATE TABLE IF NOT EXISTS UserWarning (
     INDEX (ExpiresAt)
 );
 
+CREATE TABLE AdminActionLog (
+    LogID INT AUTO_INCREMENT PRIMARY KEY,
+    AdminID INT NOT NULL,
+    ActionType ENUM(
+        'delete_comment', 
+        'ban_user', 
+        'dismiss_report', 
+        'delete_and_ban',
+        'report_created',
+        'delete_post',
+        'hide_post',
+        'lock_post',
+        'unlock_post',
+        'warn_user',
+        'delete_post_report',
+        'dismiss_post_report',
+        'ban_appeal_created', 
+        'ban_appeal_reviewed',
+        'pin_post', 
+        'unpin_post' 
+    ) NOT NULL, -- MERGED ENUM VALUES
+    TargetUserID INT DEFAULT NULL,
+    CommentID INT DEFAULT NULL,
+    PostID INT DEFAULT NULL, -- MERGED
+    ReportID INT DEFAULT NULL,
+    Details TEXT,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (AdminID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (TargetUserID) REFERENCES Users(UserID) ON DELETE SET NULL,
+    FOREIGN KEY (CommentID) REFERENCES CommunityComment(CommentID) ON DELETE SET NULL,
+    FOREIGN KEY (PostID) REFERENCES CommunityPost(PostID) ON DELETE SET NULL, -- MERGED
+    FOREIGN KEY (ReportID) REFERENCES CommunityReport(ReportID) ON DELETE SET NULL,
+    INDEX (AdminID),
+    INDEX (TargetUserID),
+    INDEX (CreatedAt)
+);
+
 -- =======================================================================================
--- 7. CÁC TÍNH NĂNG KHÁC (TIN TỨC, AI)
+-- 7. CHAT & HỘI THOẠI (SHOP <-> KHÁCH)
+-- =======================================================================================
+
+CREATE TABLE Conversations (
+    ConversationID INT AUTO_INCREMENT PRIMARY KEY,
+    ShopID INT NOT NULL, 
+    CustomerID INT NOT NULL, 
+    LastMessage TEXT NULL, 
+    LastMessageAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UnreadCountShop INT DEFAULT 0, 
+    UnreadCountCus INT DEFAULT 0, 
+    
+    UNIQUE KEY uniq_conversation (ShopID, CustomerID),
+    FOREIGN KEY (ShopID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (CustomerID) REFERENCES Users(UserID) ON DELETE CASCADE
+);
+
+CREATE TABLE Messages (
+    MessageID INT AUTO_INCREMENT PRIMARY KEY,
+    ConversationID INT NOT NULL,
+    SenderID INT NOT NULL, 
+    Content TEXT NOT NULL,
+    MsgType ENUM('text', 'image', 'product_link') DEFAULT 'text',
+    AttachmentURL VARCHAR(255) NULL, 
+    IsRead TINYINT(1) DEFAULT 0,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    HasAttachment TINYINT(1) DEFAULT 0, -- MERGED
+    IsRecalled TINYINT(1) DEFAULT 0, -- MERGED
+    
+    FOREIGN KEY (ConversationID) REFERENCES Conversations(ConversationID) ON DELETE CASCADE,
+    FOREIGN KEY (SenderID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    INDEX (ConversationID, CreatedAt)
+);
+
+CREATE TABLE Attachments (
+    AttachmentID INT AUTO_INCREMENT PRIMARY KEY,
+    MessageID INT NOT NULL,
+    FileName VARCHAR(255) NOT NULL,
+    FilePath VARCHAR(255) NOT NULL, 
+    FileType VARCHAR(50) NOT NULL, 
+    FileSize INT DEFAULT 0,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (MessageID) REFERENCES Messages(MessageID) ON DELETE CASCADE
+);
+
+-- =======================================================================================
+-- 8. CÁC TÍNH NĂNG KHÁC (TIN TỨC, AI)
 -- =======================================================================================
 
 CREATE TABLE News (
@@ -906,9 +1034,23 @@ CREATE TABLE ChatHistory (
 );
 
 -- =======================================================================================
--- 8. DỮ LIỆU MẪU (INITIAL DATA)
+-- 9. DỮ LIỆU MẪU (INITIAL DATA)
 -- =======================================================================================
+SET FOREIGN_KEY_CHECKS = 1; -- Bật lại kiểm tra FK
 
+-- Tạo mật khẩu băm mẫu (Admin123456, Shop123456, User123456)
+-- SỬ DỤNG SHA2(MD5('...'), 256) CHO MỤC ĐÍCH DEMO.
+SET @admin_pass = SHA2(MD5('Admin123456'), 256);
+SET @shop_pass = SHA2(MD5('Shop123456'), 256);
+SET @user_pass = SHA2(MD5('User123456'), 256);
+
+-- 1. Dữ liệu Users (Admin, Shop, Customer)
+INSERT INTO Users (UserID, FullName, Email, PasswordHash, Username, Phone, Address, Role, EmailVerified) VALUES
+(1, 'Admin Hệ Thống', 'admin@koicare.com', @admin_pass, 'admin', '0901234567', 'Hà Nội, Việt Nam', 'Admin', 1),
+(2, 'Shop Thiết Bị Koi', 'shop1@koicare.com', @shop_pass, 'shop1', '0912345678', 'TP.HCM, Việt Nam', 'Shop', 1),
+(3, 'Khách hàng thân thiết', 'user1@koicare.com', @user_pass, 'user1', '0987654321', 'Đà Nẵng, Việt Nam', 'Customer', 1);
+
+-- 2. Dữ liệu Category
 INSERT INTO Category (CategoryName) VALUES
 ('Thức ăn cho cá Koi'),
 ('Thuốc & hóa chất xử lý nước'),
@@ -921,66 +1063,92 @@ INSERT INTO Category (CategoryName) VALUES
 ('Thiết bị điều khiển tự động'),
 ('Sản phẩm vệ sinh hồ cá'),
 ('Phụ kiện điện & điện tử'),
-('Dụng cụ vận chuyển & nuôi cách ly');
+('Dụng cụ vận chuyển & nuôi cách ly'),
+('Khác');
+
+-- 3. Dữ liệu KoiVarieties
+INSERT IGNORE INTO KoiVarieties (VarietyID, VarietyName, Description) VALUES 
+(1, 'Kohaku', 'Nền trắng khoang đỏ'),
+(2, 'Showa', 'Nền đen có khoang đỏ và trắng'),
+(3, 'Sanke', 'Nền trắng khoang đỏ và đốm đen'),
+(4, 'Tancho', 'Trắng toàn thân, có điểm đỏ ở đầu'),
+(5, 'Chagoi', 'Màu trà, thân thiện, dẫn đàn'),
+(6, 'Benigoi', 'Đỏ toàn thân'),
+(7, 'Shiro Utsuri', 'Nền đen khoang trắng'),
+(8, 'Hi Utsuri', 'Nền đen khoang đỏ');
+
+-- 4. Dữ liệu Pond (cho user1)
+INSERT INTO Pond (UserID, PondName, Volume, Depth, Type, CreatedAt) VALUES
+(3, 'Hồ chính User1', 15000.00, 1.80, 'OutDoor', '2024-01-15');
+
+-- 5. Dữ liệu KoiFish (cho Hồ chính User1)
+SET @pond_id = (SELECT PondID FROM Pond WHERE UserID = 3 LIMIT 1);
+INSERT INTO KoiFish (PondID, Name, Age, Length, Weight, Sex, Variety, HealthStatus, PurchasePrice) VALUES
+(@pond_id, 'Shogun', 3, 55.0, 2.5, 'Male', 'Kohaku', 'Healthy', 15000000.00),
+(@pond_id, 'Lady In Red', 2, 40.5, 1.8, 'Female', 'Benigoi', 'Healthy', 8000000.00),
+(@pond_id, 'Tancho Maru', 4, 62.0, 3.1, 'Unknown', 'Tancho', 'Healthy', 22000000.00);
+
+-- 6. Dữ liệu Product (từ shop1)
+SET @food_cat = (SELECT CategoryID FROM Category WHERE CategoryName = 'Thức ăn cho cá Koi');
+SET @filter_cat = (SELECT CategoryID FROM Category WHERE CategoryName = 'Thiết bị lọc nước');
+INSERT INTO Product (ShopID, CategoryID, Name, Description, Price, Stock, ImageURL) VALUES
+(2, @food_cat, 'Thức Ăn Tăng Trưởng JPD Pro', 'Thức ăn chuyên biệt giúp cá Koi phát triển nhanh, hàm lượng Protein cao.', 550000.00, 50, 'https://placehold.co/400x300/1e40af/ffffff?text=KoiFood'),
+(2, @filter_cat, 'Bơm Chìm Lifetech 10000L/H', 'Bơm tiết kiệm điện, công suất lớn, phù hợp cho hồ 10-15m3.', 1800000.00, 10, 'https://placehold.co/400x300/059669/ffffff?text=WaterPump');
+
+-- 7. Dữ liệu Orders (user1 mua từ shop1)
+SET @product_id_1 = (SELECT ProductID FROM Product WHERE Name LIKE '%JPD Pro%' LIMIT 1);
+SET @product_id_2 = (SELECT ProductID FROM Product WHERE Name LIKE '%Lifetech%' LIMIT 1);
+SET @total_amount = (550000.00 * 2) + (1800000.00 * 1); -- 1100000 + 1800000 = 2900000
+
+INSERT INTO Orders (UserID, ReceiverName, ReceiverPhone, ReceiverAddress, SubTotal, TotalAmount, Status, PaymentStatus) VALUES
+(3, 'Khách hàng thân thiết', '0987654321', 'Đà Nẵng, Việt Nam', @total_amount, @total_amount, 'Processing', 'PENDING');
+
+SET @order_id = LAST_INSERT_ID();
+INSERT INTO OrderDetail (OrderID, ProductID, Quantity, UnitPrice) VALUES
+(@order_id, @product_id_1, 2, 550000.00),
+(@order_id, @product_id_2, 1, 1800000.00);
+
 
 -- =======================================================================================
--- 9. TRIGGERS & PROCEDURES (QUAN TRỌNG)
+-- 10. TRIGGERS & PROCEDURES (QUAN TRỌNG) - KHÔNG BỊ GỘP
 -- =======================================================================================
 
--- Trigger cho module Salt: Gộp thông minh kết quả đo vào WaterParameter
--- [FIX] Đã tích hợp Logic lấy v_PondID từ bảng cha để tránh lỗi #1054
+-- 1. TRIGGER: Cập nhật kích thước KoiFish sau khi INSERT vào KoiGrowthHistory
+DROP TRIGGER IF EXISTS trg_UpdateKoiSize_AfterGrowthInsert;
 DELIMITER $$
-
-DROP TRIGGER IF EXISTS after_salt_step_update$$
-
-CREATE TRIGGER after_salt_step_update
-AFTER UPDATE ON SaltDoseStep
+CREATE TRIGGER trg_UpdateKoiSize_AfterGrowthInsert
+AFTER INSERT ON KoiGrowthHistory
 FOR EACH ROW
 BEGIN
-    DECLARE v_RecentParameterID INT DEFAULT NULL;
-    DECLARE v_PondID INT DEFAULT NULL;
-    
-    IF NEW.ExecutedAt IS NOT NULL AND NEW.MeasuredPercent IS NOT NULL AND OLD.ExecutedAt IS NULL THEN
-        -- Lấy PondID từ bảng SaltPlan
-        SELECT PondID INTO v_PondID FROM SaltPlan WHERE PlanID = NEW.PlanID LIMIT 1;
-        
-        -- Tìm bản ghi đo nước gần nhất trong 4h
-        SELECT ParameterID INTO v_RecentParameterID
-        FROM WaterParameter
-        WHERE PondID = v_PondID 
-          AND RecordedAt >= (NEW.ExecutedAt - INTERVAL 4 HOUR)
-        ORDER BY RecordedAt DESC 
-        LIMIT 1;
-
-        IF v_RecentParameterID IS NOT NULL THEN
-            UPDATE WaterParameter
-            SET Salt = NEW.MeasuredPercent,
-                Note = CONCAT(COALESCE(Note, ''), ' | Salt check (Plan #', NEW.PlanID, ')')
-            WHERE ParameterID = v_RecentParameterID;
-        ELSE
-            INSERT INTO WaterParameter (PondID, RecordedAt, Salt, Note)
-            VALUES (
-                v_PondID, 
-                NEW.ExecutedAt, 
-                NEW.MeasuredPercent, 
-                CONCAT('Auto-log: Salt plan #', NEW.PlanID, ' - Step ', NEW.StepIndex)
-            );
-        END IF;
-    END IF;
+    UPDATE KoiFish 
+    SET Length = NEW.Length, 
+        Weight = NEW.Weight 
+    WHERE FishID = NEW.FishID;
 END$$
-
 DELIMITER ;
 
-
--- CHẠY TRONG phpMyAdmin HOẶC MySQL CLI
-USE koi_care_system;
-
--- XÓA TRIGGER CŨ NẾU CÓ
-DROP TRIGGER IF EXISTS after_salt_step_update;
-
--- TẠO TRIGGER MỚI (ĐÃ SỬA LỖI LOGIC)
+-- 2. TRIGGER: Cập nhật thông tin LastMessage trong Conversations khi có tin nhắn mới
+DROP TRIGGER IF EXISTS trg_AfterMessageInsert;
 DELIMITER $$
+CREATE TRIGGER trg_AfterMessageInsert
+AFTER INSERT ON Messages
+FOR EACH ROW
+BEGIN
+    -- Cập nhật tin nhắn cuối cùng và thời gian, và đếm tin chưa đọc
+    UPDATE Conversations 
+    SET LastMessage = NEW.Content,
+        LastMessageAt = NEW.CreatedAt,
+        -- Nếu người gửi là Shop (SenderID = ShopID) -> Tăng biến đếm chưa đọc của Khách (CustomerID)
+        UnreadCountCus = CASE WHEN NEW.SenderID = ShopID THEN UnreadCountCus + 1 ELSE UnreadCountCus END,
+        -- Nếu người gửi là Khách (SenderID = CustomerID) -> Tăng biến đếm chưa đọc của Shop (ShopID)
+        UnreadCountShop = CASE WHEN NEW.SenderID = CustomerID THEN UnreadCountShop + 1 ELSE UnreadCountShop END
+    WHERE ConversationID = NEW.ConversationID;
+END$$
+DELIMITER ;
 
+-- 3. TRIGGER: Cập nhật WaterParameter (Salt) sau khi hoàn thành bước SaltDoseStep
+DROP TRIGGER IF EXISTS after_salt_step_update$$
+DELIMITER $$
 CREATE TRIGGER after_salt_step_update
 AFTER UPDATE ON SaltDoseStep
 FOR EACH ROW
@@ -1030,158 +1198,30 @@ BEGIN
             );
         END IF;
         
-    END IF;
-END$$
-
-DELIMITER ;
-
--- KIỂM TRA TRIGGER ĐÃ TẠO
-SHOW TRIGGERS LIKE 'SaltDoseStep';
-
-
--- RUN THIS IN PHPMYADMIN OR MYSQL CLI
-USE koi_care_system;
-
--- 1. ADD SOURCE WATER SALINITY TO SaltPlan
-ALTER TABLE SaltPlan 
-ADD COLUMN IF NOT EXISTS SourceWaterSalinity DECIMAL(5,2) DEFAULT 0.00 
-COMMENT 'Độ mặn của nước nguồn thay vào';
-
--- 2. ADD ENVIRONMENT SNAPSHOT COLUMNS
-ALTER TABLE SaltPlan 
-ADD COLUMN IF NOT EXISTS WeatherSnapshot JSON NULL 
-COMMENT 'Dữ liệu thời tiết snapshot khi tạo kế hoạch';
-
-ALTER TABLE SaltPlan 
-ADD COLUMN IF NOT EXISTS EnvironmentSnapshot JSON NULL 
-COMMENT 'Dữ liệu môi trường snapshot khi tạo kế hoạch';
-
--- 3. ADD SOURCE SALINITY TO SaltDoseStep (for water change steps)
-ALTER TABLE SaltDoseStep 
-ADD COLUMN IF NOT EXISTS SourceSalinity DECIMAL(5,2) DEFAULT 0.00 
-COMMENT 'Độ mặn nước nguồn cho bước thay nước';
-
--- 4. ADD NOTE TO SaltDoseStep (for feedback)
-ALTER TABLE SaltDoseStep 
-ADD COLUMN IF NOT EXISTS Note TEXT NULL 
-COMMENT 'Ghi chú khi thực hiện bước';
-
--- 5. CREATE INDEXES FOR PERFORMANCE
-CREATE INDEX IF NOT EXISTS idx_saltplan_pond_status ON SaltPlan(PondID, Status);
-CREATE INDEX IF NOT EXISTS idx_saltplan_created ON SaltPlan(CreatedAt);
-CREATE INDEX IF NOT EXISTS idx_saltdosestep_plan ON SaltDoseStep(PlanID, StepIndex);
-CREATE INDEX IF NOT EXISTS idx_saltdosestep_executed ON SaltDoseStep(ExecutedAt);
-
--- 6. CREATE SAFETY AUDIT LOG TABLE
-CREATE TABLE IF NOT EXISTS SaltSafetyAudit (
-    AuditID INT AUTO_INCREMENT PRIMARY KEY,
-    PlanID INT NOT NULL,
-    UserID INT NOT NULL,
-    ActionType ENUM('create', 'update', 'complete', 'cancel', 'warning_override') NOT NULL,
-    SafetyLevel ENUM('safe', 'warning', 'danger') DEFAULT 'safe',
-    ValidationWarnings TEXT NULL,
-    OverrideReason TEXT NULL,
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    INDEX (PlanID),
-    INDEX (UserID),
-    INDEX (SafetyLevel),
-    FOREIGN KEY (PlanID) REFERENCES SaltPlan(PlanID) ON DELETE CASCADE,
-    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE
-);
-
--- 7. CREATE ENVIRONMENT DATA TABLE (optional)
-CREATE TABLE IF NOT EXISTS PondEnvironmentLog (
-    LogID INT AUTO_INCREMENT PRIMARY KEY,
-    PondID INT NOT NULL,
-    RecordedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    Temperature DECIMAL(4,1) NULL,
-    Oxygen DECIMAL(5,2) NULL,
-    Ammonia DECIMAL(4,2) NULL,
-    Nitrite DECIMAL(4,2) NULL,
-    pH DECIMAL(3,1) NULL,
-    Salt DECIMAL(5,2) NULL,
-    WeatherData JSON NULL,
-    Note TEXT NULL,
-    INDEX (PondID, RecordedAt),
-    FOREIGN KEY (PondID) REFERENCES Pond(PondID) ON DELETE CASCADE
-);
-
--- 8. UPDATE EXISTING TRIGGER FOR BETTER LOGGING
-DELIMITER $$
-
-DROP TRIGGER IF EXISTS after_salt_step_update $$
-
-CREATE TRIGGER after_salt_step_update
-AFTER UPDATE ON SaltDoseStep
-FOR EACH ROW
-BEGIN
-    DECLARE v_PondID INT DEFAULT NULL;
-    DECLARE v_PlanID INT DEFAULT NULL;
-    
-    -- Only trigger when step is marked as done with measurement
-    IF NEW.ExecutedAt IS NOT NULL AND NEW.MeasuredPercent IS NOT NULL AND OLD.ExecutedAt IS NULL THEN
-        
-        -- Get PondID from SaltPlan
-        SELECT sp.PondID, sp.PlanID INTO v_PondID, v_PlanID
-        FROM SaltPlan sp 
-        WHERE sp.PlanID = NEW.PlanID
-        LIMIT 1;
-        
-        IF v_PondID IS NOT NULL THEN
-            -- Check for recent water parameter record (within 4 hours)
-            SET @recent_id = NULL;
+        -- Log safety audit if significant deviation (Logic từ phần 8)
+        IF NEW.MeasuredPercent IS NOT NULL AND NEW.ExpectedPercentAfter IS NOT NULL THEN
+            SET @deviation = ABS(NEW.MeasuredPercent - NEW.ExpectedPercentAfter) / NEW.ExpectedPercentAfter * 100;
             
-            SELECT ParameterID INTO @recent_id
-            FROM WaterParameter
-            WHERE PondID = v_PondID 
-              AND RecordedAt >= (NEW.ExecutedAt - INTERVAL 4 HOUR)
-            ORDER BY RecordedAt DESC 
-            LIMIT 1;
-            
-            IF @recent_id IS NOT NULL THEN
-                -- Update existing record
-                UPDATE WaterParameter
-                SET Salt = NEW.MeasuredPercent,
-                    Note = CONCAT(
-                        COALESCE(Note, ''),
-                        ' | Cập nhật muối (Kế hoạch #', v_PlanID, ' Bước ', NEW.StepIndex, ')'
-                    )
-                WHERE ParameterID = @recent_id;
-            ELSE
-                -- Create new record
-                INSERT INTO WaterParameter (PondID, RecordedAt, Salt, Note)
-                VALUES (
-                    v_PondID,
-                    NEW.ExecutedAt,
-                    NEW.MeasuredPercent,
-                    CONCAT('Tự động: Kế hoạch muối #', v_PlanID, ' - Bước ', NEW.StepIndex)
-                );
-            END IF;
-            
-            -- Log safety audit if significant deviation
-            IF NEW.MeasuredPercent IS NOT NULL AND NEW.ExpectedPercentAfter IS NOT NULL THEN
-                SET @deviation = ABS(NEW.MeasuredPercent - NEW.ExpectedPercentAfter) / NEW.ExpectedPercentAfter * 100;
-                
-                IF @deviation > 30 THEN
-                    INSERT INTO SaltSafetyAudit (PlanID, UserID, ActionType, SafetyLevel, ValidationWarnings)
-                    SELECT 
-                        v_PlanID,
-                        p.UserID,
-                        'warning_override',
-                        'warning',
-                        CONCAT('Độ lệch lớn khi hoàn thành bước: ', ROUND(@deviation, 1), '% (Dự tính: ', NEW.ExpectedPercentAfter, '%, Thực tế: ', NEW.MeasuredPercent, '%)')
-                    FROM SaltPlan sp
-                    JOIN Pond p ON sp.PondID = p.PondID
-                    WHERE sp.PlanID = v_PlanID;
-                END IF;
+            IF @deviation > 30 THEN
+                INSERT INTO SaltSafetyAudit (PlanID, UserID, ActionType, SafetyLevel, ValidationWarnings)
+                SELECT 
+                    v_PlanID,
+                    p.UserID,
+                    'warning_override',
+                    'warning',
+                    CONCAT('Độ lệch lớn khi hoàn thành bước: ', ROUND(@deviation, 1), '% (Dự tính: ', NEW.ExpectedPercentAfter, '%, Thực tế: ', NEW.MeasuredPercent, '%)')
+                FROM SaltPlan sp
+                JOIN Pond p ON sp.PondID = p.PondID
+                WHERE sp.PlanID = v_PlanID;
             END IF;
         END IF;
+        
     END IF;
 END$$
-
 DELIMITER ;
 
--- 9. VIEW FOR EXPERT SYSTEM MONITORING
+
+-- 4. VIEW FOR EXPERT SYSTEM MONITORING (KHÔNG BỊ GỘP)
 CREATE OR REPLACE VIEW SaltExpertMonitor AS
 SELECT 
     sp.PlanID,
@@ -1206,315 +1246,3 @@ SELECT
 FROM SaltPlan sp
 JOIN Pond p ON sp.PondID = p.PondID
 ORDER BY sp.StartAt DESC;
-
--- VERIFY ALL CHANGES
-SELECT 
-    'SaltPlan Columns' AS TableName,
-    COLUMN_NAME,
-    DATA_TYPE,
-    COLUMN_COMMENT
-FROM INFORMATION_SCHEMA.COLUMNS 
-WHERE TABLE_SCHEMA = 'koi_care_system' 
-  AND TABLE_NAME = 'SaltPlan'
-  AND COLUMN_NAME IN ('SourceWaterSalinity', 'WeatherSnapshot', 'EnvironmentSnapshot')
-UNION ALL
-SELECT 
-    'SaltDoseStep Columns',
-    COLUMN_NAME,
-    DATA_TYPE,
-    COLUMN_COMMENT
-FROM INFORMATION_SCHEMA.COLUMNS 
-WHERE TABLE_SCHEMA = 'koi_care_system' 
-  AND TABLE_NAME = 'SaltDoseStep'
-  AND COLUMN_NAME IN ('SourceSalinity', 'Note');
-
--- CHECK TRIGGER
-SHOW TRIGGERS LIKE 'SaltDoseStep';
-
--- Thêm cột SourceSalinity vào bảng SaltDoseStep nếu chưa có
-ALTER TABLE SaltDoseStep 
-ADD COLUMN IF NOT EXISTS SourceSalinity DECIMAL(5,2) DEFAULT 0.00 
-COMMENT 'Độ mặn nước nguồn cho bước thay nước';
-
--- Thêm cột Note vào SaltDoseStep nếu chưa có
-ALTER TABLE SaltDoseStep 
-ADD COLUMN IF NOT EXISTS Note TEXT NULL 
-COMMENT 'Ghi chú khi thực hiện bước';
-
--- Thêm cột ReduceByWaterChange vào bảng SaltPlan
-ALTER TABLE SaltPlan 
-ADD COLUMN ReduceByWaterChange TINYINT(1) DEFAULT 0 
-COMMENT '1 nếu giảm độ mặn bằng cách thay nước';
-
--- Kiểm tra xem đã thêm chưa
-DESCRIBE SaltPlan;
-
--- Thêm cột IsDeleted để hỗ trợ xóa mềm (Soft Delete) cho Feeding
-ALTER TABLE FeedingPlan 
-ADD COLUMN IF NOT EXISTS IsDeleted TINYINT(1) DEFAULT 0 
-COMMENT '0: Active, 1: Deleted by user';
-
--- Index để tối ưu query khi lọc IsDeleted
-CREATE INDEX IF NOT EXISTS idx_feedingplan_deleted ON FeedingPlan(IsDeleted);
-
-
-USE koi_care_system;
-
--- 1. Bảng Thông Báo Hệ Thống
-CREATE TABLE IF NOT EXISTS SystemNotifications (
-    NotiID INT AUTO_INCREMENT PRIMARY KEY,
-    UserID INT NOT NULL,
-    Type ENUM('danger', 'warning', 'success', 'info') DEFAULT 'info',
-    Title VARCHAR(100) NOT NULL,
-    Message TEXT,
-    Link VARCHAR(255) DEFAULT NULL,
-    IsRead TINYINT(1) DEFAULT 0,
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    INDEX (UserID, IsRead),
-    INDEX (CreatedAt)
-);
-
--- 2. Index hỗ trợ truy vấn "Latest Known Value" nhanh
--- Giúp tìm nhanh bản ghi mới nhất có chứa giá trị cụ thể
-CREATE INDEX idx_water_val_lookup ON WaterParameter(PondID, RecordedAt);
-
--- 3. Thêm cột IsDeleted cho FeedingPlan (nếu chưa chạy ở bước trước)
-ALTER TABLE FeedingPlan ADD COLUMN IF NOT EXISTS IsDeleted TINYINT(1) DEFAULT 0;
-
-
-
-USE koi_care_system;
-
--- 1. TẠO BẢNG GIỐNG CÁ (KOI VARIETIES) - Theo đề xuất cải tiến Part 2
-CREATE TABLE IF NOT EXISTS KoiVarieties (
-    VarietyID INT AUTO_INCREMENT PRIMARY KEY,
-    VarietyName VARCHAR(50) NOT NULL UNIQUE,
-    Description TEXT,
-    Origin VARCHAR(100) DEFAULT 'Japan'
-);
-
--- Seed dữ liệu giống cá phổ biến
-INSERT IGNORE INTO KoiVarieties (VarietyName, Description) VALUES 
-('Kohaku', 'Nền trắng khoang đỏ'),
-('Showa', 'Nền đen có khoang đỏ và trắng'),
-('Sanke', 'Nền trắng khoang đỏ và đốm đen'),
-('Tancho', 'Trắng toàn thân, có điểm đỏ ở đầu'),
-('Chagoi', 'Màu trà, thân thiện, dẫn đàn'),
-('Benigoi', 'Đỏ toàn thân'),
-('Shiro Utsuri', 'Nền đen khoang trắng'),
-('Hi Utsuri', 'Nền đen khoang đỏ');
-
--- 2. TRIGGER TỰ ĐỘNG CẬP NHẬT KÍCH THƯỚC CÁ KHI ĐO
-DROP TRIGGER IF EXISTS trg_UpdateKoiSize_AfterGrowthInsert;
-DELIMITER $$
-CREATE TRIGGER trg_UpdateKoiSize_AfterGrowthInsert
-AFTER INSERT ON KoiGrowthHistory
-FOR EACH ROW
-BEGIN
-    UPDATE KoiFish 
-    SET Length = NEW.Length, 
-        Weight = NEW.Weight 
-    WHERE FishID = NEW.FishID;
-END$$
-DELIMITER ;
-
-INSERT INTO Category (CategoryName) VALUES ('Khác');
-
-
--- =================================================================
--- 1. BỔ SUNG TÍNH NĂNG CHAT (SHOP <-> KHÁCH)
--- Thay vì dùng chung bảng ChatHistory (của AI), ta tách riêng
--- =================================================================
-
--- Bảng quản lý cuộc hội thoại (giống Inbox)
-CREATE TABLE IF NOT EXISTS Conversations (
-    ConversationID INT AUTO_INCREMENT PRIMARY KEY,
-    ShopID INT NOT NULL,      -- Người bán
-    CustomerID INT NOT NULL,  -- Người mua
-    LastMessage TEXT NULL,    -- Hiển thị ở danh sách chat cho nhanh
-    LastMessageAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UnreadCountShop INT DEFAULT 0, -- Số tin Shop chưa đọc
-    UnreadCountCus INT DEFAULT 0,  -- Số tin Khách chưa đọc
-    
-    -- Ràng buộc: Mỗi cặp Shop-Khách chỉ có 1 hội thoại duy nhất
-    UNIQUE KEY uniq_conversation (ShopID, CustomerID),
-    FOREIGN KEY (ShopID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    FOREIGN KEY (CustomerID) REFERENCES Users(UserID) ON DELETE CASCADE
-);
-
--- Bảng chi tiết tin nhắn
-CREATE TABLE IF NOT EXISTS Messages (
-    MessageID INT AUTO_INCREMENT PRIMARY KEY,
-    ConversationID INT NOT NULL,
-    SenderID INT NOT NULL,    -- Ai gửi (Shop hoặc Khách)
-    Content TEXT NOT NULL,
-    MsgType ENUM('text', 'image', 'product_link') DEFAULT 'text',
-    AttachmentURL VARCHAR(255) NULL, -- Nếu là ảnh
-    IsRead TINYINT(1) DEFAULT 0,
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    
-    FOREIGN KEY (ConversationID) REFERENCES Conversations(ConversationID) ON DELETE CASCADE,
-    FOREIGN KEY (SenderID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    INDEX (ConversationID, CreatedAt) -- Index để load lịch sử chat nhanh
-);
-
--- =================================================================
--- 2. CẬP NHẬT BẢNG USERS (FIX LỖI & OTP)
--- =================================================================
-
--- Thêm ví Ký quỹ (Giải quyết vấn đề Số dư âm/Phạt)
--- Nếu cột chưa tồn tại thì lệnh này sẽ thêm vào
-SET @exist := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-    WHERE TABLE_NAME = 'Users' AND COLUMN_NAME = 'DepositBalance' AND TABLE_SCHEMA = DATABASE());
-SET @sql := IF(@exist = 0, 
-    'ALTER TABLE Users ADD COLUMN DepositBalance DECIMAL(15,2) DEFAULT 0.00 AFTER AccountBalance', 
-    'SELECT "Column DepositBalance already exists"');
-PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
--- Thêm cờ xác thực SĐT (Giải quyết vấn đề Spam đơn/Địa chỉ ảo)
-SET @exist := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-    WHERE TABLE_NAME = 'Users' AND COLUMN_NAME = 'IsPhoneVerified' AND TABLE_SCHEMA = DATABASE());
-SET @sql := IF(@exist = 0, 
-    'ALTER TABLE Users ADD COLUMN IsPhoneVerified TINYINT(1) DEFAULT 0 AFTER Phone', 
-    'SELECT "Column IsPhoneVerified already exists"');
-PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
--- =================================================================
--- 3. CẬP NHẬT BẢNG ORDERS (TÀI CHÍNH & VOUCHER SÀN)
--- =================================================================
-
--- Thêm cột để lưu số tiền Sàn tài trợ (Platform Discount)
--- Giúp tính NetEarnings chính xác: Net = (Total + PlatformVoucher) - Fee
-SET @exist := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS 
-    WHERE TABLE_NAME = 'Orders' AND COLUMN_NAME = 'PlatformVoucherAmount' AND TABLE_SCHEMA = DATABASE());
-SET @sql := IF(@exist = 0, 
-    'ALTER TABLE Orders ADD COLUMN PlatformVoucherAmount DECIMAL(10,2) DEFAULT 0.00 AFTER VoucherDiscount', 
-    'SELECT "Column PlatformVoucherAmount already exists"');
-PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
--- =================================================================
--- 4. BỔ SUNG CẤU HÌNH HỆ THỐNG (TÙY CHỌN NHƯNG KHUYẾN NGHỊ)
--- Thay vì Hardcode tỷ lệ phạt 2% hay đòn bẩy 1:50, nên lưu vào đây
--- =================================================================
-
-CREATE TABLE IF NOT EXISTS SystemSettings (
-    SettingKey VARCHAR(50) PRIMARY KEY,
-    SettingValue TEXT NOT NULL,
-    Description VARCHAR(255) NULL
-);
-
--- Insert các cấu hình mặc định (Dùng INSERT IGNORE để không lỗi nếu đã có)
-INSERT IGNORE INTO SystemSettings (SettingKey, SettingValue, Description) VALUES 
-('deposit_leverage_ratio', '50', 'Tỷ lệ đòn bẩy ký quỹ (1 đồng cọc bán được 50 đồng hàng)'),
-('dispute_penalty_rate', '0.02', 'Tỷ lệ phạt khi Shop thua kiện (2%)'),
-('auto_cancel_days', '3', 'Số ngày tự động hủy đơn treo (Processing)'),
-('platform_fee_percent', '0.05', 'Phí sàn mặc định (5%)');
-
--- =================================================================
--- 5. TRIGGER CẬP NHẬT TIN NHẮN MỚI
--- Khi có tin nhắn mới -> Cập nhật bảng Conversations
--- =================================================================
-
-DROP TRIGGER IF EXISTS trg_AfterMessageInsert;
-DELIMITER $$
-CREATE TRIGGER trg_AfterMessageInsert
-AFTER INSERT ON Messages
-FOR EACH ROW
-BEGIN
-    -- Cập nhật tin nhắn cuối cùng và thời gian
-    UPDATE Conversations 
-    SET LastMessage = NEW.Content,
-        LastMessageAt = NEW.CreatedAt,
-        -- Nếu người gửi là Shop -> Tăng biến đếm chưa đọc của Khách
-        UnreadCountCus = CASE WHEN NEW.SenderID = ShopID THEN UnreadCountCus + 1 ELSE UnreadCountCus END,
-        -- Nếu người gửi là Khách -> Tăng biến đếm chưa đọc của Shop
-        UnreadCountShop = CASE WHEN NEW.SenderID = CustomerID THEN UnreadCountShop + 1 ELSE UnreadCountShop END
-    WHERE ConversationID = NEW.ConversationID;
-END$$
-DELIMITER ;
-
--- 1. Tạo bảng Attachments để hỗ trợ gửi nhiều file
-CREATE TABLE IF NOT EXISTS Attachments (
-    AttachmentID INT AUTO_INCREMENT PRIMARY KEY,
-    MessageID INT NOT NULL,
-    FileName VARCHAR(255) NOT NULL,
-    FilePath VARCHAR(255) NOT NULL, -- Đường dẫn web (ví dụ: /uploads/...)
-    FileType VARCHAR(50) NOT NULL, -- 'image', 'file', 'video'
-    FileSize INT DEFAULT 0,
-    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (MessageID) REFERENCES Messages(MessageID) ON DELETE CASCADE
-);
-
--- 2. Cập nhật bảng Messages để đảm bảo tính nhất quán (nếu chưa có cột HasAttachment)
--- Nếu đã có cột AttachmentURL cũ, ta vẫn giữ để backward compatibility hoặc migration
-SET @exist := (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'Messages' AND COLUMN_NAME = 'HasAttachment' AND TABLE_SCHEMA = DATABASE());
-SET @sql := IF(@exist = 0, 'ALTER TABLE Messages ADD COLUMN HasAttachment TINYINT(1) DEFAULT 0', 'SELECT "Column HasAttachment already exists"');
-PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
-ALTER TABLE Messages ADD COLUMN IsRecalled TINYINT(1) DEFAULT 0;
-
-
--- Cập nhật bảng Users để hỗ trợ Profile mới
-USE koi_care_system;
-
--- 1. Thêm ảnh bìa (Cover Photo)
-ALTER TABLE Users 
-ADD COLUMN IF NOT EXISTS CoverURL VARCHAR(255) DEFAULT NULL AFTER AvatarURL;
-
--- 2. Thêm giới thiệu bản thân (Bio)
-ALTER TABLE Users 
-ADD COLUMN IF NOT EXISTS Bio TEXT DEFAULT NULL AFTER Address;
-
--- 3. Thêm danh hiệu/Tagline (VD: Koi Master)
-ALTER TABLE Users 
-ADD COLUMN IF NOT EXISTS Title VARCHAR(100) DEFAULT 'Thành viên mới' AFTER Bio;
-
--- 4. Thêm link mạng xã hội (Tùy chọn cho mở rộng sau này)
-ALTER TABLE Users 
-ADD COLUMN IF NOT EXISTS SocialLinks JSON DEFAULT NULL AFTER Title;
-
-ALTER TABLE Users ADD COLUMN CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP;
-
-ALTER TABLE KoiFish ADD COLUMN IsFeatured TINYINT(1) DEFAULT 0;
-
-USE koi_care_system;
-
--- =======================================================================================
--- TÍNH NĂNG VÍ: BẢNG YÊU CẦU RÚT TIỀN (CHỦ YẾU DÀNH CHO SHOP)
--- =======================================================================================
-
-CREATE TABLE IF NOT EXISTS WithdrawalRequests (
-    RequestID INT AUTO_INCREMENT PRIMARY KEY,
-    UserID INT NOT NULL,
-    Amount DECIMAL(15,2) NOT NULL,
-    
-    -- Thông tin tài khoản nhận tiền
-    BankName VARCHAR(100) NOT NULL,
-    AccountName VARCHAR(100) NOT NULL,
-    AccountNumber VARCHAR(50) NOT NULL,
-    
-    -- Trạng thái yêu cầu
-    Status ENUM('Pending', 'Processing', 'Completed', 'Rejected') NOT NULL DEFAULT 'Pending',
-    
-    -- Giao dịch liên quan (tạo sau khi Completed)
-    TransactionID INT DEFAULT NULL, 
-    
-    RequestedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-    ProcessedAt DATETIME DEFAULT NULL,
-    ProcessedByAdminID INT DEFAULT NULL,
-    AdminNote TEXT NULL,
-    
-    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
-    -- Giả định có TransactionID trong ShopTransactions sau khi rút thành công
-    -- FOREIGN KEY (TransactionID) REFERENCES ShopTransactions(TransactionID) ON DELETE SET NULL,
-    FOREIGN KEY (ProcessedByAdminID) REFERENCES Users(UserID) ON DELETE SET NULL,
-    INDEX (UserID),
-    INDEX (Status)
-);
-
-ALTER TABLE Users
-ADD COLUMN IsDeleted TINYINT(1) NOT NULL DEFAULT 0 AFTER LastSeen,
-ADD COLUMN DeletedAt DATETIME NULL AFTER IsDeleted;
-
-CREATE INDEX idx_user_isdeleted ON Users(IsDeleted);

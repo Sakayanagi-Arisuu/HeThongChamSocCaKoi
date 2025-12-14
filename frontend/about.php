@@ -2,7 +2,7 @@
 session_start();
 
 $page_title = "Về chúng tôi - Koi Care System";
-include 'includes/header.php';
+include '../includes/header.php';
 
 // Lấy vai trò người dùng (mặc định là guest nếu chưa đăng nhập)
 $role = isset($_SESSION['role']) ? $_SESSION['role'] : 'guest';
@@ -212,4 +212,4 @@ $role = isset($_SESSION['role']) ? $_SESSION['role'] : 'guest';
 
 </main>
 
-<?php include 'includes/footer.php'; ?>
+<?php include '../includes/footer.php'; ?>
