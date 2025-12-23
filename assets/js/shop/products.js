@@ -50,7 +50,7 @@ let deleteProductId = null;
 const BANNER_SLIDES = [
     {
       id: 1,
-      image: "https://images.unsplash.com/photo-1544551763-77ef2d0cfc6c?auto=format&fit=crop&q=80&w=1200",
+      image: "https://scontent-sin6-1.xx.fbcdn.net/v/t1.15752-9/599531795_2066497187484191_4953309915684274129_n.png?_nc_cat=111&ccb=1-7&_nc_sid=9f807c&_nc_eui2=AeGWyV4HoLJkt9W8W3tVZQC6uoKbnJVHwUG6gpuclUfBQU0vYVUhrfNy3nsAAt9hXjMRffGGsNvqr-V5kstOcwjr&_nc_ohc=4ex6CPPBJVEQ7kNvwF38w-w&_nc_oc=AdlvsnCFQi2YCLeE12MX4QOahoJuLhfb8zbV6GlSD0rw7r1xNicWzg2sZHa4mLYyquEuMJJ5rk2MSmSIajsR1qRb&_nc_zt=23&_nc_ht=scontent-sin6-1.xx&oh=03_Q7cD4AFfXOmhkNWXzps0_sqLXkrQXxc_kP4KE3ASWc__ydBJNw&oe=6971D837",
       tag: "HOT DEAL",
       title: "Thức Ăn Dinh Dưỡng\nCho Cá Koi",
       desc: "Công thức đặc biệt giúp cá khỏe mạnh, lên màu đẹp tự nhiên.",
@@ -58,7 +58,7 @@ const BANNER_SLIDES = [
     },
     {
       id: 2,
-      image: "https://tse1.mm.bing.net/th/id/OIP.DUYIFynE3-lpbJ4ehvmazAHaEo?pid=Api&P=0&h=180",
+      image: "https://scontent-sin6-1.xx.fbcdn.net/v/t1.15752-9/600389209_2059049507967956_3405056853546323073_n.png?stp=dst-png_s552x414&_nc_cat=111&ccb=1-7&_nc_sid=0024fc&_nc_eui2=AeEff_bBq4D8Sq6ijTSnOEIdJByX1QH5M7YkHJfVAfkztjZcO34fjUXzrqAdNkfbAHrCafZUr0xTpgH68y_YQaNf&_nc_ohc=1ErpKif1bqkQ7kNvwHAx0g2&_nc_oc=AdlKdB6D7p5emfabVA2C23XhqLn7t5R8Cs59D9SlEFnb49a4gI4hNL-BxRK4LFpI5V2TU6SAqT5R85JvS36VqHuY&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-sin6-1.xx&oh=03_Q7cD4AFJZAsaY-fWNTcTNxL7jJS38d8g6WsESdMagGg2zBtloQ&oe=6971B9DC",
       tag: "NEW ARRIVAL",
       title: "Hệ Thống Lọc Nước\nThế Hệ Mới",
       desc: "Giữ nước hồ luôn trong vắt, đảm bảo môi trường sống tốt nhất.",
@@ -66,7 +66,7 @@ const BANNER_SLIDES = [
     },
     {
       id: 3,
-      image: "https://images.unsplash.com/photo-1524704654690-b56c05c78a00?auto=format&fit=crop&q=80&w=1200",
+      image: "https://scontent-sin6-3.xx.fbcdn.net/v/t1.15752-9/599234496_1172452878337713_8966145313675080192_n.png?_nc_cat=110&ccb=1-7&_nc_sid=9f807c&_nc_eui2=AeGrNbALwzqGOvFtqQwRf_BgJPDhZHFNaegk8OFkcU1p6G9nppv7fVnNVv_-xwrrPVUIWsFvf9nj7BatmuUZJk5i&_nc_ohc=XMIMUoMUbREQ7kNvwHXhdeB&_nc_oc=AdkV_4mPf4z6U4EdQjmBCXNfJlCeYiztgB-HiJTgIzmwb6FOwIdpEgZXvJjpt_iAJvmEKH2nS5KajAP2GYh1YPHH&_nc_zt=23&_nc_ht=scontent-sin6-3.xx&oh=03_Q7cD4AHt2dl5pH2K_Pu5rBrIbm4wvRiI8kChkrkmBgBxzuJ9nQ&oe=6971CD84",
       tag: "PREMIUM KOI",
       title: "Bộ Sưu Tập Koi Nhật\nNhập Khẩu",
       desc: "Tuyển chọn những chú cá Koi đẹp nhất từ các trại danh tiếng.",

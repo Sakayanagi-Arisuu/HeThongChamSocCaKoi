@@ -618,47 +618,60 @@ include '../../includes/header.php';
     }
 
     // Hàm gọi API tự động hủy đơn hàng
-    async function triggerAutoCancel() {
-        const btn = document.getElementById('btnAutoCancel');
-        const resultBox = document.getElementById('autoCancelResult');
+    /**
+ * Hàm gọi API và hiển thị thông báo cho người dùng trên Dashboard
+ * Đã sửa lỗi truy cập sai tên thuộc tính (processed -> processed_count)
+ */
+async function triggerAutoCancel() {
+    const btn = document.getElementById('btnAutoCancel');
+    const resultBox = document.getElementById('autoCancelResult');
+    
+    if (!btn || !resultBox) return;
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý...';
+    resultBox.style.display = 'none';
+    resultBox.classList.remove('alert-box-success', 'alert-box-error');
+
+    try {
+        // Đường dẫn đến file PHP backend
+        const response = await fetch('/HeThongChamSocCaKoi/backend/api/admin/auto_cancel_overdue.php', {
+            method: 'GET'
+        });
+
+        const data = await response.json();
         
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang xử lý...';
-        resultBox.style.display = 'none';
-        resultBox.classList.remove('alert-box-success', 'alert-box-error');
+        resultBox.style.display = 'block';
 
-        try {
-            // Đường dẫn tương đối từ frontend/admin/dashboard.php đến backend/api/admin/auto_cancel_overdue.php
-            const response = await fetch('/HeThongChamSocCaKoi/backend/api/admin/auto_cancel_overdue.php', {
-                method: 'GET'
-            });
+        if (data.success) {
+            // SỬA LỖI TẠI ĐÂY: Sử dụng data.processed_count thay vì data.processed
+            const count = data.processed_count;
 
-            const data = await response.json();
-            
-            resultBox.style.display = 'block';
-
-            if (data.success) {
-                // Hiển thị thông báo thành công
-                resultBox.classList.add('alert-box-success');
-                resultBox.innerHTML = `<div class="alert-title"><i class="fa-solid fa-circle-check"></i> Hoàn tất</div>
-                                         <div class="alert-desc">Đã xử lý hủy tự động. Tổng cộng <strong>${data.processed}</strong> đơn hàng đã được hủy và hoàn tiền (nếu đã thanh toán).</div>`;
-            } else {
-                // Hiển thị thông báo lỗi
-                resultBox.classList.add('alert-box-error');
-                resultBox.innerHTML = `<div class="alert-title"><i class="fa-solid fa-circle-xmark"></i> Lỗi xử lý</div>
-                                         <div class="alert-desc">Lỗi hệ thống: ${data.error || 'Lỗi không xác định.'} Vui lòng kiểm tra log server.</div>`;
-            }
-        } catch (error) {
-            // Lỗi kết nối
-            resultBox.style.display = 'block';
+            resultBox.classList.add('alert-box-success');
+            resultBox.innerHTML = `
+                <div class="alert-title"><i class="fa-solid fa-circle-check"></i> Hoàn tất</div>
+                <div class="alert-desc">
+                    Đã xử lý hủy tự động. Tổng cộng <strong>${count}</strong> đơn hàng đã được hủy và hoàn tiền (nếu đã thanh toán).
+                </div>`;
+        } else {
+            // Hiển thị thông báo lỗi từ server
             resultBox.classList.add('alert-box-error');
-            resultBox.innerHTML = `<div class="alert-title"><i class="fa-solid fa-circle-xmark"></i> Lỗi kết nối</div>
-                                     <div class="alert-desc">Không thể kết nối đến máy chủ API: ${error.message}</div>`;
-        } finally {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-clock-rotate-left"></i> Chạy Hủy Đơn Quá Hạn (Test)';
+            resultBox.innerHTML = `
+                <div class="alert-title"><i class="fa-solid fa-circle-xmark"></i> Lỗi xử lý</div>
+                <div class="alert-desc">Lỗi hệ thống: ${data.error || 'Lỗi không xác định.'} Vui lòng kiểm tra log server.</div>`;
         }
+    } catch (error) {
+        // Lỗi kết nối hoặc lỗi cú pháp JSON
+        resultBox.style.display = 'block';
+        resultBox.classList.add('alert-box-error');
+        resultBox.innerHTML = `
+            <div class="alert-title"><i class="fa-solid fa-circle-xmark"></i> Lỗi kết nối</div>
+            <div class="alert-desc">Không thể kết nối đến máy chủ API: ${error.message}</div>`;
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-clock-rotate-left"></i> Chạy Hủy Đơn Quá Hạn (Test)';
     }
+}
 </script>
 
 <?php include '../../includes/footer.php'; ?>
