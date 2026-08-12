@@ -9,8 +9,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // === 1. KHỞI TẠO CHATBOT CONTAINER TRONG DOM ===
     const chatbotHTML = `
         <div id="chatbot-container" class="fixed bottom-20 right-4 md:right-8 w-80 h-[400px] bg-white rounded-xl shadow-2xl flex flex-col overflow-hidden z-[1001] hidden border-2 border-orange-500">
-            <div class="chat-header bg-orange-500 text-white p-3 font-bold flex justify-between items-center select-none">
-                Trợ lý KoiCare (AI)
+            <div class="chatbot-header bg-orange-500 text-white p-3 font-bold flex justify-between items-center select-none">
+                Trợ lý KoiCareS (AI)
                 <div class="flex items-center gap-2">
                     <button id="chatbot-clear-history" title="Xóa lịch sử trò chuyện" class="text-xs font-normal text-white/80 hover:text-white transition">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -21,7 +21,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <div id="chatbot-messages" class="flex-1 p-3 overflow-y-auto space-y-3 custom-scrollbar">
                 <!-- Nội dung tin nhắn sẽ được chèn vào đây -->
             </div>
-            <div class="chat-input p-3 border-t border-slate-200 flex gap-2">
+            <div class="chatbot-input-row p-3 border-t border-slate-200 flex gap-2">
                 <input type="text" id="chatbot-input" placeholder="Nhập câu hỏi của bạn..." 
                         class="flex-1 p-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500 transition text-sm">
                 <button id="chatbot-send" title="Gửi" class="w-10 h-10 bg-orange-500 hover:bg-orange-600 text-white rounded-lg flex items-center justify-center transition shrink-0">
@@ -34,14 +34,98 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
     document.body.insertAdjacentHTML("beforeend", chatbotHTML);
 
+    function normalizeBotTextForDisplay(text) {
+        return String(text || '')
+            .replace(/Bạn đang ở trang cửa hàng của một shop\.?/giu, 'Bạn đang xem gian hàng hiện tại.')
+            .replace(/\s*\((?:[^)]*(?:shop|product_detail)\.php\?[^)]*)\)/giu, '')
+            .replace(/(?:https?:\/\/[^\s)]+)?(?:\/?HeThongChamSocCaKoi\/)?frontend\/customer\/shopping\/shop\.php\?shop_id=\d+/giu, 'gian hàng hiện tại')
+            .replace(/\bshop\.php\?shop_id=\d+\b/giu, 'gian hàng hiện tại')
+            .replace(/\bshop_id\s*=\s*\d+\b/giu, 'gian hàng hiện tại')
+            .replace(/(?:https?:\/\/[^\s)]+)?(?:\/?HeThongChamSocCaKoi\/)?frontend\/customer\/shopping\/product_detail\.php\?id=\d+/giu, 'sản phẩm hiện tại')
+            .replace(/\bproduct_detail\.php\?id=\d+\b/giu, 'sản phẩm hiện tại')
+            .replace(/\breview_order\.php\?order_id=\d+\b/giu, 'trang đánh giá đơn hàng')
+            .replace(/\border_detail\.php\?id=\d+\b/giu, 'trang chi tiết đơn hàng')
+            .replace(/\bcheckout\.php\?order_id=\d+\b/giu, 'trang thanh toán')
+            .replace(/\b(?:UserID|ShopID)\s*[=:]?\s*\d+\b/giu, 'tài khoản/gian hàng tương ứng')
+            .replace(/\.{2,}/g, '.')
+            .trim();
+    }
+
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, char => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        }[char]));
+    }
+
+    function renderInlineMarkdown(line) {
+        let html = escapeHtml(line);
+        html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+        html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        html = html.replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+        return html;
+    }
+
+    function renderBotMessageHtml(rawText) {
+        const text = normalizeBotTextForDisplay(rawText) || 'Mình chưa có phản hồi phù hợp cho nội dung này.';
+        const lines = text.split(/\r?\n/);
+        const blocks = [];
+        let listItems = [];
+
+        const flushList = () => {
+            if (listItems.length === 0) return;
+            blocks.push(`<ul>${listItems.join('')}</ul>`);
+            listItems = [];
+        };
+
+        lines.forEach(line => {
+            const trimmed = line.trim();
+            if (trimmed === '') {
+                flushList();
+                return;
+            }
+
+            const bullet = trimmed.match(/^[-*]\s+(.+)$/u);
+            if (bullet) {
+                listItems.push(`<li>${renderInlineMarkdown(bullet[1])}</li>`);
+                return;
+            }
+
+            flushList();
+            blocks.push(`<p>${renderInlineMarkdown(trimmed)}</p>`);
+        });
+        flushList();
+
+        return blocks.join('');
+    }
+
     // Thêm style
     const style = document.createElement('style');
     style.textContent = `
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-        #chatbot-messages .msg { padding: 8px 12px; border-radius: 12px; max-width: 85%; }
-        #chatbot-messages .msg.user { background-color: #f97316; color: white; margin-left: auto; border-bottom-right-radius: 2px; }
-        #chatbot-messages .msg.bot { background-color: #f1f5f9; color: #1e293b; margin-right: auto; border-bottom-left-radius: 2px; }
+        #chatbot-container { border-color: #f97316 !important; }
+        #chatbot-container, #chatbot-container * { font-family: "Times New Roman", Times, serif !important; }
+        #chatbot-container .chatbot-header { background: #f97316 !important; color: #fff !important; }
+        #chatbot-container .chatbot-header button { color: #fff !important; }
+        #chatbot-container .chatbot-input-row { background: #fff; }
+        #chatbot-container #chatbot-send { background: #f97316 !important; color: #fff !important; }
+        #chatbot-container #chatbot-send:hover { background: #ea580c !important; }
+        #chatbot-messages .msg { padding: 8px 12px; border-radius: 12px; max-width: 85%; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
+        #chatbot-messages .msg.user { background-color: #f97316 !important; color: white; margin-left: auto; border-bottom-right-radius: 2px; }
+        #chatbot-messages .msg.bot { background-color: #f8fafc; color: #1e293b; margin-right: auto; border-bottom-left-radius: 2px; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+        #chatbot-messages .msg.user { white-space: pre-wrap; }
+        #chatbot-messages .msg.bot p { margin: 0 0 8px; }
+        #chatbot-messages .msg.bot p:last-child { margin-bottom: 0; }
+        #chatbot-messages .msg.bot ul { margin: 4px 0 8px; padding-left: 18px; }
+        #chatbot-messages .msg.bot li { margin: 3px 0; }
+        #chatbot-messages .msg.bot strong { color: #0f172a; font-weight: 700; }
+        #chatbot-messages .msg.bot a { color: #c2410c; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+        #chatbot-messages .msg.bot code { background: #ffedd5; color: #9a3412; border-radius: 6px; padding: 1px 5px; font-size: 0.92em; }
         
         /* Style cho icon robot draggable */
         #ai-robot-launcher {
@@ -140,7 +224,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (parts && parts.text) {
                     const msgEl = document.createElement("div");
                     msgEl.className = `msg ${msg.role === 'user' ? 'user' : 'bot'}`;
-                    msgEl.textContent = parts.text;
+                    if (msg.role === 'user') {
+                        msgEl.textContent = parts.text;
+                    } else {
+                        msgEl.innerHTML = renderBotMessageHtml(parts.text);
+                    }
                     msgBox.appendChild(msgEl);
                 }
             });
@@ -153,6 +241,9 @@ document.addEventListener("DOMContentLoaded", () => {
      */
     function saveHistory() {
         try {
+            if (chatHistory.length > 18) {
+                chatHistory = chatHistory.slice(-18);
+            }
             localStorage.setItem(HISTORY_KEY, JSON.stringify(chatHistory));
         } catch (e) {
             console.error("Lỗi khi lưu lịch sử chat:", e);
@@ -167,7 +258,7 @@ document.addEventListener("DOMContentLoaded", () => {
         saveHistory();
         msgBox.innerHTML = ''; // Xóa tin nhắn trên UI
         // Gửi lại lời chào
-        displayBotMessage("Chào bạn! Tôi có thể giúp gì cho bạn hôm nay? (Lịch sử đã được xóa)");
+        displayBotMessage("Chào bạn! Tôi có thể giúp gì cho bạn hôm nay? (Lịch sử đã được xóa)", false);
     }
     
     // Gắn sự kiện cho nút xóa lịch sử
@@ -177,14 +268,14 @@ document.addEventListener("DOMContentLoaded", () => {
     /**
      * Hiển thị tin nhắn Bot và cập nhật lịch sử
      */
-    function displayBotMessage(text) {
+    function displayBotMessage(text, persist = true) {
         const reply = document.createElement("div");
         reply.className = "msg bot";
-        reply.textContent = text;
+        reply.innerHTML = renderBotMessageHtml(text);
         msgBox.appendChild(reply);
         
         // Cập nhật lịch sử CHỈ khi đây là tin nhắn AI thực sự, không phải lỗi
-        if (text !== "Lỗi kết nối đến AI. Vui lòng thử lại.") {
+        if (persist && text !== "Lỗi kết nối đến AI. Vui lòng thử lại.") {
             chatHistory.push({ role: 'model', parts: [{ text: text }] });
             saveHistory();
         }
@@ -204,7 +295,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // Lời chào ban đầu (chỉ nếu lịch sử rỗng)
             if (chatHistory.length === 0) {
-                displayBotMessage("Chào bạn! Tôi có thể giúp gì cho bạn hôm nay?");
+                displayBotMessage("Chào bạn! Tôi có thể giúp gì cho bạn hôm nay?", false);
             }
 
             msgBox.scrollTop = msgBox.scrollHeight;
@@ -266,10 +357,12 @@ document.addEventListener("DOMContentLoaded", () => {
         // Gửi prompt mới và history cũ lên. Sau khi có phản hồi, thêm cả user và bot vào history.
         chatHistory.pop(); // Loại bỏ tin nhắn user vừa thêm
 
-        const historyToSend = chatHistory; // History trước khi người dùng gõ
+        const historyToSend = chatHistory.slice(-14); // History trước khi người dùng gõ
         const finalPayload = { 
             prompt: text, 
-            history: historyToSend 
+            history: historyToSend,
+            page_url: window.location.pathname + window.location.search,
+            page_title: document.title || ''
         };
 
         // Gọi API
@@ -289,6 +382,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const responseText =
                 data.candidates?.[0]?.content?.parts?.[0]?.text ||
+                data.reply ||
+                data.error ||
                 "Xin lỗi, tôi chưa hiểu câu hỏi này. (Lỗi cấu trúc API)";
 
             // 1. Thêm tin nhắn user vào lịch sử thật

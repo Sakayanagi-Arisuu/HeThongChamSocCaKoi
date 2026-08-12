@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /HeThongChamSocCaKoi/
+Disallow: /HeThongChamSocCaKoi/backend/
+Disallow: /HeThongChamSocCaKoi/cache/
+Disallow: /HeThongChamSocCaKoi/backups/
+
+Sitemap: https://koicares.xyz/HeThongChamSocCaKoi/sitemap.php

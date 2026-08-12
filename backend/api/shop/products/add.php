@@ -1,8 +1,11 @@
 <?php
 // D:\Xampp\htdocs\HeThongChamSocCaKoi\backend\api\shop\products\add.php
 require_once '../../../../includes/db.php';
+require_once __DIR__ . '/variant_helpers.php';
 session_start();
+require_once '../../../../includes/security/csrf.php';
 header('Content-Type: application/json; charset=utf-8');
+kcs_csrf_verify_request('commerce');
 
 function fail($msg, $code = 400) {
     http_response_code($code);
@@ -92,6 +95,15 @@ try {
     );
     $stmt->execute();
     $productId = (int)$conn->insert_id;
+
+    $variants = koi_parse_product_variants(
+        (string)($_POST['VariantsJson'] ?? ''),
+        $Price,
+        $Stock,
+        $ImageURL,
+        $productId
+    );
+    koi_save_product_variants($conn, $productId, $variants);
 
     // ===== Thêm thư viện ảnh / video (MediaFiles[]) =====
     if (!empty($_FILES['MediaFiles']['name']) && is_array($_FILES['MediaFiles']['name'])) {

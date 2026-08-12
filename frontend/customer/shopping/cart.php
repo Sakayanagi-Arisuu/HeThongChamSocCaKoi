@@ -17,9 +17,20 @@ $uid = $user['UserID'];
 
 // ✅ Lấy thông tin giỏ hàng
 $stmt = $conn->prepare("
-  SELECT c.CartID, c.ProductID, c.Quantity, p.Name, p.Price, p.ImageURL, p.Stock
+  SELECT
+    c.CartID,
+    c.ProductID,
+    c.VariantID,
+    c.Quantity,
+    p.Name,
+    COALESCE(pv.Price, p.Price) AS Price,
+    COALESCE(pv.ImageURL, p.ImageURL) AS ImageURL,
+    COALESCE(pv.Stock, p.Stock) AS Stock,
+    pv.VariantName,
+    pv.SKU
   FROM Cart c
   JOIN Product p ON c.ProductID = p.ProductID
+  LEFT JOIN ProductVariant pv ON pv.VariantID = c.VariantID AND pv.ProductID = c.ProductID AND pv.Status = 'active'
   WHERE c.UserID = ?
 ");
 $stmt->bind_param("i", $uid);
@@ -69,29 +80,74 @@ function normalize_img($url) {
 
 // Biến JSON để truyền thông tin sản phẩm bị điều chỉnh cho JS
 $adjusted_items_json = json_encode($adjusted_items);
+$cart_item_count = count($cart_items);
+$cart_total_quantity = array_sum(array_map(static fn($item) => (int)($item['Quantity'] ?? 0), $cart_items));
+$cart_available_count = count(array_filter($cart_items, static fn($item) => (int)($item['Stock'] ?? 0) > 0));
 ?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<title>Giỏ hàng - KoiLover</title>
+<title>Giỏ hàng - KoiCareS</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/cart.css">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/customer-commerce.css?v=<?= filemtime(__DIR__ . '/../../../assets/css/shop/customer-commerce.css') ?>">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/customer-flow.css?v=<?= filemtime(__DIR__ . '/../../../assets/css/shop/customer-flow.css') ?>">
 <!-- Thêm Lucide Icons CDN -->
 <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
 <?php include '../../../includes/header.php'; ?>
 
+<nav class="flow-quick-nav" aria-label="Điều hướng mua sắm cá nhân">
+  <a class="flow-home-link" href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php"><i class="fas fa-arrow-left"></i> Tiếp tục mua sắm</a>
+  <div class="flow-nav-group">
+    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/wishlist.php"><i class="far fa-heart"></i> Yêu thích</a>
+    <a class="active" href="/HeThongChamSocCaKoi/frontend/customer/shopping/cart.php"><i class="fas fa-cart-shopping"></i> Giỏ hàng</a>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/orders.php"><i class="fas fa-box"></i> Đơn mua</a>
+  </div>
+</nav>
+
 <div class="cart-page">
   <div class="cart-page-inner">
-    <h2 class="cart-title">🛒 Giỏ hàng của bạn</h2>
+    <h2 class="cart-title">Giỏ hàng của bạn</h2>
+
+    <section class="cart-flow-overview" aria-label="Tổng quan giỏ hàng">
+      <div>
+        <span class="cart-flow-kicker">Chuẩn bị đặt hàng</span>
+        <h1>Chọn đúng món, xác nhận nhanh, theo dõi rõ ràng.</h1>
+        <p>KoiCareS giữ nguyên các sản phẩm bạn đã chọn, sau đó chuyển sang bước xác nhận thông tin nhận hàng và thanh toán.</p>
+      </div>
+      <div class="cart-flow-steps" aria-label="Các bước thanh toán">
+        <span><i class="fas fa-check"></i> Chọn sản phẩm</span>
+        <span><i class="fas fa-user-check"></i> Xác nhận thông tin</span>
+        <span><i class="fas fa-shield-alt"></i> Thanh toán an toàn</span>
+      </div>
+    </section>
+
+    <div class="flow-stat-grid cart-stat-grid" aria-label="Tóm tắt giỏ hàng">
+      <div class="flow-stat-card">
+        <span>Dòng sản phẩm</span>
+        <strong><?= number_format($cart_item_count, 0, ',', '.') ?></strong>
+        <small>Đang nằm trong giỏ</small>
+      </div>
+      <div class="flow-stat-card">
+        <span>Tổng số lượng</span>
+        <strong><?= number_format($cart_total_quantity, 0, ',', '.') ?></strong>
+        <small>Tính theo từng biến thể</small>
+      </div>
+      <div class="flow-stat-card">
+        <span>Có thể mua</span>
+        <strong><?= number_format($cart_available_count, 0, ',', '.') ?></strong>
+        <small>Còn hàng tại thời điểm kiểm tra</small>
+      </div>
+    </div>
 
     <?php if (empty($cart_items)): ?>
       <div class="empty-cart" style="text-align: center;">
         <img src="https://img.icons8.com/clouds/300/shopping-cart.png" alt="Empty cart" style="max-width: 150px; margin: 20px auto;">
         <p>Giỏ hàng của bạn đang trống.</p>
-        <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="btn primary">Tiếp tục mua sắm</a>
+        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php" class="btn primary">Tiếp tục mua sắm</a>
       </div>
     <?php else: ?>
 
@@ -99,6 +155,9 @@ $adjusted_items_json = json_encode($adjusted_items);
         <!-- Bên trái: danh sách sản phẩm -->
         <div class="cart-left">
           <div class="cart-header-row">
+            <span class="ch-select">
+              <input type="checkbox" id="cart-select-all" checked aria-label="Chọn tất cả sản phẩm">
+            </span>
             <span class="ch-product">Sản phẩm</span>
             <span class="ch-price">Đơn giá</span>
             <span class="ch-qty">Số lượng</span>
@@ -113,14 +172,29 @@ $adjusted_items_json = json_encode($adjusted_items);
             $img = normalize_img($item['ImageURL']);
           ?>
           <div class="cart-item-row" data-cartid="<?= $item['CartID'] ?>">
+            <div class="ci-select">
+              <input type="checkbox"
+                     class="cart-select"
+                     value="<?= (int)$item['CartID'] ?>"
+                     <?= $stock_display > 0 ? 'checked' : 'disabled' ?>
+                     aria-label="Chọn sản phẩm <?= htmlspecialchars($item['Name']) ?>">
+            </div>
             <div class="ci-product">
-              <a href="/HeThongChamSocCaKoi/frontend/shop/product_detail.php?id=<?= $item['ProductID'] ?>" class="ci-thumb">
-                <img src="<?= htmlspecialchars($img) ?>" alt="<?= htmlspecialchars($item['Name']) ?>" onerror="this.onerror=null; this.src='/HeThongChamSocCaKoi/assets/images/default_product.png';">
+              <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/product_detail.php?id=<?= $item['ProductID'] ?>" class="ci-thumb">
+                <img src="<?= htmlspecialchars($img) ?>" alt="<?= htmlspecialchars($item['Name']) ?>" loading="lazy" decoding="async" onerror="this.onerror=null; this.src='/HeThongChamSocCaKoi/assets/images/default_product.png';">
               </a>
               <div class="ci-info">
-                <a href="/HeThongChamSocCaKoi/frontend/shop/product_detail.php?id=<?= $item['ProductID'] ?>" class="ci-name">
+                <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/product_detail.php?id=<?= $item['ProductID'] ?>" class="ci-name">
                   <?= htmlspecialchars($item['Name']) ?>
                 </a>
+                <?php if (!empty($item['VariantName'])): ?>
+                  <div class="ci-variant">
+                    Phân loại: <?= htmlspecialchars($item['VariantName']) ?>
+                    <?php if (!empty($item['SKU'])): ?>
+                      · SKU: <?= htmlspecialchars($item['SKU']) ?>
+                    <?php endif; ?>
+                  </div>
+                <?php endif; ?>
                 <div class="ci-meta">
                   Kho: <?= $stock_display ?>
                   <?php if ($stock_display <= 5 && $stock_display > 0): ?>
@@ -176,6 +250,11 @@ $adjusted_items_json = json_encode($adjusted_items);
             <h3>Thông tin đơn hàng</h3>
 
             <div class="summary-row">
+              <span>Đã chọn</span>
+              <span id="summary-selected-count">0 sản phẩm</span>
+            </div>
+
+            <div class="summary-row">
               <span>Tạm tính</span>
               <span id="summary-subtotal"><?= number_format($total_amount,0,',','.') ?> đ</span>
             </div>
@@ -192,16 +271,20 @@ $adjusted_items_json = json_encode($adjusted_items);
 
             <p class="summary-hint">
               Sau khi đặt hàng, KoiCareS sẽ liên hệ xác nhận đơn và tư vấn phí giao hàng phù hợp hồ cá của bạn.
-              Đơn hàng sẽ được tạo và chuyển sang trang **Xác nhận** để bạn chọn phương thức thanh toán.
+              Đơn hàng sẽ được tạo và chuyển sang trang <strong>Xác nhận</strong> để bạn chọn phương thức thanh toán.
             </p>
 
             <button type="button" class="checkout-btn" onclick="startCheckoutProcess()" 
               <?= $total_amount <= 0 ? 'disabled' : '' // Vô hiệu hóa nút nếu tổng tiền = 0 ?>>
-              Tiến hành đặt hàng & Xác nhận
+              Thanh toán sản phẩm đã chọn
             </button>
             <?php if ($total_amount <= 0): ?>
               <p class="text-rose-500 text-sm mt-2 text-center" id="out-of-stock-checkout-msg">Giỏ hàng rỗng hoặc tất cả sản phẩm đã hết hàng, không thể đặt hàng.</p>
             <?php endif; ?>
+
+            <button type="button" class="bulk-delete-btn" onclick="removeSelectedItems()">
+              Xóa sản phẩm đã chọn
+            </button>
           </div>
         </div>
       </div>
@@ -217,13 +300,13 @@ $adjusted_items_json = json_encode($adjusted_items);
 <div id="remove-confirm-modal" class="modal-overlay">
     <div class="modal-box max-w-sm">
       <button class="close-btn" onclick="closeRemoveModal()">&times;</button>
-      <h3 class="text-rose-500">❌ Xác nhận xóa</h3>
-      <p class="text-center text-slate-600 mb-6">
+      <h3 class="text-rose-500">Xác nhận xóa</h3>
+      <p id="remove-confirm-message" class="text-center text-slate-600 mb-6">
         Bạn có chắc chắn muốn xóa sản phẩm này khỏi giỏ hàng?
       </p>
       <div class="modal-actions justify-center">
         <button class="btn bg-slate-200 text-slate-700 hover:bg-slate-300 transition-colors" onclick="closeRemoveModal()">Hủy</button>
-        <button class="btn bg-rose-500 text-white hover:bg-rose-600 transition-colors" onclick="performRemoveItem()">Xóa</button>
+        <button class="btn bg-rose-500 text-white hover:bg-rose-600 transition-colors" onclick="performConfirmedRemoval()">Xóa</button>
       </div>
     </div>
 </div>
@@ -233,7 +316,7 @@ $adjusted_items_json = json_encode($adjusted_items);
 <div id="global-loading">
   <div class="spinner-container">
     <div class="spinner"></div>
-    <div class="logo-text">Koi<span>Lover</span></div>
+    <div class="logo-text">KoiCare<span>S</span></div>
   </div>
 </div>
 
@@ -242,6 +325,7 @@ $adjusted_items_json = json_encode($adjusted_items);
 <script>
 // Biến lưu CartID cần xóa
 let cartIdToRemove = null;
+let selectedCartIdsToRemove = [];
 
 // Biến lưu danh sách các sản phẩm bị điều chỉnh số lượng
 const adjustedItems = <?php echo $adjusted_items_json; ?>;
@@ -253,7 +337,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // ✅ HIỂN THỊ CẢNH BÁO NẾU SỐ LƯỢNG BỊ ĐIỀU CHỈNH (Tối ưu nội dung)
   if (adjustedItems && adjustedItems.length > 0) {
     // Tối ưu thông báo: chỉ cần thông báo đã điều chỉnh, không cần lặp lại "đã được điều chỉnh về mức tồn kho tối đa"
-    let message = "⚠️ Lưu ý: Số lượng các sản phẩm sau (" + adjustedItems.join(", ") + ") đã được điều chỉnh về mức tồn kho tối đa.";
+    let message = "Lưu ý: Số lượng các sản phẩm sau (" + adjustedItems.join(", ") + ") đã được điều chỉnh về mức tồn kho tối đa.";
     toast(message, "warn");
   }
 });
@@ -293,21 +377,33 @@ function toast(message, type = 'success') {
 function confirmRemoveItem(event, cartId) {
     event.preventDefault(); // Ngăn chặn hành vi mặc định của thẻ <a>
     cartIdToRemove = cartId;
+    selectedCartIdsToRemove = [];
+    document.getElementById("remove-confirm-message").textContent =
+      "Bạn có chắc chắn muốn xóa sản phẩm này khỏi giỏ hàng?";
     const modal = document.getElementById("remove-confirm-modal");
     if (modal) modal.style.display = "flex";
 }
 
 function closeRemoveModal() {
     cartIdToRemove = null;
+    selectedCartIdsToRemove = [];
     const modal = document.getElementById("remove-confirm-modal");
     if (modal) modal.style.display = "none";
+}
+
+function performConfirmedRemoval() {
+    if (selectedCartIdsToRemove.length > 0) {
+      performRemoveSelectedItems([...selectedCartIdsToRemove]);
+      return;
+    }
+    performRemoveItem();
 }
 
 function performRemoveItem() {
     // FIX 1: Kiểm tra kỹ ID trước khi gọi fetch
     const id = parseInt(cartIdToRemove);
     if (isNaN(id) || id <= 0) {
-        toast("❌ Lỗi: Không tìm thấy ID sản phẩm hợp lệ để xóa.", "error");
+        toast("Lỗi: Không tìm thấy ID sản phẩm hợp lệ để xóa.", "error");
         return;
     }
 
@@ -326,37 +422,104 @@ function performRemoveItem() {
     .then(res => {
       if (loader) loader.classList.remove("show");
       if (res.success) {
-        toast("✅ Đã xóa sản phẩm khỏi giỏ hàng", "success");
+        toast("Đã xóa sản phẩm khỏi giỏ hàng", "success");
         setTimeout(() => window.location.reload(), 500);
       } else {
-        toast("❌ " + (res.error || "Không thể xóa sản phẩm"), "error");
+        toast(res.error || "Không thể xóa sản phẩm", "error");
       }
     })
     .catch(() => {
       if (loader) loader.classList.remove("show");
-      toast("❌ Lỗi kết nối máy chủ khi xóa sản phẩm", "error");
+      toast("Lỗi kết nối máy chủ khi xóa sản phẩm", "error");
     });
+}
+
+function getSelectedCartIds() {
+    return Array.from(document.querySelectorAll(".cart-select:checked"))
+      .filter(cb => !cb.disabled)
+      .map(cb => parseInt(cb.value, 10))
+      .filter(id => Number.isInteger(id) && id > 0);
+}
+
+function syncSelectAllState() {
+    const selectAll = document.getElementById("cart-select-all");
+    if (!selectAll) return;
+
+    const enabledBoxes = Array.from(document.querySelectorAll(".cart-select:not(:disabled)"));
+    const checkedBoxes = enabledBoxes.filter(cb => cb.checked);
+
+    selectAll.checked = enabledBoxes.length > 0 && checkedBoxes.length === enabledBoxes.length;
+    selectAll.indeterminate = checkedBoxes.length > 0 && checkedBoxes.length < enabledBoxes.length;
+    selectAll.disabled = enabledBoxes.length === 0;
+}
+
+async function removeSelectedItems() {
+    const selectedIds = getSelectedCartIds();
+    if (selectedIds.length === 0) {
+      toast("Vui lòng chọn ít nhất một sản phẩm để xóa.", "warn");
+      return;
+    }
+
+    cartIdToRemove = null;
+    selectedCartIdsToRemove = selectedIds;
+    document.getElementById("remove-confirm-message").textContent =
+      `Bạn có chắc chắn muốn xóa ${selectedIds.length} sản phẩm đã chọn khỏi giỏ hàng?`;
+    document.getElementById("remove-confirm-modal").style.display = "flex";
+}
+
+async function performRemoveSelectedItems(selectedIds) {
+    closeRemoveModal();
+    const loader = document.getElementById("global-loading");
+    if (loader) loader.classList.add("show");
+
+    try {
+      const res = await fetch("/HeThongChamSocCaKoi/backend/api/shop/remove_from_cart.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cart_ids: selectedIds })
+      });
+      const data = await res.json();
+
+      if (loader) loader.classList.remove("show");
+
+      if (!data.success) {
+        toast(data.error || "Không thể xóa sản phẩm đã chọn", "error");
+        return;
+      }
+
+      toast(`Đã xóa ${data.deleted_count || selectedIds.length} sản phẩm khỏi giỏ hàng`, "success");
+      setTimeout(() => window.location.reload(), 500);
+    } catch (err) {
+      if (loader) loader.classList.remove("show");
+      toast("Lỗi kết nối máy chủ khi xóa sản phẩm đã chọn", "error");
+    }
 }
 
 // ✅ [CẬP NHẬT] Logic TẠO ĐƠN HÀNG VÀ CHUYỂN HƯỚNG SANG CHECKOUT.PHP
 async function startCheckoutProcess(){
+  const selectedIds = getSelectedCartIds();
+  if (selectedIds.length === 0) {
+    toast("Vui lòng chọn ít nhất một sản phẩm để đặt hàng.", "warn");
+    return;
+  }
+
   // Kiểm tra tổng tiền lần cuối trước khi đặt hàng
   const currentTotal = parseFloat(document.getElementById("summary-total").textContent.replace(/[^0-9]/g, '')) || 0;
   if (currentTotal <= 0) {
-    toast("❌ Giỏ hàng rỗng hoặc tất cả sản phẩm đã hết hàng. Không thể đặt đơn.", "error");
+    toast("Giỏ hàng rỗng hoặc tất cả sản phẩm đã hết hàng. Không thể đặt đơn.", "error");
     return;
   }
 
   const loader = document.getElementById("global-loading");
   if (loader) loader.classList.add("show");
-  toast("🔁 Đang tạo đơn hàng và chuyển đến trang xác nhận...", "warn");
+  toast("Đang tạo đơn hàng và chuyển đến trang xác nhận...", "warn");
 
   try {
     // API tạo đơn hàng từ giỏ hàng (chưa kèm thông tin nhận hàng hay phương thức)
     const res = await fetch("/HeThongChamSocCaKoi/backend/api/shop/create_order_from_cart.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}) // Gửi body rỗng, API sẽ tự lấy giỏ hàng
+      body: JSON.stringify({ cart_ids: selectedIds })
     });
     const data = await res.json();
 
@@ -368,7 +531,7 @@ async function startCheckoutProcess(){
     }
 
     const { order_id } = data;
-    toast("✅ Đơn hàng tạm thời đã tạo thành công!", "success");
+    toast("Đơn hàng tạm thời đã tạo thành công!", "success");
     
     // CHUYỂN HƯỚNG SANG TRANG CHECKOUT ĐỂ XÁC NHẬN VÀ THANH TOÁN
     setTimeout(() => {
@@ -379,7 +542,7 @@ async function startCheckoutProcess(){
   } catch(err) {
     if (loader) loader.classList.remove("show");
     console.error(err);
-    toast("❌ Lỗi kết nối máy chủ", "error");
+    toast("Lỗi kết nối máy chủ", "error");
   }
 }
 
@@ -410,6 +573,29 @@ document.addEventListener("DOMContentLoaded", () => {
     input.addEventListener("change", () => updateQty(input, cartId, maxStock, plus, minus));
   });
 
+  const selectAll = document.getElementById("cart-select-all");
+  const itemCheckboxes = document.querySelectorAll(".cart-select");
+
+  if (selectAll) {
+    selectAll.addEventListener("change", () => {
+      itemCheckboxes.forEach(cb => {
+        if (!cb.disabled) cb.checked = selectAll.checked;
+      });
+      syncSelectAllState();
+      updateCartTotal();
+    });
+  }
+
+  itemCheckboxes.forEach(cb => {
+    cb.addEventListener("change", () => {
+      syncSelectAllState();
+      updateCartTotal();
+    });
+  });
+
+  syncSelectAllState();
+  updateCartTotal();
+
   function changeQty(input, cartId, delta, max, plusBtn, minusBtn, productName){
     let val = parseInt(input.value) || 1;
     let newVal = val + delta;
@@ -417,7 +603,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Nếu cố gắng tăng khi đã đạt tối đa, hiển thị cảnh báo
     if (delta > 0 && val >= max) {
         // Cập nhật thông báo Toast
-        toast(`⚠️ ${productName} đã đạt số lượng tối đa mà bạn có thể đặt hàng (${max}).`, "warn");
+        toast(`${productName} đã đạt số lượng tối đa mà bạn có thể đặt hàng (${max}).`, "warn");
         // FIX 1: Vô hiệu hóa nút Plus ngay lập tức nếu đã đạt max
         if (plusBtn) plusBtn.disabled = true; 
         return; // Dừng, không thay đổi giá trị và không gọi AJAX
@@ -479,7 +665,7 @@ document.addEventListener("DOMContentLoaded", () => {
         updateCartTotal();
         
       } else {
-        toast("❌ " + (res.error || "Không thể cập nhật giỏ hàng"), "error");
+        toast(res.error || "Không thể cập nhật giỏ hàng", "error");
         // Tải lại trang để đồng bộ lại số lượng chính xác nhất
         setTimeout(() => window.location.reload(), 1000); 
       }
@@ -487,7 +673,7 @@ document.addEventListener("DOMContentLoaded", () => {
     .catch(()=>{
       input.dataset.isUpdating = 'false';
       if (loading) loading.classList.remove("show");
-      toast("❌ Lỗi kết nối máy chủ","error");
+      toast("Lỗi kết nối máy chủ","error");
       // Tải lại trang để đồng bộ lại số lượng chính xác nhất
       setTimeout(() => window.location.reload(), 1000);
     });
@@ -495,33 +681,45 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function updateCartTotal(){
     let total = 0;
+    let selectedCount = 0;
     document.querySelectorAll(".cart-item-row").forEach(row => {
+      const selectEl = row.querySelector(".cart-select");
+      if (selectEl && (!selectEl.checked || selectEl.disabled)) return;
+
       const qtyEl = row.querySelector(".quantity-input");
       const priceEl = row.querySelector(".ci-price");
       if (qtyEl && priceEl) {
         const qty = parseInt(qtyEl.value) || 0;
         const price = parseInt(priceEl.getAttribute("data-price") || "0");
         total += qty * price;
+        selectedCount += 1;
       }
     });
     
     const subEl = document.getElementById("summary-subtotal");
     const totalEl = document.getElementById("summary-total");
+    const selectedCountEl = document.getElementById("summary-selected-count");
     const checkoutBtn = document.querySelector(".checkout-btn");
+    const bulkDeleteBtn = document.querySelector(".bulk-delete-btn");
     const outOfStockMsg = document.getElementById("out-of-stock-checkout-msg");
 
     if (subEl) subEl.textContent = total.toLocaleString("vi-VN") + " đ";
     if (totalEl) totalEl.textContent = total.toLocaleString("vi-VN") + " đ";
+    if (selectedCountEl) selectedCountEl.textContent = selectedCount.toLocaleString("vi-VN") + " sản phẩm";
     
     // Cập nhật trạng thái nút Thanh toán
     if (checkoutBtn) {
-      if (total <= 0) {
+      if (total <= 0 || selectedCount === 0) {
         checkoutBtn.disabled = true;
         if (outOfStockMsg) outOfStockMsg.style.display = 'block';
       } else {
         checkoutBtn.disabled = false;
         if (outOfStockMsg) outOfStockMsg.style.display = 'none';
       }
+    }
+
+    if (bulkDeleteBtn) {
+      bulkDeleteBtn.disabled = selectedCount === 0;
     }
   }
 });

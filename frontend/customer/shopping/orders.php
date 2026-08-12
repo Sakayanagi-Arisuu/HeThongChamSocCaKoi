@@ -74,7 +74,8 @@ function humanOrderStatus($s) {
     return match($s) {
         'pending'      => 'Chờ xác nhận',
         'processing'   => 'Đang chuẩn bị hàng',
-        'shipped'      => 'Đang giao hàng',    // Hiển thị Shipped là Đang giao
+        'shipped'      => 'Đang vận chuyển',
+        'delivered'    => 'Đã giao - chờ xác nhận',
         'completed'    => 'Đã hoàn thành',
         'dispute'      => 'Đang khiếu nại',
         'adminreview'  => 'Chờ Admin xử lý',
@@ -88,6 +89,7 @@ function orderStatusClass($s) {
     $s = strtolower((string)$s);
     return match($s) {
         'completed'              => 'status-success',   // Xanh lá
+        'delivered'              => 'status-success',
         'shipped', 'processing'  => 'status-info',      // Xanh dương
         'dispute', 'adminreview' => 'status-warning',   // Cam/Vàng
         'cancelled', 'refunded'  => 'status-danger',    // Đỏ
@@ -95,14 +97,34 @@ function orderStatusClass($s) {
         default                  => 'status-neutral',
     };
 }
+
+$orderCount = count($orders);
+$activeCount = 0;
+$completedCount = 0;
+$totalSpent = 0.0;
+foreach ($orders as $orderRow) {
+    $status = strtolower((string)($orderRow['Status'] ?? ''));
+    if (in_array($status, ['pending', 'processing', 'shipped', 'delivered', 'dispute', 'adminreview'], true)) {
+        $activeCount++;
+    }
+    if ($status === 'completed') {
+        $completedCount++;
+    }
+    if (!in_array($status, ['cancelled', 'refunded'], true)) {
+        $totalSpent += (float)($orderRow['TotalAmount'] ?? 0);
+    }
+}
+$latestStatus = $orderCount > 0 ? humanOrderStatus($orders[0]['Status'] ?? '') : 'Chưa có đơn';
 ?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <title>Đơn hàng của tôi - KoiLover</title>
+  <title>Đơn hàng của tôi - KoiCareS</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/orders.css">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/orders.css">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/customer-commerce.css?v=<?= filemtime(__DIR__ . '/../../../assets/css/shop/customer-commerce.css') ?>">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/customer-flow.css?v=<?= filemtime(__DIR__ . '/../../../assets/css/shop/customer-flow.css') ?>">
   <!-- Font Awesome cho icon -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 </head>
@@ -110,10 +132,42 @@ function orderStatusClass($s) {
 
 <?php include '../../../includes/header.php'; ?>
 
+<nav class="flow-quick-nav" aria-label="Điều hướng mua sắm cá nhân">
+  <a class="flow-home-link" href="/HeThongChamSocCaKoi/frontend/customer/shopping/products.php"><i class="fas fa-arrow-left"></i> Tiếp tục mua sắm</a>
+  <div class="flow-nav-group">
+    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/wishlist.php"><i class="far fa-heart"></i> Yêu thích</a>
+    <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/cart.php"><i class="fas fa-cart-shopping"></i> Giỏ hàng</a>
+    <a class="active" href="/HeThongChamSocCaKoi/frontend/customer/shopping/orders.php"><i class="fas fa-box"></i> Đơn mua</a>
+  </div>
+</nav>
+
 <div class="orders-page">
   <div class="orders-header">
     <h1><i class="fas fa-box-open"></i> Đơn hàng của tôi</h1>
     <p>Xin chào, <strong><?= htmlspecialchars($fullName) ?></strong>. Quản lý trạng thái đơn hàng và lịch sử mua sắm của bạn.</p>
+  </div>
+
+  <div class="flow-stat-grid orders-stat-grid" aria-label="Tổng quan đơn mua">
+    <div class="flow-stat-card">
+      <span>Tổng đơn</span>
+      <strong><?= number_format($orderCount, 0, ',', '.') ?></strong>
+      <small>Lịch sử mua hàng</small>
+    </div>
+    <div class="flow-stat-card">
+      <span>Đang xử lý</span>
+      <strong><?= number_format($activeCount, 0, ',', '.') ?></strong>
+      <small>Cần theo dõi trạng thái</small>
+    </div>
+    <div class="flow-stat-card">
+      <span>Hoàn thành</span>
+      <strong><?= number_format($completedCount, 0, ',', '.') ?></strong>
+      <small>Có thể đánh giá sau mua</small>
+    </div>
+    <div class="flow-stat-card">
+      <span>Tổng chi</span>
+      <strong><?= number_format($totalSpent, 0, ',', '.') ?> đ</strong>
+      <small>Mới nhất: <?= htmlspecialchars($latestStatus) ?></small>
+    </div>
   </div>
 
   <?php if (empty($orders)): ?>
@@ -141,10 +195,13 @@ function orderStatusClass($s) {
           
           $osLabel     = humanOrderStatus($o['Status']);
           $osClass     = orderStatusClass($o['Status']);
+          $statusKey   = strtolower((string)$o['Status']);
           
           $methodLabel = match($o['PaymentMethod'] ?? '') {
               'vietqr' => 'VietQR',
               'vnpay'  => 'VNPay',
+              'koipay' => 'KoiPay',
+              'free'   => 'Voucher 100%',
               'cod'    => 'Tiền mặt (COD)',
               default  => ucfirst($o['PaymentMethod'] ?? 'Khác'),
           };
@@ -157,9 +214,10 @@ function orderStatusClass($s) {
             <div class="order-badges">
               <!-- Badge Trạng thái Đơn hàng -->
               <span class="status-badge <?= $osClass ?>">
-                <?php if($o['Status'] == 'completed') echo '<i class="fas fa-check-circle"></i> '; ?>
-                <?php if($o['Status'] == 'shipped') echo '<i class="fas fa-truck"></i> '; ?>
-                <?php if($o['Status'] == 'dispute') echo '<i class="fas fa-exclamation-triangle"></i> '; ?>
+                <?php if($statusKey == 'completed') echo '<i class="fas fa-check-circle"></i> '; ?>
+                <?php if($statusKey == 'delivered') echo '<i class="fas fa-box"></i> '; ?>
+                <?php if($statusKey == 'shipped') echo '<i class="fas fa-truck"></i> '; ?>
+                <?php if($statusKey == 'dispute') echo '<i class="fas fa-exclamation-triangle"></i> '; ?>
                 <?= htmlspecialchars($osLabel) ?>
               </span>
             </div>

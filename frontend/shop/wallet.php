@@ -121,6 +121,7 @@ $stmtUser->execute();
 $user = $stmtUser->get_result()->fetch_assoc();
 $stmtUser->close();
 $currentBalance = $user['AccountBalance'] ?? 0; // Cập nhật lại số dư sau khi POST
+$depositBalance = (float)($user['DepositBalance'] ?? 0);
 
 // Lấy yêu cầu rút tiền đang chờ (chỉ cho Shop/Admin)
 $stmtPending = $conn->prepare("
@@ -135,6 +136,30 @@ $pending_result = $stmtPending->get_result();
 $pending_request = $pending_result->fetch_assoc();
 $stmtPending->close();
 
+$stmtSummary = $conn->prepare("
+    SELECT
+        COALESCE(SUM(CASE WHEN Type = 'income' THEN Amount ELSE 0 END), 0) AS TotalIncome,
+        COALESCE(SUM(CASE WHEN Type = 'fee' THEN Amount ELSE 0 END), 0) AS TotalFee,
+        COALESCE(SUM(CASE WHEN Type = 'reserve' THEN Amount ELSE 0 END), 0) AS TotalReserve,
+        COALESCE(SUM(CASE WHEN Type = 'withdraw' THEN Amount ELSE 0 END), 0) AS TotalWithdraw,
+        COUNT(*) AS TransactionCount
+    FROM ShopTransactions
+    WHERE UserID = ?
+");
+$stmtSummary->bind_param("i", $userId);
+$stmtSummary->execute();
+$walletSummary = $stmtSummary->get_result()->fetch_assoc() ?: [];
+$stmtSummary->close();
+$totalIncome = (float)($walletSummary['TotalIncome'] ?? 0);
+$totalFee = (float)($walletSummary['TotalFee'] ?? 0);
+$totalReserve = (float)($walletSummary['TotalReserve'] ?? 0);
+$totalWithdraw = (float)($walletSummary['TotalWithdraw'] ?? 0);
+$transactionCount = (int)($walletSummary['TransactionCount'] ?? 0);
+$pendingAmount = $pending_request ? (float)($pending_request['Amount'] ?? 0) : 0;
+$canWithdraw = $_SESSION['role'] === 'Shop' && $currentBalance >= 50000 && !$pending_request;
+$depositTarget = 2000000.0;
+$depositDeficit = max(0, $depositTarget - $depositBalance);
+$depositPercent = $depositTarget > 0 ? max(0, min(100, ($depositBalance / $depositTarget) * 100)) : 100;
 
 // 3. Lấy lịch sử giao dịch (Mới nhất lên đầu)
 $stmtTrans = $conn->prepare("
@@ -271,6 +296,7 @@ include '../../includes/header.php';
     .icon-income { background: #dcfce7; color: #16a34a; }   /* Xanh lá - Tiền vào */
     .icon-fee { background: #fee2e2; color: #dc2626; }      /* Đỏ - Phí sàn */
     .icon-withdraw { background: #bfdbfe; color: #1d4ed8; } /* Xanh dương - Rút tiền */
+    .icon-reserve { background: #ffedd5; color: #c2410c; }
 
     .trans-details { flex: 1; }
     .trans-desc { font-weight: 600; color: #0f172a; margin-bottom: 4px; }
@@ -299,10 +325,520 @@ include '../../includes/header.php';
     }
     .btn-submit { background-color: #3b82f6; color: white; padding: 10px 15px; border: none; border-radius: 6px; cursor: pointer; width: 100%; font-weight: 600; }
     .btn-submit:hover { background-color: #2563eb; }
+
+    .shop-wallet-page {
+        width: min(100% - 36px, 1380px) !important;
+        max-width: 1380px !important;
+        margin: 26px auto 56px !important;
+        color: #10202e;
+    }
+    .shop-wallet-hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 280px;
+        gap: 18px;
+        align-items: stretch;
+        margin-bottom: 18px;
+        padding: 24px;
+        border: 1px solid #d4e3e9;
+        border-radius: 18px;
+        background:
+            radial-gradient(circle at 94% 18%, rgba(228, 95, 47, .14), transparent 28%),
+            linear-gradient(135deg, #ffffff 0%, #f5fbfb 100%);
+        box-shadow: 0 16px 42px rgba(8, 28, 46, .08);
+    }
+    .wallet-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: #087782;
+        font-size: 12px;
+        font-weight: 950;
+        text-transform: uppercase;
+    }
+    .shop-wallet-hero h1 {
+        margin: 8px 0 8px;
+        color: #0d2233 !important;
+        font-size: clamp(28px, 4vw, 42px);
+        font-weight: 950;
+        line-height: 1.08;
+    }
+    .shop-wallet-hero p {
+        max-width: 760px;
+        margin: 0;
+        color: #627789;
+        line-height: 1.6;
+    }
+    .wallet-hero-panel {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 18px;
+        border: 1px solid #cde1e8;
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.86);
+    }
+    .wallet-hero-panel span {
+        color: #627789;
+        font-size: 12px;
+        font-weight: 850;
+    }
+    .wallet-hero-panel strong {
+        display: block;
+        color: #0d2233;
+        font-size: 24px;
+        font-weight: 950;
+    }
+    .wallet-status-chip {
+        display: inline-flex;
+        width: fit-content;
+        min-height: 34px;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border-radius: 999px;
+        background: #eaf7f6;
+        color: #04525a;
+        font-size: 12px;
+        font-weight: 900;
+    }
+    .wallet-balance-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 16px;
+    }
+    .wallet-balance-card {
+        position: relative;
+        overflow: hidden;
+        min-height: 218px;
+        padding: 22px;
+        border: 1px solid #d4e3e9;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 16px 42px rgba(8, 28, 46, .08);
+    }
+    .wallet-balance-card::after {
+        content: "";
+        position: absolute;
+        right: -42px;
+        bottom: -48px;
+        width: 170px;
+        height: 170px;
+        border-radius: 999px;
+        background: rgba(8, 119, 130, .08);
+        pointer-events: none;
+    }
+    .wallet-balance-main {
+        border-color: #b9dfe1;
+        background: linear-gradient(135deg, #f7fefe 0%, #ffffff 58%, #eefafa 100%);
+    }
+    .wallet-balance-deposit {
+        border-color: #f0d3bd;
+        background: linear-gradient(135deg, #fffaf6 0%, #ffffff 58%, #fff2e7 100%);
+    }
+    .wallet-card-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        align-items: flex-start;
+    }
+    .wallet-card-icon {
+        display: inline-flex;
+        width: 48px;
+        height: 48px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 15px;
+        background: #eaf7f6;
+        color: #087782;
+        font-size: 20px;
+    }
+    .wallet-balance-deposit .wallet-card-icon {
+        background: #fff0e5;
+        color: #c2410c;
+    }
+    .wallet-label {
+        margin: 0;
+        color: #627789;
+        font-size: 13px;
+        font-weight: 900;
+        text-transform: uppercase;
+    }
+    .wallet-amount {
+        margin: 14px 0 6px;
+        color: #0d2233 !important;
+        font-size: clamp(30px, 4.8vw, 44px);
+        font-weight: 950;
+        line-height: 1;
+        letter-spacing: 0;
+        font-variant-numeric: tabular-nums;
+    }
+    .wallet-amount small {
+        color: #627789;
+        font-size: 18px;
+        font-weight: 900;
+    }
+    .wallet-card-note {
+        max-width: 560px;
+        color: #627789;
+        font-size: 14px;
+        line-height: 1.55;
+    }
+    .wallet-reserve-meter {
+        display: grid;
+        gap: 8px;
+        margin-top: 14px;
+        padding: 12px;
+        border: 1px solid #f0d3bd;
+        border-radius: 13px;
+        background: rgba(255, 248, 241, .78);
+        color: #7c4a15;
+        font-size: 13px;
+        font-weight: 800;
+    }
+    .wallet-reserve-bar {
+        height: 10px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #f4dfcc;
+    }
+    .wallet-reserve-bar span {
+        display: block;
+        width: <?= round($depositPercent, 2) ?>%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #087782, #22c55e);
+    }
+    .wallet-card-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+    }
+    .wallet-action-btn {
+        display: inline-flex;
+        min-height: 44px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 0 15px;
+        border: 1px solid #04525a;
+        border-radius: 12px;
+        background: #04525a;
+        color: #fff;
+        font-weight: 900;
+        cursor: pointer;
+        transition: .16s ease;
+        text-decoration: none;
+    }
+    .wallet-action-btn.secondary {
+        border-color: #d4e3e9;
+        background: #fff;
+        color: #40596b;
+    }
+    .wallet-action-btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 0 12px 24px rgba(4, 82, 90, .15);
+    }
+    .wallet-action-btn:disabled {
+        opacity: .52;
+        cursor: not-allowed;
+        box-shadow: none;
+    }
+    .wallet-insight-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 12px;
+        margin: 0 0 18px;
+    }
+    .wallet-insight-card {
+        padding: 15px;
+        border: 1px solid #d4e3e9;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 10px 28px rgba(8, 28, 46, .06);
+    }
+    .wallet-insight-card span {
+        display: block;
+        color: #627789;
+        font-size: 12px;
+        font-weight: 850;
+    }
+    .wallet-insight-card strong {
+        display: block;
+        margin-top: 6px;
+        color: #0d2233;
+        font-size: 18px;
+        font-weight: 950;
+        font-variant-numeric: tabular-nums;
+    }
+    .wallet-notice {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        margin: 0 0 20px;
+        border: 1px solid #f2d39a;
+        background: #fff8e8;
+        color: #8a520b;
+        line-height: 1.5;
+    }
+    .wallet-notice.info {
+        border-color: #b8ddeb;
+        background: #f0f9ff;
+        color: #075985;
+    }
+    .wallet-notice i {
+        margin-top: 2px;
+    }
+    .history-section {
+        margin-top: 20px;
+    }
+    .wallet-section-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        align-items: end;
+        margin-bottom: 12px;
+    }
+    .wallet-section-head h3 {
+        margin: 0;
+        color: #0d2233;
+        font-size: 22px;
+        font-weight: 950;
+    }
+    .wallet-section-head p {
+        margin: 4px 0 0;
+        color: #627789;
+    }
+    .trans-list {
+        border-radius: 16px !important;
+        border-color: #d4e3e9 !important;
+        box-shadow: 0 16px 42px rgba(8, 28, 46, .07);
+    }
+    .trans-item {
+        gap: 14px;
+        padding: 18px 20px !important;
+    }
+    .trans-desc {
+        color: #10202e !important;
+        font-weight: 900 !important;
+    }
+    .trans-desc a {
+        margin-left: 7px;
+        color: #087782 !important;
+        font-weight: 850;
+    }
+    .trans-icon {
+        border-radius: 14px !important;
+        font-size: 17px !important;
+    }
+    .wallet-empty-state {
+        padding: 48px 20px;
+        color: #627789;
+        text-align: center;
+    }
+    .wallet-empty-state i {
+        display: inline-flex;
+        width: 54px;
+        height: 54px;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 12px;
+        border-radius: 18px;
+        background: #eaf7f6;
+        color: #087782;
+        font-size: 22px;
+    }
+    .wallet-modal {
+        z-index: 2200;
+        background: rgba(10, 18, 28, .58);
+        backdrop-filter: blur(7px);
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        overflow: hidden;
+    }
+    .wallet-modal .modal-content {
+        overflow: hidden;
+        border: 1px solid #d4e3e9 !important;
+        border-radius: 18px !important;
+        box-shadow: 0 24px 70px rgba(8, 28, 46, .2) !important;
+        margin: 0 !important;
+        width: min(720px, calc(100vw - 24px)) !important;
+        max-width: 720px !important;
+        max-height: min(86dvh, 760px);
+        display: flex;
+        flex-direction: column;
+        padding: 26px 30px 0 !important;
+    }
+    #depositInfoModal .modal-content {
+        width: min(560px, calc(100vw - 24px)) !important;
+    }
+    .wallet-modal-title {
+        margin: 0 0 12px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid #e2edf1;
+        color: #0d2233;
+        font-size: 22px;
+        font-weight: 950;
+    }
+    .wallet-modal .close {
+        display: inline-flex;
+        float: none;
+        position: absolute;
+        top: 18px;
+        right: 18px;
+        width: 38px;
+        height: 38px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        background: #f8fbfc;
+        color: #52697a;
+        font-size: 20px;
+    }
+    .wallet-modal .form-group label {
+        color: #334155;
+        font-weight: 850;
+    }
+    .wallet-modal .form-group input,
+    .wallet-modal .form-group select {
+        min-height: 44px;
+        border-color: #cbdce4;
+        border-radius: 11px;
+        color: #10202e;
+    }
+    .wallet-withdrawal-form {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .wallet-withdrawal-body {
+        min-height: 0;
+        overflow-y: auto;
+        padding: 2px 4px 14px;
+    }
+    .wallet-withdrawal-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+    .wallet-withdrawal-grid .full {
+        grid-column: 1 / -1;
+    }
+    .wallet-withdrawal-section-title {
+        grid-column: 1 / -1;
+        margin: 4px 0 0;
+        color: #0d2233;
+        font-size: 15px;
+        font-weight: 950;
+    }
+    .wallet-form-warning {
+        padding: 12px;
+        border: 1px solid #f2d39a;
+        border-radius: 12px;
+        background: #fff8e8;
+        color: #8a520b;
+        font-size: 14px;
+        line-height: 1.45;
+    }
+    .wallet-withdrawal-footer {
+        display: grid;
+        gap: 12px;
+        margin: 0 -30px;
+        padding: 14px 30px 20px;
+        border-top: 1px solid #e2edf1;
+        background: #ffffff;
+        box-shadow: 0 -10px 24px rgba(8, 28, 46, .05);
+    }
+    .wallet-modal .btn-submit,
+    .wallet-modal-close-btn {
+        min-height: 46px;
+        border-radius: 12px;
+        font-weight: 900;
+    }
+    .wallet-modal .btn-submit {
+        background: #04525a !important;
+    }
+    .wallet-modal-close-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 16px;
+        border: 1px solid #cbdce4;
+        background: #fff;
+        color: #40596b;
+        cursor: pointer;
+    }
+    @media (max-width: 980px) {
+        .shop-wallet-hero,
+        .wallet-balance-grid,
+        .wallet-insight-grid {
+            grid-template-columns: 1fr;
+        }
+        .wallet-hero-panel {
+            min-height: 140px;
+        }
+    }
+    @media (max-width: 640px) {
+        .shop-wallet-page {
+            width: min(100% - 18px, 1380px) !important;
+        }
+        .shop-wallet-hero,
+        .wallet-balance-card {
+            padding: 18px;
+            border-radius: 16px;
+        }
+        .wallet-section-head,
+        .trans-item {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+        .wallet-modal {
+            padding: 10px;
+            align-items: flex-end;
+        }
+        .wallet-modal .modal-content {
+            width: 100% !important;
+            max-height: 92dvh;
+            border-radius: 18px 18px 0 0 !important;
+            padding: 22px 18px 0 !important;
+        }
+        .wallet-withdrawal-grid {
+            grid-template-columns: 1fr;
+        }
+        .wallet-withdrawal-footer {
+            margin: 0 -18px;
+            padding: 12px 18px 18px;
+        }
+        .trans-amount {
+            align-self: flex-end;
+        }
+    }
 </style>
 
-<div class="wallet-container">
-    <h2 style="color: #1f2937;">Xin chào Shop: <?= htmlspecialchars($user['FullName']) ?></h2>
+<div class="wallet-container shop-wallet-page">
+    <section class="shop-wallet-hero" aria-label="Tổng quan ví shop">
+        <div>
+            <span class="wallet-eyebrow"><i class="fas fa-wallet"></i> KoiPay Seller Wallet</span>
+            <h1>Ví tiền của shop</h1>
+            <p>Theo dõi doanh thu đã ghi nhận, phí sàn, yêu cầu rút tiền và quỹ bảo đảm dùng cho các giao dịch trên KoiCareS.</p>
+        </div>
+        <div class="wallet-hero-panel">
+            <div>
+                <span>Gian hàng</span>
+                <strong><?= htmlspecialchars($user['FullName'] ?: ($_SESSION['username'] ?? 'Shop')) ?></strong>
+            </div>
+            <div class="wallet-status-chip">
+                <i class="fas fa-circle-check"></i>
+                <?= $pending_request ? 'Có yêu cầu rút chờ duyệt' : 'Sẵn sàng giao dịch' ?>
+            </div>
+        </div>
+    </section>
     
     <?php if ($withdrawal_message): ?>
         <div class="custom-alert alert-<?= $withdrawal_status ?>">
@@ -313,66 +849,98 @@ include '../../includes/header.php';
         </div>
     <?php endif; ?>
 
-    <div class="balance-grid">
-        <!-- Card 1: Số dư khả dụng -->
-        <div class="balance-card card-available">
-            <div class="bg-icon">💸</div>
-            <div>
-                <div class="balance-label">
-                    <i class="fas fa-wallet"></i> Số dư khả dụng
+    <section class="wallet-balance-grid" aria-label="Số dư ví shop">
+        <article class="wallet-balance-card wallet-balance-main">
+            <div class="wallet-card-top">
+                <div>
+                    <p class="wallet-label">Số dư khả dụng</p>
+                    <div class="wallet-amount"><?= number_format($currentBalance, 0, ',', '.') ?> <small>đ</small></div>
+                    <div class="wallet-card-note">Khoản có thể yêu cầu rút sau khi đơn hoàn thành và đã trừ phí sàn.</div>
                 </div>
-                <div class="balance-amount">
-                    <?= number_format($currentBalance, 0, ',', '.') ?> đ
-                </div>
+                <div class="wallet-card-icon"><i class="fas fa-money-bill-transfer"></i></div>
             </div>
-            <div class="card-actions">
-                <button onclick="showWithdrawalModal()" 
-                        class="btn-wallet" 
-                        <?= $currentBalance < 50000 || $pending_request ? 'disabled' : '' ?>
+            <div class="wallet-card-actions">
+                <button onclick="showWithdrawalModal()"
+                        class="wallet-action-btn"
+                        <?= $canWithdraw ? '' : 'disabled' ?>
                 >
-                    <i class="fas fa-arrow-down"></i> Rút tiền về NH
+                    <i class="fas fa-building-columns"></i> Rút về ngân hàng
                 </button>
             </div>
-        </div>
+        </article>
 
-        <!-- Card 2: Tiền ký quỹ -->
-        <div class="balance-card card-deposit">
-            <div class="bg-icon">🛡️</div>
-            <div>
-                <div class="balance-label">
-                    <i class="fas fa-shield-alt"></i> Quỹ bảo đảm (Ký quỹ)
+        <article class="wallet-balance-card wallet-balance-deposit">
+            <div class="wallet-card-top">
+                <div>
+                    <p class="wallet-label">Quỹ bảo đảm</p>
+                    <div class="wallet-amount"><?= number_format($depositBalance, 0, ',', '.') ?> <small>đ</small></div>
+                    <div class="wallet-card-note">Khoản ký quỹ bảo vệ người mua, dùng khi phát sinh bồi thường hoặc phạt theo chính sách.</div>
                 </div>
-                <div class="balance-amount">
-                    <?= number_format($user['DepositBalance'] ?? 0, 0, ',', '.') ?> đ
-                </div>
+                    <div class="wallet-reserve-meter">
+                        <div class="wallet-reserve-bar"><span></span></div>
+                        <div>
+                            <?= $depositDeficit > 0
+                                ? 'Quỹ đang thiếu ' . number_format($depositDeficit, 0, ',', '.') . ' đ. Doanh thu mới sẽ tự bù quỹ trước khi cộng vào số dư khả dụng.'
+                                : 'Quỹ đang đủ mức chuẩn 2.000.000 đ.' ?>
+                        </div>
+                    </div>
+                <div class="wallet-card-icon"><i class="fas fa-shield-halved"></i></div>
             </div>
-            <div class="card-actions">
-                <button onclick="showDepositInfoModal()" class="btn-wallet">
-                    <i class="fas fa-info-circle"></i> Chính sách
+            <div class="wallet-card-actions">
+                <button onclick="showDepositInfoModal()" class="wallet-action-btn secondary">
+                    <i class="fas fa-circle-info"></i> Xem chính sách
                 </button>
             </div>
+        </article>
+    </section>
+
+    <section class="wallet-insight-grid" aria-label="Chỉ số ví">
+        <div class="wallet-insight-card">
+            <span>Doanh thu đã ghi nhận</span>
+            <strong><?= number_format($totalIncome, 0, ',', '.') ?> đ</strong>
         </div>
-    </div>
+        <div class="wallet-insight-card">
+            <span>Phí/khấu trừ</span>
+            <strong><?= number_format($totalFee, 0, ',', '.') ?> đ</strong>
+        </div>
+        <div class="wallet-insight-card">
+            <span>Bù quỹ bảo đảm</span>
+            <strong><?= number_format($totalReserve, 0, ',', '.') ?> đ</strong>
+        </div>
+        <div class="wallet-insight-card">
+            <span>Đã yêu cầu rút</span>
+            <strong><?= number_format($totalWithdraw, 0, ',', '.') ?> đ</strong>
+        </div>
+        <div class="wallet-insight-card">
+            <span>Số giao dịch</span>
+            <strong><?= number_format($transactionCount, 0, ',', '.') ?></strong>
+        </div>
+    </section>
     
     <?php if ($pending_request): ?>
-        <div class="pending-withdrawal">
-            <i class="fa-solid fa-hourglass-half" style="margin-right: 5px;"></i>
-            <strong>Yêu cầu Rút tiền đang chờ xử lý:</strong>
-            <?= number_format($pending_request['Amount'], 0, ',', '.') ?> đ. 
-            Gửi lúc: <?= date('d/m/Y H:i', strtotime($pending_request['RequestedAt'])) ?>.
-            <small style="margin-left: auto; color:#b45309;">(Bạn không thể tạo yêu cầu mới lúc này)</small>
+        <div class="wallet-notice">
+            <i class="fa-solid fa-hourglass-half"></i>
+            <div>
+                <strong>Yêu cầu rút tiền đang chờ xử lý:</strong>
+                <?= number_format($pendingAmount, 0, ',', '.') ?> đ, gửi lúc <?= date('d/m/Y H:i', strtotime($pending_request['RequestedAt'])) ?>.
+                <div>Bạn chưa thể tạo yêu cầu mới cho đến khi Admin xử lý yêu cầu này.</div>
+            </div>
         </div>
     <?php elseif ($currentBalance < 50000): ?>
-        <div class="pending-withdrawal" style="background-color: #f0f9ff; border-color: #38bdf8; color: #075985;">
-            <i class="fa-solid fa-circle-info" style="margin-right: 5px;"></i>
-            <strong>Thông báo:</strong>
-            Số dư tối thiểu để rút là 50.000 đ.
+        <div class="wallet-notice info">
+            <i class="fa-solid fa-circle-info"></i>
+            <div><strong>Điều kiện rút tiền:</strong> Số dư tối thiểu để gửi yêu cầu rút là 50.000 đ.</div>
         </div>
     <?php endif; ?>
 
 
     <div class="history-section">
-        <h3>Lịch sử biến động số dư</h3>
+        <div class="wallet-section-head">
+            <div>
+                <h3>Lịch sử biến động số dư</h3>
+                <p>Các khoản doanh thu, phí sàn, phạt và rút tiền được ghi theo thời gian mới nhất.</p>
+            </div>
+        </div>
         
         <div class="trans-list">
             <?php if ($transactions->num_rows > 0): ?>
@@ -387,25 +955,31 @@ include '../../includes/header.php';
                         switch ($row['Type']) {
                             case 'income':
                                 $iconClass = 'icon-income';
-                                $iconSymbol = '💰'; // Tiền vào
+                                $iconSymbol = '<i class="fas fa-sack-dollar"></i>';
                                 $amountClass = 'amount-plus';
                                 $sign = '+';
                                 break;
                             case 'fee':
                                 $iconClass = 'icon-fee';
-                                $iconSymbol = '🧾'; // Phí
+                                $iconSymbol = '<i class="fas fa-receipt"></i>';
                                 $amountClass = 'amount-minus';
                                 $sign = '-';
                                 break;
                             case 'withdraw':
                                 $iconClass = 'icon-withdraw';
-                                $iconSymbol = '🏦'; // Rút
+                                $iconSymbol = '<i class="fas fa-building-columns"></i>';
                                 $amountClass = 'amount-minus';
                                 $sign = '-';
                                 break;
+                            case 'reserve':
+                                $iconClass = 'icon-reserve';
+                                $iconSymbol = '<i class="fas fa-shield-halved"></i>';
+                                $amountClass = 'amount-plus';
+                                $sign = '+';
+                                break;
                             default:
                                 $iconClass = 'icon-withdraw';
-                                $iconSymbol = '🔄';
+                                $iconSymbol = '<i class="fas fa-rotate"></i>';
                         }
                     ?>
                     <div class="trans-item">
@@ -417,7 +991,7 @@ include '../../includes/header.php';
                                 <div class="trans-desc">
                                     <?= htmlspecialchars($row['Description']) ?>
                                     <?php if($row['OrderID']): ?>
-                                        <a href="/HeThongChamSocCaKoi/frontend/customer/shopping/order_detail.php?id=<?= $row['OrderID'] ?>" style="font-size:0.8rem; text-decoration:none; color:#3b82f6;">(Xem đơn)</a>
+                                        <a href="/HeThongChamSocCaKoi/frontend/shop/order_detail.php?id=<?= $row['OrderID'] ?>">Xem đơn</a>
                                     <?php endif; ?>
                                 </div>
                                 <div class="trans-date"><?= date('H:i - d/m/Y', strtotime($row['CreatedAt'])) ?></div>
@@ -429,8 +1003,9 @@ include '../../includes/header.php';
                     </div>
                 <?php endwhile; ?>
             <?php else: ?>
-                <div style="padding:40px; text-align:center; color:#64748b;">
-                    Chưa có giao dịch nào. Hãy bán thêm cá nhé! 🐟
+                <div class="wallet-empty-state">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                    <div>Chưa có giao dịch nào. Khi đơn hoàn thành, doanh thu và phí sẽ xuất hiện tại đây.</div>
                 </div>
             <?php endif; ?>
         </div>
@@ -438,70 +1013,74 @@ include '../../includes/header.php';
 </div>
 
 <!-- Modal Rút tiền -->
-<div id="withdrawalModal" class="modal">
+<div id="withdrawalModal" class="modal wallet-modal">
     <div class="modal-content">
         <span class="close" onclick="closeModal('withdrawalModal')">&times;</span>
-        <h3 style="border-bottom: 1px solid #eee; padding-bottom: 15px; margin-top: 0; color: #3b82f6;">Gửi yêu cầu Rút tiền</h3>
+        <h3 class="wallet-modal-title">Gửi yêu cầu rút tiền</h3>
         <p style="font-size: 0.9rem; color: #64748b;">
             Số dư khả dụng: <strong><?= number_format($currentBalance, 0, ',', '.') ?> đ</strong>. 
             Tối thiểu: 50.000 đ.
         </p>
-        <form method="POST" action="wallet.php">
-            <div class="form-group">
-                <label for="amount">Số tiền muốn rút</label>
-                <input type="number" id="amount" name="amount" min="50000" step="1000" max="<?= floor($currentBalance) ?>" required>
-            </div>
-            <h4 style="margin-top: 25px; margin-bottom: 15px;">Thông tin tài khoản nhận</h4>
-            
-            <div class="form-group">
-                <label for="bank_name">Tên Ngân hàng</label>
-                <!-- START: Thay thế input text bằng dropdown select -->
-                <select id="bank_name" name="bank_name" required>
-                    <?php foreach ($vietnameseBanks as $shortName => $fullName): ?>
-                        <option value="<?= htmlspecialchars($shortName) ?>" <?= empty($shortName) ? 'disabled selected' : '' ?>>
-                            <?= htmlspecialchars($fullName) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <!-- END: Thay thế input text bằng dropdown select -->
+        <form method="POST" action="wallet.php" class="wallet-withdrawal-form">
+            <div class="wallet-withdrawal-body">
+                <div class="wallet-withdrawal-grid">
+                    <div class="form-group full">
+                        <label for="amount">Số tiền muốn rút</label>
+                        <input type="number" id="amount" name="amount" min="50000" step="1000" max="<?= floor($currentBalance) ?>" required inputmode="numeric">
+                    </div>
+
+                    <div class="wallet-withdrawal-section-title">Thông tin tài khoản nhận</div>
+
+                    <div class="form-group full">
+                        <label for="bank_name">Tên Ngân hàng</label>
+                        <select id="bank_name" name="bank_name" required>
+                            <?php foreach ($vietnameseBanks as $shortName => $fullName): ?>
+                                <option value="<?= htmlspecialchars($shortName) ?>" <?= empty($shortName) ? 'disabled selected' : '' ?>>
+                                    <?= htmlspecialchars($fullName) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="account_name">Tên Chủ tài khoản</label>
+                        <input type="text" id="account_name" name="account_name" required placeholder="Ví dụ: NGUYEN VAN A" autocomplete="name">
+                    </div>
+                    <div class="form-group">
+                        <label for="account_number">Số Tài khoản</label>
+                        <input type="text" id="account_number" name="account_number" required placeholder="Ví dụ: 0011000123456" inputmode="numeric" autocomplete="off">
+                    </div>
+                </div>
             </div>
 
-            <div class="form-group">
-                <label for="account_name">Tên Chủ tài khoản</label>
-                <input type="text" id="account_name" name="account_name" required placeholder="Ví dụ: NGUYEN VAN A">
+            <div class="wallet-withdrawal-footer">
+                <div class="wallet-form-warning">
+                    <strong><i class="fas fa-triangle-exclamation"></i> Kiểm tra kỹ thông tin nhận tiền.</strong>
+                    Nếu nhập sai ngân hàng, tên chủ tài khoản hoặc số tài khoản, yêu cầu có thể bị từ chối hoặc cần xử lý thủ công.
+                </div>
+                <input type="hidden" name="submit_withdrawal" value="1">
+                <button type="submit" class="btn-submit">Gửi yêu cầu rút tiền</button>
             </div>
-            <div class="form-group">
-                <label for="account_number">Số Tài khoản</label>
-                <input type="text" id="account_number" name="account_number" required placeholder="Ví dụ: 0011000123456">
-            </div>
-
-            <!-- START: Cảnh báo quan trọng -->
-            <div style="padding: 10px; background-color: #fef3c7; color: #b45309; border: 1px solid #fde68a; border-radius: 6px; margin-bottom: 20px; font-size: 0.9rem;">
-                <strong><i class="fas fa-triangle-exclamation"></i> Cảnh báo quan trọng:</strong> Vui lòng kiểm tra kỹ thông tin Ngân hàng, Tên chủ khoản, và Số tài khoản. Nếu nhập sai thông tin và dẫn đến việc chuyển khoản sai địa chỉ, Admin sẽ **KHÔNG** chịu trách nhiệm.
-            </div>
-            <!-- END: Cảnh báo quan trọng -->
-
-            <input type="hidden" name="submit_withdrawal" value="1">
-            <button type="submit" class="btn-submit">Gửi yêu cầu Rút tiền</button>
         </form>
     </div>
 </div>
 
 <!-- Modal Thông tin Ký quỹ -->
-<div id="depositInfoModal" class="modal">
+<div id="depositInfoModal" class="modal wallet-modal">
     <div class="modal-content">
         <span class="close" onclick="closeModal('depositInfoModal')">&times;</span>
-        <h3 style="border-bottom: 1px solid #eee; padding-bottom: 15px; margin-top: 0; color: #8b5cf6;">Quỹ Bảo đảm Ký quỹ</h3>
+        <h3 class="wallet-modal-title">Quỹ bảo đảm ký quỹ</h3>
         <p style="font-size: 0.95rem; color: #334155;">
             Đây là số tiền bạn ký quỹ để đảm bảo uy tín và chất lượng dịch vụ của Shop. 
             Quỹ này được sử dụng để thanh toán các khoản bồi thường, phạt vi phạm hoặc các khoản chi phí phát sinh khác theo chính sách của hệ thống.
         </p>
         <ul style="list-style: disc; margin-left: 20px; font-size: 0.9rem; color: #475569;">
             <li>Đảm bảo uy tín cho các giao dịch lớn.</li>
+            <li>Nếu quỹ bị trừ vì phạt hoặc bồi thường, doanh thu mới sẽ tự động bù về mức chuẩn 2.000.000 đ trước khi cộng vào số dư khả dụng.</li>
             <li>Được hoàn trả khi Shop đóng cửa và đã hoàn tất mọi nghĩa vụ.</li>
             <li>Không thể rút tiền từ quỹ này.</li>
         </ul>
-        <button onclick="closeModal('depositInfoModal')" style="padding:10px 15px; border-radius:6px; border:none; background-color:#ccc; color:#333; cursor:pointer; margin-top: 20px;">Đóng</button>
+        <button onclick="closeModal('depositInfoModal')" class="wallet-modal-close-btn" style="margin-top: 20px;">Đóng</button>
     </div>
 </div>
 
@@ -509,12 +1088,18 @@ include '../../includes/header.php';
 <script>
     // Hàm hiển thị modal
     function showModal(id) {
-        document.getElementById(id).style.display = "block";
+        const modal = document.getElementById(id);
+        if (!modal) return;
+        modal.style.display = modal.classList.contains('wallet-modal') ? 'flex' : 'block';
+        document.body.style.overflow = 'hidden';
     }
 
     // Hàm đóng modal
     function closeModal(id) {
-        document.getElementById(id).style.display = "none";
+        const modal = document.getElementById(id);
+        if (!modal) return;
+        modal.style.display = "none";
+        document.body.style.overflow = '';
     }
     
     // Hàm mới: thay thế requestWithdraw()

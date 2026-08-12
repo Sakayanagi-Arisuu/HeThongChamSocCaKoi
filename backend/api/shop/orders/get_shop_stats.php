@@ -75,8 +75,22 @@ try {
     $stmtCounts = $conn->prepare("
         SELECT 
             SUM(CASE WHEN o.Status = 'Pending' THEN 1 ELSE 0 END) AS pending_count,
+            SUM(CASE WHEN o.Status = 'Processing' THEN 1 ELSE 0 END) AS processing_count,
             SUM(CASE WHEN o.Status = 'Shipped' THEN 1 ELSE 0 END) AS shipped_count,
-            SUM(CASE WHEN o.Status = 'Dispute' THEN 1 ELSE 0 END) AS dispute_count
+            SUM(CASE WHEN o.Status = 'Delivered' THEN 1 ELSE 0 END) AS delivered_count,
+            SUM(CASE WHEN o.Status = 'Dispute' THEN 1 ELSE 0 END) AS dispute_count,
+            SUM(CASE
+                WHEN o.Status = 'Pending'
+                 AND o.PaymentStatus IN ('PENDING', 'FAILED')
+                 AND o.OrderDate < DATE_SUB(NOW(), INTERVAL 24 HOUR)
+                THEN 1 ELSE 0 END
+            ) AS unpaid_overdue_count,
+            SUM(CASE
+                WHEN o.Status = 'Pending'
+                 AND o.PaymentStatus = 'PAID'
+                 AND o.OrderDate < DATE_SUB(NOW(), INTERVAL 12 HOUR)
+                THEN 1 ELSE 0 END
+            ) AS paid_pending_overdue_count
         FROM Orders o
         WHERE EXISTS (
             SELECT 1 FROM OrderDetail od 
@@ -93,8 +107,12 @@ try {
         'success' => true,
         'stats' => [
             'pending_count' => (int)($counts['pending_count'] ?? 0),
+            'processing_count' => (int)($counts['processing_count'] ?? 0),
             'shipped_count' => (int)($counts['shipped_count'] ?? 0),
+            'delivered_count' => (int)($counts['delivered_count'] ?? 0),
             'dispute_count' => (int)($counts['dispute_count'] ?? 0),
+            'unpaid_overdue_count' => (int)($counts['unpaid_overdue_count'] ?? 0),
+            'paid_pending_overdue_count' => (int)($counts['paid_pending_overdue_count'] ?? 0),
             'monthly_revenue' => $monthlyRevenue,
             'account_balance' => $accountBalance,
             'growth_rate_pct' => $growthSign . number_format($growthRate, 1) . '%' // Thêm tỷ lệ tăng trưởng

@@ -1,9 +1,40 @@
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+*firebase-adminsdk*.json
+
+# IDE and agent-local state
+.vs/
+.vscode/
+.idea/
+.agents/
+skills-lock.json
+
+# Generated dependencies and runtime data
 venv/
 __pycache__/
 *.pyc
+node_modules/
+vendor/
 models/
 *.pt
 uploads/
-vendor/
+cache/
+backend/cache/
+backups/
+*.log
+backend/api/payment/*_log.txt
 
+# Local database copies; keep the canonical schema and migrations
 database/
+!backend/database/
+!backend/database/init.sql
+!backend/database/migrations/
+!backend/database/migrations/*.sql

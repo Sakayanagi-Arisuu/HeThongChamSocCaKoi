@@ -1,133 +1,243 @@
-<?php
+﻿<?php
 require_once("config.php");
 require_once("../../../includes/db.php");
+
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', '0');
 
-echo "<h2 style='text-align:center;margin-top:50px;'>";
+function parseVnpayOrderId($txnRef): int
+{
+    $txnRef = (string)$txnRef;
+    if (preg_match('/^\d+/', $txnRef, $matches)) {
+        return (int)$matches[0];
+    }
+    return 0;
+}
 
-// 1️⃣ Kiểm tra có phản hồi từ VNPay chưa
+function redirectPaymentResult(int $orderID, string $status, string $code): void
+{
+    $query = [
+        'status' => $status,
+        'code' => $code,
+    ];
+    if ($orderID > 0) {
+        $query['orderCode'] = $orderID;
+    }
+
+    header('Location: /HeThongChamSocCaKoi/frontend/thanks.php?' . http_build_query($query));
+    exit;
+}
+
+$orderID = parseVnpayOrderId($_GET['vnp_TxnRef'] ?? 0);
+
+if (empty($config['vnpay']['configured'])) {
+    error_log('VNPay return blocked: missing payment gateway configuration.');
+    redirectPaymentResult($orderID, 'FAILED', 'CONFIG');
+}
+
 if (!isset($_GET['vnp_ResponseCode'])) {
-    echo "❌ Không nhận được phản hồi từ VNPay!";
-    exit;
+    redirectPaymentResult($orderID, 'FAILED', 'NO_RESPONSE');
 }
 
-$responseCode = $_GET['vnp_ResponseCode'];
-$secureHash   = $_GET['vnp_SecureHash'] ?? '';
+$responseCode = (string)$_GET['vnp_ResponseCode'];
+$secureHash = $_GET['vnp_SecureHash'] ?? '';
 
-// ⚠️ Nếu người dùng hủy giao dịch (24) → chuyển hướng luôn, không cần xác minh chữ ký
-if ($responseCode == '24') {
-    header("Location: /HeThongChamSocCaKoi/frontend/cancel.php");
-    exit;
-}
-
-// 2️⃣ Thu thập dữ liệu vnp_*
 $inputData = [];
 foreach ($_GET as $key => $value) {
-    if (substr($key, 0, 4) == "vnp_") {
+    if (substr($key, 0, 4) === "vnp_") {
         $inputData[$key] = $value;
     }
 }
-unset($inputData['vnp_SecureHash']);
-unset($inputData['vnp_SecureHashType']);
+unset($inputData['vnp_SecureHash'], $inputData['vnp_SecureHashType']);
 ksort($inputData);
 
-// 🔒 Tạo lại chuỗi hash theo chuẩn VNPay SDK
 $hashData = '';
 foreach ($inputData as $key => $value) {
     $hashData .= $key . '=' . $value . '&';
 }
 $hashData = rtrim($hashData, '&');
-
-// ✅ Tính hash kiểm tra
 $verifiedHash = hash_hmac('sha512', $hashData, $vnp_HashSecret);
 
-// 3️⃣ So sánh chữ ký
-if ($verifiedHash !== $secureHash) {
-    echo "❌ Lỗi xác thực chữ ký! Dữ liệu có thể đã bị thay đổi.";
-    echo "<br><small>Vui lòng kiểm tra lại $vnp_HashSecret hoặc cấu hình TMNCode.</small>";
-    exit;
+if (!hash_equals($verifiedHash, (string)$secureHash)) {
+    redirectPaymentResult($orderID, 'FAILED', 'VERIFY');
 }
 
-// 4️⃣ Đọc thông tin đơn hàng
-$orderID = intval($_GET['vnp_TxnRef'] ?? 0);
-$amount  = floatval(($_GET['vnp_Amount'] ?? 0) / 100);
-$bank    = $_GET['vnp_BankCode'] ?? '';
-$txnId   = $_GET['vnp_TransactionNo'] ?? '';
+$amount = (float)(($_GET['vnp_Amount'] ?? 0) / 100);
+$bank = $_GET['vnp_BankCode'] ?? '';
+$txnId = $_GET['vnp_TransactionNo'] ?? '';
 $timePay = date('Y-m-d H:i:s');
 
-// 5️⃣ Cập nhật database
 try {
     $conn->begin_transaction();
 
-    // Lấy đơn hàng
-    $stmt = $conn->prepare("SELECT o.OrderID, o.TotalAmount FROM Orders o WHERE o.OrderID=?");
+    $stmt = $conn->prepare("SELECT OrderID, UserID, TotalAmount, Status, PaymentStatus FROM Orders WHERE OrderID = ? LIMIT 1 FOR UPDATE");
     $stmt->bind_param("i", $orderID);
     $stmt->execute();
     $order = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
 
-    if (!$order) throw new Exception("Không tìm thấy đơn hàng");
-    if (floatval($order['TotalAmount']) != $amount) throw new Exception("Số tiền không khớp");
+    if (!$order) {
+        throw new Exception("ORDER_NOT_FOUND");
+    }
+    if (abs((float)$order['TotalAmount'] - $amount) > 0.5) {
+        throw new Exception("AMOUNT_MISMATCH");
+    }
 
-    if ($responseCode == "00") {
-        // ✅ Thành công
-        $check = $conn->prepare("SELECT PaymentID FROM Payment WHERE OrderID=?");
-        $check->bind_param("i", $orderID);
-        $check->execute();
-        $exists = $check->get_result()->fetch_assoc();
+    $orderUserID = (int)$order['UserID'];
+    $oldStatus = (string)($order['Status'] ?? 'Pending');
+    $oldPaymentStatus = strtoupper((string)($order['PaymentStatus'] ?? 'PENDING'));
 
-        if ($exists) {
-            $update = $conn->prepare("
-                UPDATE Payment 
-                SET PaymentStatus='PAID', PaymentDate=?, Reference=?, PaymentMethod='VNPay', Bank=?
-                WHERE OrderID=?");
-            $update->bind_param("sssi", $timePay, $txnId, $bank, $orderID);
-            $update->execute();
+    $stmt = $conn->prepare("SELECT PaymentID FROM Payment WHERE OrderID = ? ORDER BY PaymentID DESC LIMIT 1");
+    $stmt->bind_param("i", $orderID);
+    $stmt->execute();
+    $existingPayment = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if ($responseCode === "00") {
+        if ($existingPayment) {
+            $paymentID = (int)$existingPayment['PaymentID'];
+            $stmt = $conn->prepare("
+                UPDATE Payment
+                SET PaymentStatus = 'PAID',
+                    PaymentDate = ?,
+                    PaidAt = ?,
+                    Reference = ?,
+                    GatewayTxnId = ?,
+                    PaymentMethod = 'VNPay',
+                    Provider = 'vnpay',
+                    Bank = ?,
+                    SignatureVerified = 1
+                WHERE PaymentID = ?
+            ");
+            $stmt->bind_param("sssssi", $timePay, $timePay, $txnId, $txnId, $bank, $paymentID);
+            $stmt->execute();
+            $stmt->close();
         } else {
-            $insert = $conn->prepare("
-                INSERT INTO Payment (UserID, OrderID, Amount, PaymentDate, PaymentStatus, PaymentMethod, Reference, Bank)
-                SELECT o.UserID, o.OrderID, o.TotalAmount, ?, 'PAID', 'VNPay', ?, ?
-                FROM Orders o WHERE o.OrderID=?");
-            $insert->bind_param("sssi", $timePay, $txnId, $bank, $orderID);
-            $insert->execute();
+            $stmt = $conn->prepare("
+                INSERT INTO Payment
+                    (UserID, OrderID, Amount, PaymentDate, PaidAt, PaymentStatus, PaymentMethod, Provider, Reference, GatewayTxnId, Bank, SignatureVerified)
+                VALUES
+                    (?, ?, ?, ?, ?, 'PAID', 'VNPay', 'vnpay', ?, ?, ?, 1)
+            ");
+            $stmt->bind_param("iidsssss", $orderUserID, $orderID, $amount, $timePay, $timePay, $txnId, $txnId, $bank);
+            $stmt->execute();
+            $stmt->close();
         }
 
-        // Cập nhật đơn hàng
-        $update2 = $conn->prepare("UPDATE Orders SET Status='Paid' WHERE OrderID=?");
-        $update2->bind_param("i", $orderID);
-        $update2->execute();
+        if ($oldPaymentStatus === 'PAID') {
+            $conn->commit();
+            redirectPaymentResult($orderID, 'PAID', '00');
+        }
 
-        // ✅ Trừ kho
-        $updateStock = $conn->prepare("
+        $stmt = $conn->prepare("UPDATE Orders SET Status = 'Processing', PaymentStatus = 'PAID', PaymentMethod = 'vnpay' WHERE OrderID = ?");
+        $stmt->bind_param("i", $orderID);
+        $stmt->execute();
+        $stmt->close();
+
+        $stmt = $conn->prepare("
+            UPDATE ProductVariant pv
+            JOIN OrderDetail od ON pv.VariantID = od.VariantID
+            SET pv.Stock = GREATEST(pv.Stock - od.Quantity, 0)
+            WHERE od.OrderID = ? AND od.VariantID IS NOT NULL
+        ");
+        $stmt->bind_param("i", $orderID);
+        $stmt->execute();
+        $stmt->close();
+
+        $stmt = $conn->prepare("
             UPDATE Product p
             JOIN OrderDetail od ON p.ProductID = od.ProductID
             SET p.Stock = GREATEST(p.Stock - od.Quantity, 0)
-            WHERE od.OrderID = ?");
-        $updateStock->bind_param("i", $orderID);
-        $updateStock->execute();
+            WHERE od.OrderID = ?
+        ");
+        $stmt->bind_param("i", $orderID);
+        $stmt->execute();
+        $stmt->close();
+
+        $stmt = $conn->prepare("
+            DELETE c
+            FROM Cart c
+            INNER JOIN OrderDetail od
+                ON od.ProductID = c.ProductID
+               AND od.VariantID <=> c.VariantID
+            WHERE c.UserID = ? AND od.OrderID = ?
+        ");
+        $stmt->bind_param("ii", $orderUserID, $orderID);
+        $stmt->execute();
+        $stmt->close();
+
+        if ($oldStatus !== 'Processing') {
+            $note = 'Thanh toán VNPay thành công';
+            $stmt = $conn->prepare("
+                INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID)
+                VALUES (?, ?, 'Processing', ?, ?)
+            ");
+            $stmt->bind_param("issi", $orderID, $oldStatus, $note, $orderUserID);
+            $stmt->execute();
+            $stmt->close();
+        }
 
         $conn->commit();
-        echo "✅ Thanh toán thành công!<br>Cảm ơn bạn đã mua hàng tại <b>Koi Care System</b>.";
-    } else {
-        // ❌ Thất bại
-        $fail = $conn->prepare("
-            UPDATE Payment 
-            SET PaymentStatus='FAILED', PaymentDate=?, Reference=?, PaymentMethod='VNPay'
-            WHERE OrderID=?");
-        $fail->bind_param("ssi", $timePay, $txnId, $orderID);
-        $fail->execute();
-
-        $fail2 = $conn->prepare("UPDATE Orders SET Status='Failed' WHERE OrderID=?");
-        $fail2->bind_param("i", $orderID);
-        $fail2->execute();
-
-        $conn->commit();
-        echo "❌ Thanh toán thất bại!<br>Mã lỗi: " . htmlspecialchars($responseCode);
+        redirectPaymentResult($orderID, 'PAID', '00');
     }
-} catch (Exception $e) {
-    $conn->rollback();
-    echo "⚠️ Lỗi xử lý giao dịch: " . htmlspecialchars($e->getMessage());
-}
 
-echo "</h2>";
-?>
+    $failurePaymentStatus = ($responseCode === '24') ? 'CANCELLED' : 'FAILED';
+    $failureResultStatus = ($responseCode === '24') ? 'CANCELLED' : 'FAILED';
+    $failureNote = ($responseCode === '24') ? 'Thanh toan VNPay bi huy boi khach hang' : 'Thanh toan VNPay that bai';
+
+    if ($oldPaymentStatus === 'PAID') {
+        $conn->commit();
+        redirectPaymentResult($orderID, 'PAID', '00');
+    }
+
+    if ($existingPayment) {
+        $paymentID = (int)$existingPayment['PaymentID'];
+        $stmt = $conn->prepare("
+            UPDATE Payment
+            SET PaymentStatus = ?,
+                PaymentDate = ?,
+                Reference = ?,
+                GatewayTxnId = ?,
+                PaymentMethod = 'VNPay',
+                Provider = 'vnpay',
+                Bank = ?,
+                SignatureVerified = 1
+            WHERE PaymentID = ?
+        ");
+        $stmt->bind_param("sssssi", $failurePaymentStatus, $timePay, $txnId, $txnId, $bank, $paymentID);
+        $stmt->execute();
+        $stmt->close();
+    } else {
+        $stmt = $conn->prepare("
+            INSERT INTO Payment
+                (UserID, OrderID, Amount, PaymentDate, PaymentStatus, PaymentMethod, Provider, Reference, GatewayTxnId, Bank, SignatureVerified)
+            VALUES
+                (?, ?, ?, ?, ?, 'VNPay', 'vnpay', ?, ?, ?, 1)
+        ");
+        $stmt->bind_param("iidsssss", $orderUserID, $orderID, $amount, $timePay, $failurePaymentStatus, $txnId, $txnId, $bank);
+        $stmt->execute();
+        $stmt->close();
+    }
+
+    $stmt = $conn->prepare("UPDATE Orders SET Status = 'Cancelled', PaymentStatus = ?, PaymentMethod = 'vnpay' WHERE OrderID = ?");
+    $stmt->bind_param("si", $failurePaymentStatus, $orderID);
+    $stmt->execute();
+    $stmt->close();
+
+    if ($oldStatus !== 'Cancelled') {
+        $note = $failureNote;
+        $stmt = $conn->prepare("
+            INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID)
+            VALUES (?, ?, 'Cancelled', ?, ?)
+        ");
+        $stmt->bind_param("issi", $orderID, $oldStatus, $note, $orderUserID);
+        $stmt->execute();
+        $stmt->close();
+    }
+
+    $conn->commit();
+    redirectPaymentResult($orderID, $failureResultStatus, $responseCode);
+} catch (Throwable $e) {
+    $conn->rollback();
+    redirectPaymentResult($orderID, 'FAILED', 'PROCESSING_ERROR');
+}

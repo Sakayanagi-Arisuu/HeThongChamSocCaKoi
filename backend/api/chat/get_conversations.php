@@ -4,25 +4,36 @@ require_once '../../../includes/db.php';
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-if (!isset($_SESSION['userid'])) { 
-    echo json_encode(['status' => 'error', 'message' => 'Unauthorized']); 
+function chat_normalize_media_url($url) {
+    $url = trim((string)$url);
+    if ($url === '') return '';
+    if (preg_match('/^(https?:)?\\/\\//i', $url) || strpos($url, 'data:') === 0) return $url;
+    if (strpos($url, '/HeThongChamSocCaKoi/') === 0) return $url;
+    if (strpos($url, '/uploads/') === 0) return '/HeThongChamSocCaKoi' . $url;
+    if ($url[0] === '/') return $url;
+    return '/HeThongChamSocCaKoi/' . ltrim($url, '/');
+}
+
+if (!isset($_SESSION['userid'])) {
+    echo json_encode([]);
     exit; 
 }
 
 $userId = (int)$_SESSION['userid'];
 $role = isset($_SESSION['role']) ? $_SESSION['role'] : 'Customer';
+$isShopOrAdmin = (strcasecmp($role, 'Shop') === 0 || strcasecmp($role, 'Admin') === 0);
 
 // Query linh động theo Role
-if ($role === 'Shop' || $role === 'Admin') {
+if ($isShopOrAdmin) {
     $sql = "SELECT c.ConversationID, c.CustomerID AS PartnerID, c.LastMessage, c.LastMessageAt, c.UnreadCountShop AS UnreadCount,
-            u.FullName AS PartnerName, u.AvatarURL AS PartnerAvatar
+            u.FullName AS PartnerName, u.AvatarURL AS PartnerAvatar, u.LastSeen AS PartnerLastSeen
             FROM Conversations c
             JOIN Users u ON c.CustomerID = u.UserID
             WHERE c.ShopID = ?
             ORDER BY c.LastMessageAt DESC";
 } else {
     $sql = "SELECT c.ConversationID, c.ShopID AS PartnerID, c.LastMessage, c.LastMessageAt, c.UnreadCountCus AS UnreadCount,
-            u.FullName AS PartnerName, u.AvatarURL AS PartnerAvatar
+            u.FullName AS PartnerName, u.AvatarURL AS PartnerAvatar, u.LastSeen AS PartnerLastSeen
             FROM Conversations c
             JOIN Users u ON c.ShopID = u.UserID
             WHERE c.CustomerID = ?
@@ -48,18 +59,13 @@ try {
         else if ($diff->i > 0) $row['TimeAgo'] = $diff->i . ' phút trước';
         else $row['TimeAgo'] = 'Vừa xong';
 
+        $lastSeen = !empty($row['PartnerLastSeen']) ? strtotime((string)$row['PartnerLastSeen']) : 0;
+        $row['PartnerOnline'] = $lastSeen > 0 && (time() - $lastSeen) <= 90;
+        $row['PartnerStatusText'] = $row['PartnerOnline'] ? 'Đang online' : ($lastSeen > 0 ? 'Hoạt động ' . date('H:i d/m', $lastSeen) : 'Chưa có trạng thái');
+
         // --- FIX LỖI AVATAR 404 ---
         // Nếu có Avatar nhưng đường dẫn không bắt đầu bằng 'http' (link ngoài) hoặc '/' (tuyệt đối)
-        if (!empty($row['PartnerAvatar'])) {
-            $avatar = $row['PartnerAvatar'];
-            if (strpos($avatar, 'http') !== 0 && $avatar[0] !== '/') {
-                // Thêm dấu / vào đầu để thành đường dẫn tuyệt đối từ root
-                $row['PartnerAvatar'] = '/' . $avatar;
-            }
-        } else {
-            // Fallback avatar mặc định
-            $row['PartnerAvatar'] = '/HeThongChamSocCaKoi/assets/images/\logo_koi6.png'; 
-        }
+        $row['PartnerAvatar'] = chat_normalize_media_url($row['PartnerAvatar'] ?? '') ?: '/HeThongChamSocCaKoi/assets/images/logo_koi6.png';
 
         $data[] = $row;
     }

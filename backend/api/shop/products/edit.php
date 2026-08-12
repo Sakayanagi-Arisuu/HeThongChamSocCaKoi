@@ -1,8 +1,11 @@
 <?php
 // D:\Xampp\htdocs\HeThongChamSocCaKoi\backend\api\shop\products\edit.php
 require_once '../../../../includes/db.php';
+require_once __DIR__ . '/variant_helpers.php';
 session_start();
+require_once '../../../../includes/security/csrf.php';
 header('Content-Type: application/json; charset=utf-8');
+kcs_csrf_verify_request('commerce');
 
 set_time_limit(300);
 
@@ -117,6 +120,15 @@ try {
     ");
     $stmt->bind_param("issdisi", $CategoryID, $Name, $Description, $Price, $Stock, $ImageURL, $ProductID);
     $stmt->execute();
+
+    $variants = koi_parse_product_variants(
+        (string)($_POST['VariantsJson'] ?? ''),
+        $Price,
+        $Stock,
+        $ImageURL,
+        $ProductID
+    );
+    koi_save_product_variants($conn, $ProductID, $variants);
 
     // ===== Thêm media mới =====
     if (!empty($_FILES['MediaFiles']['name']) && is_array($_FILES['MediaFiles']['name'])) {

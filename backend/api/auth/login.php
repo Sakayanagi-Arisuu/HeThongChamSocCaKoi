@@ -157,7 +157,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         // =========================
         // 6. CHUYỂN ĐẾN DASHBOARD THEO VAI TRÒ
         // =========================
-        $role = $_SESSION['role'];
+        $role = strtolower((string)$_SESSION['role']);
         $redirectUrl = '';
 
         // Định nghĩa đường dẫn tương ứng với vai trò (sử dụng đường dẫn tuyệt đối bắt đầu từ root dự án)

@@ -2,14 +2,20 @@
   max-width: 1100px;
   margin: 22px auto 40px;
   padding: 0 16px;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: Outfit, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 .wishlist-header {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-bottom: 8px;
+  margin-bottom: 14px;
+  padding: 24px;
+  border: 1px solid #d8e6ec;
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.98), rgba(244,250,250,.94));
+  box-shadow: 0 14px 34px rgba(8, 28, 46, .08);
 }
 
 .wishlist-page h1 {
@@ -29,6 +35,11 @@
   align-items: center;
   gap: 8px;
   margin: 10px 0 16px;
+  padding: 12px;
+  border: 1px solid #d8e6ec;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(8, 28, 46, .06);
 }
 
 .wishlist-count {
@@ -47,29 +58,41 @@
 
 .wishlist-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px,1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  gap: 18px;
+  align-items: start;
 }
 
 .wishlist-card {
   background:#fff;
-  border-radius:14px;
-  box-shadow:0 10px 26px rgba(15,23,42,0.08);
+  border: 1px solid #d8e6ec;
+  border-radius:12px;
+  box-shadow:0 10px 24px rgba(8,28,46,0.07);
   overflow:hidden;
-  display:flex;
-  flex-direction:column;
+  display:grid;
+  grid-template-rows:auto 1fr;
+  min-width:0;
 }
 
 .wishlist-card .thumb {
-  height:160px;
+  display:block;
+  width:100%;
+  height:auto;
+  aspect-ratio:4 / 3;
   background:#f3f4f6;
+  overflow:hidden;
 }
 .wishlist-card .thumb img {
-  width:100%; height:100%; object-fit:cover;
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
 }
 
 .wishlist-card .body {
-  padding:10px 12px 12px;
+  padding:12px;
+  display:grid;
+  gap:8px;
 }
 .wishlist-card .name {
   font-size:15px;
@@ -81,13 +104,14 @@
   -webkit-box-orient:vertical;
   overflow:hidden;
   min-height:38px;
+  overflow-wrap:anywhere;
 }
 .wishlist-card .name:hover { color:#0ea5e9; }
 
 .wishlist-card .price {
-  margin-top:4px;
-  font-weight:700;
-  color:#dc2626;
+  font-size: 18px;
+  font-weight:900;
+  color:#c82f48;
 }
 
 .wishlist-card .sub-meta {
@@ -105,28 +129,33 @@
 }
 
 .wishlist-card .favorite-row {
-  margin-top: 4px;
   font-size: 12px;
   color: #f97373;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wishlist-card .actions {
-  display:flex;
-  justify-content:space-between;
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) auto;
   align-items:center;
-  margin-top:8px;
-  gap:6px;
+  gap:8px;
 }
 
 .btn {
   border-radius:999px;
   border:1px solid transparent;
-  padding:6px 12px;
+  min-height:42px;
+  padding:0 14px;
   font-size:13px;
+  font-weight:700;
+  line-height:1;
+  white-space:nowrap;
   cursor:pointer;
 }
 .btn.primary {
-  background:#0ea5e9;
+  background:#075e66;
   color:#fff;
 }
 .btn:hover {
@@ -191,6 +220,15 @@
 
 @media (max-width: 640px) {
   .wishlist-grid {
-    grid-template-columns: repeat(auto-fill, minmax(170px,1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .wishlist-card .actions {
+    grid-template-columns: 1fr;
+  }
+
+  .wishlist-card .actions .btn {
+    width: 100%;
   }
 }

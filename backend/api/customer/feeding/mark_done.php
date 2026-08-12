@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 require_once '../../../../includes/db.php';
+require_once '../../../../includes/site_config.php';
 
 if (empty($_POST['plan_id'])) {
     echo json_encode(['success'=>false,'error'=>'plan_id required'], JSON_UNESCAPED_UNICODE);
@@ -80,9 +81,9 @@ try {
 }
 
 // 5. Trigger AI Learning cho hồ (non-blocking)
-$secretKey = "@Learn01060501";
+$secretKey = kcs_config_env('FEEDING_CRON_KEY');
 $url = "http://localhost:8080/HeThongChamSocCaKoi/backend/api/customer/feeding/ai_learn.php"
-     . "?pond_id={$pondId}&cron_key={$secretKey}";
+     . "?pond_id={$pondId}&cron_key=" . rawurlencode($secretKey);
 @file_get_contents($url);
 
 echo json_encode(['success'=>true], JSON_UNESCAPED_UNICODE);

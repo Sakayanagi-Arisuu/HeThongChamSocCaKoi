@@ -16,6 +16,7 @@ header('Content-Type: application/json; charset=utf-8');
 
 // Load DB connection
 require_once '../../../../includes/db.php';
+require_once '../../../../includes/site_config.php';
 
 // =============================================================================
 // 1. HELPER FUNCTIONS (CÁC HÀM HỖ TRỢ)
@@ -49,7 +50,7 @@ $isCli   = (php_sapi_name() === 'cli');
 $cronKey = isset($_GET['cron_key']) ? $_GET['cron_key'] : null;
 
 // Key bảo mật cho Cron Job (Để gọi tự động mà không cần login)
-$EXPECTED_CRON_KEY = '@Learn01060501'; 
+$EXPECTED_CRON_KEY = kcs_config_env('FEEDING_CRON_KEY');
 
 // Xác định chế độ chạy: Cron All (Admin/System) hay User Trigger
 $isCronAll = $isCli || ($cronKey && $cronKey === $EXPECTED_CRON_KEY);

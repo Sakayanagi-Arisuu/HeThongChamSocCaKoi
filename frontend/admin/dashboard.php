@@ -24,6 +24,10 @@ if ($range == '30days') $daysToShow = 30;
 if ($range == '90days') $daysToShow = 90;
 if ($range == '365days') $daysToShow = 365;
 if ($range == 'this_month') $daysToShow = date('d');
+$reportTo = date('Y-m-d');
+$reportFrom = $range === 'this_month'
+    ? date('Y-m-01')
+    : date('Y-m-d', strtotime('-' . max(0, $daysToShow - 1) . ' days'));
 
 // 2. Query phụ cho filter Shop
 $shopFilterSql = "";
@@ -207,6 +211,12 @@ include '../../includes/header.php';
         gap: 25px;
     }
 
+    .left-column {
+        display: grid;
+        gap: 20px;
+        align-content: start;
+    }
+
     /* Chart Section */
     .chart-box {
         background: var(--admin-card);
@@ -260,6 +270,33 @@ include '../../includes/header.php';
         font-size: 0.75rem;
         padding: 2px 8px;
         border-radius: 10px;
+    }
+
+    .report-list { display: grid; gap: 8px; }
+    .report-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 8px;
+        align-items: center;
+        padding: 10px 0;
+        border-bottom: 1px solid #eef2f7;
+    }
+    .report-row:last-child { border-bottom: 0; }
+    .report-row span { font-size: .88rem; font-weight: 700; color: var(--text-primary); }
+    .report-download {
+        border-radius: 8px;
+        padding: 7px 10px;
+        font-size: .76rem;
+        font-weight: 800;
+        text-decoration: none;
+        border: 1px solid #cbd5e1;
+        color: #334155;
+        background: #fff;
+    }
+    .report-download.primary {
+        color: #fff;
+        border-color: var(--accent-color);
+        background: var(--accent-color);
     }
 
     /* Alert Box */
@@ -389,7 +426,8 @@ include '../../includes/header.php';
     <!-- Main Content -->
     <div class="content-grid">
         
-        <!-- Left: Chart & Filters -->
+        <!-- Left: Chart, Filters & System Status -->
+        <div class="left-column">
         <div class="chart-box">
             <div class="chart-header">
                 <div class="chart-title-group">
@@ -431,6 +469,29 @@ include '../../includes/header.php';
             </div>
         </div>
 
+        <div class="menu-card">
+            <h3 style="margin-top:0; margin-bottom:15px; font-size:1.1rem;">Trạng thái hệ thống</h3>
+            <div style="font-size:0.9rem; color:var(--text-secondary); line-height:1.6;">
+                <div><i class="fa-solid fa-server" style="color:#10b981; margin-right:8px;"></i> Database: <strong>Connected</strong></div>
+                <div><i class="fa-solid fa-shield-halved" style="color:#10b981; margin-right:8px;"></i> SSL: <strong>Secure</strong></div>
+                <div><i class="fa-solid fa-clock" style="color:#6b7280; margin-right:8px;"></i> Backup: <strong>Cần kiểm tra trước demo</strong></div>
+            </div>
+
+            <div class="alert-box alert-box-success" id="autoCancelResult" style="display:none; margin-top:15px;"></div>
+
+            <button id="btnAutoCancel" onclick="triggerAutoCancel()" class="action-btn">
+                <i class="fa-solid fa-clock-rotate-left"></i> Hủy đơn chưa thanh toán quá hạn
+            </button>
+
+            <?php if ($pendingDisputes > 0): ?>
+                <div class="alert-box alert-box-error" style="margin-top:15px;">
+                    <div class="alert-title"><i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo</div>
+                    <div class="alert-desc">Có <?= $pendingDisputes ?> vụ tranh chấp đang chờ Admin phán quyết.</div>
+                </div>
+            <?php endif; ?>
+        </div>
+        </div>
+
         <!-- Right: Menu & Tasks -->
         <div class="side-panel">
             <div class="menu-card">
@@ -454,29 +515,29 @@ include '../../includes/header.php';
             </div>
 
             <div class="menu-card">
-                <h3 style="margin-top:0; margin-bottom:15px; font-size:1.1rem;">Trạng thái hệ thống</h3>
-                <div style="font-size:0.9rem; color:var(--text-secondary); line-height:1.6;">
-                    <div><i class="fa-solid fa-server" style="color:#10b981; margin-right:8px;"></i> Database: <strong>Connected</strong></div>
-                    <div><i class="fa-solid fa-shield-halved" style="color:#10b981; margin-right:8px;"></i> SSL: <strong>Secure</strong></div>
-                    <div><i class="fa-solid fa-clock" style="color:#6b7280; margin-right:8px;"></i> Backup: <strong>2 giờ trước</strong></div>
+                <h3 style="margin-top:0; margin-bottom:6px; font-size:1.1rem;">Xuất báo cáo</h3>
+                <p style="margin:0 0 12px; color:var(--text-secondary); font-size:.85rem;">Excel để trình bày, CSV để xử lý dữ liệu thô.</p>
+                <div class="report-list">
+                    <?php foreach ([
+                        'platform' => 'Doanh thu nền tảng',
+                        'shops' => 'Hiệu suất shop',
+                        'orders' => 'Danh sách đơn hàng',
+                        'disputes' => 'Khiếu nại / hoàn tiền',
+                        'withdrawals' => 'Yêu cầu rút tiền',
+                    ] as $reportType => $reportLabel): ?>
+                        <div class="report-row">
+                            <span><?= htmlspecialchars($reportLabel) ?></span>
+                            <a class="report-download primary admin-report-link"
+                               data-report-type="<?= htmlspecialchars($reportType) ?>"
+                               data-report-format="xlsx"
+                               href="/HeThongChamSocCaKoi/backend/api/admin/reports/export.php?type=<?= urlencode($reportType) ?>&format=xlsx&from=<?= urlencode($reportFrom) ?>&to=<?= urlencode($reportTo) ?>&shop_id=<?= urlencode((string)$shopId) ?>">Excel</a>
+                            <a class="report-download admin-report-link"
+                               data-report-type="<?= htmlspecialchars($reportType) ?>"
+                               data-report-format="csv"
+                               href="/HeThongChamSocCaKoi/backend/api/admin/reports/export.php?type=<?= urlencode($reportType) ?>&format=csv&from=<?= urlencode($reportFrom) ?>&to=<?= urlencode($reportTo) ?>&shop_id=<?= urlencode((string)$shopId) ?>">CSV</a>
+                        </div>
+                    <?php endforeach; ?>
                 </div>
-                
-                <!-- Vị trí hiển thị kết quả Hủy đơn tự động -->
-                <div class="alert-box alert-box-success" id="autoCancelResult" style="display:none; margin-top: 15px;">
-                    <!-- Message here -->
-                </div>
-
-                <!-- Nút chạy Hủy đơn tự động -->
-                <button id="btnAutoCancel" onclick="triggerAutoCancel()" class="action-btn">
-                    <i class="fa-solid fa-clock-rotate-left"></i> Chạy Hủy Đơn Quá Hạn
-                </button>
-
-                <?php if ($pendingDisputes > 0): ?>
-                    <div class="alert-box alert-box-error" style="margin-top: 15px;">
-                        <div class="alert-title"><i class="fa-solid fa-triangle-exclamation"></i> Cảnh báo</div>
-                        <div class="alert-desc">Có <?= $pendingDisputes ?> vụ tranh chấp đang chờ Admin phán quyết.</div>
-                    </div>
-                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -560,6 +621,7 @@ include '../../includes/header.php';
     function updateDashboard() {
         const shopId = document.getElementById('filterShop').value;
         const range = document.getElementById('filterRange').value;
+        updateReportLinks(shopId, range);
 
         // Hiệu ứng mờ nhẹ để báo đang load
         document.querySelector('.chart-box').style.opacity = '0.7';
@@ -617,6 +679,36 @@ include '../../includes/header.php';
             });
     }
 
+    function reportDateValue(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function updateReportLinks(shopId, range) {
+        const daysByRange = { '7days': 7, '30days': 30, '90days': 90, '365days': 365 };
+        const to = new Date();
+        const from = new Date(to);
+
+        if (range === 'this_month') {
+            from.setDate(1);
+        } else {
+            from.setDate(from.getDate() - ((daysByRange[range] || 7) - 1));
+        }
+
+        document.querySelectorAll('.admin-report-link').forEach(link => {
+            const params = new URLSearchParams({
+                type: link.dataset.reportType,
+                format: link.dataset.reportFormat,
+                from: reportDateValue(from),
+                to: reportDateValue(to),
+                shop_id: shopId
+            });
+            link.href = `/HeThongChamSocCaKoi/backend/api/admin/reports/export.php?${params.toString()}`;
+        });
+    }
+
     // Hàm gọi API tự động hủy đơn hàng
     /**
  * Hàm gọi API và hiển thị thông báo cho người dùng trên Dashboard
@@ -636,7 +728,7 @@ async function triggerAutoCancel() {
     try {
         // Đường dẫn đến file PHP backend
         const response = await fetch('/HeThongChamSocCaKoi/backend/api/admin/auto_cancel_overdue.php', {
-            method: 'GET'
+            method: 'POST'
         });
 
         const data = await response.json();
@@ -651,7 +743,7 @@ async function triggerAutoCancel() {
             resultBox.innerHTML = `
                 <div class="alert-title"><i class="fa-solid fa-circle-check"></i> Hoàn tất</div>
                 <div class="alert-desc">
-                    Đã xử lý hủy tự động. Tổng cộng <strong>${count}</strong> đơn hàng đã được hủy và hoàn tiền (nếu đã thanh toán).
+                    Đã hủy <strong>${count}</strong> đơn chưa thanh toán quá 24 giờ. Không tác động đơn đã thanh toán hoặc đang xử lý.
                 </div>`;
         } else {
             // Hiển thị thông báo lỗi từ server
@@ -669,7 +761,7 @@ async function triggerAutoCancel() {
             <div class="alert-desc">Không thể kết nối đến máy chủ API: ${error.message}</div>`;
     } finally {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-clock-rotate-left"></i> Chạy Hủy Đơn Quá Hạn (Test)';
+        btn.innerHTML = '<i class="fa-solid fa-clock-rotate-left"></i> Hủy đơn chưa thanh toán quá hạn';
     }
 }
 </script>

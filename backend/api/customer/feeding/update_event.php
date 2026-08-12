@@ -3,6 +3,7 @@ header('Content-Type: application/json; charset=utf-8');
 
 if (session_status() === PHP_SESSION_NONE) session_start();
 require_once '../../../../includes/db.php';
+require_once '../../../../includes/site_config.php';
 
 function bail($msg) {
     echo json_encode(['success'=>false,'error'=>$msg], JSON_UNESCAPED_UNICODE);
@@ -101,9 +102,9 @@ if ($allDone) {
     $up->execute();
 
     // Trigger AI learn
-    $secretKey = "@Learn01060501"; 
+    $secretKey = kcs_config_env('FEEDING_CRON_KEY');
     $url = "http://localhost:8080/HeThongChamSocCaKoi/backend/api/customer/feeding/ai_learn.php"
-         . "?pond_id={$pondId}&cron_key={$secretKey}";
+         . "?pond_id={$pondId}&cron_key=" . rawurlencode($secretKey);
     
     // Gọi không đồng bộ (timeout cực ngắn để không treo user)
     $ctx = stream_context_create(['http'=>['timeout' => 0.1]]);

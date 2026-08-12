@@ -5,29 +5,30 @@ use PHPMailer\PHPMailer\Exception;
 require_once __DIR__ . '/PHPMailer/src/Exception.php';
 require_once __DIR__ . '/PHPMailer/src/PHPMailer.php';
 require_once __DIR__ . '/PHPMailer/src/SMTP.php';
+require_once __DIR__ . '/site_config.php';
 
 function app_base_url()
 {
-    return 'https://koicares.xyz/HeThongChamSocCaKoi';
+    return rtrim(kcs_config_env('KCS_PUBLIC_BASE_URL', 'https://koicares.xyz/HeThongChamSocCaKoi'), '/');
 }
 
 function createMailer(): PHPMailer
 {
     $mail = new PHPMailer(true);
 
-    // ============= SMTP BREVO =============
     $mail->isSMTP();
-    $mail->Host = 'smtp-relay.brevo.com';
+    $mail->Host = kcs_config_env('SMTP_HOST', 'smtp-relay.brevo.com');
     $mail->SMTPAuth = true;
-
-    // GIỮ NGUYÊN CONFIG CỦA BẠN
-    $mail->Username = '9c2a8b001@smtp-brevo.com';
-    $mail->Password = 'xsmtpsib-bf272dfd562d7b95ba749f2909c6e736b5ad9f2f3b846d327dd997a6bac60891-zbT0Qfc8Mn35aldn';
+    $mail->Username = kcs_config_env('SMTP_USERNAME');
+    $mail->Password = kcs_config_env('SMTP_PASSWORD');
 
     $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
-    $mail->Port = 587;
+    $mail->Port = (int)kcs_config_env('SMTP_PORT', '587');
 
-    $mail->setFrom('no-reply@koicares.xyz', 'KoiCareS');
+    $mail->setFrom(
+        kcs_config_env('SMTP_FROM_EMAIL', 'no-reply@koicares.xyz'),
+        kcs_config_env('SMTP_FROM_NAME', 'KoiCareS')
+    );
 
     $mail->isHTML(true);
     $mail->CharSet = 'UTF-8';

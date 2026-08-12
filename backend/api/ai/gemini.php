@@ -1,10 +1,30 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 // API Key từ user cung cấp
-$api_key = 'AIzaSyA3ZyLAlqboXcCGqI7Sliq54VIi2_tqXLA';
+require_once __DIR__ . '/../../../includes/gemini_config.php';
+
+$api_key = kcs_gemini_api_key();
 
 $input = json_decode(file_get_contents('php://input'), true);
 $prompt = trim($input['prompt'] ?? '');
+
+if ($api_key === '') {
+    echo json_encode([
+        'candidates' => [[
+            'content' => [
+                'role' => 'model',
+                'parts' => [[
+                    'text' => 'Gemini chưa được cấu hình. Hãy đặt biến môi trường GEMINI_API_KEY rồi khởi động lại Apache/XAMPP.',
+                ]],
+            ],
+        ]],
+        'meta' => [
+            'fallback' => true,
+            'reason' => 'missing_api_key',
+        ],
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 if (!$prompt) {
     echo json_encode(['error' => 'Prompt trống.']);
@@ -29,13 +49,13 @@ $data = [
   ]
 ];
 
-$url = "https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash:generateContent?key=$api_key";
+$url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' . rawurlencode($api_key);
 
 $ch = curl_init($url);
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_POST => true,
-    CURLOPT_POSTFIELDS => json_encode($data),
+    CURLOPT_POSTFIELDS => json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
     CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
     CURLOPT_TIMEOUT => 30 // Timeout để tránh treo backend quá lâu
 ]);

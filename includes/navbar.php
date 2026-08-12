@@ -351,7 +351,7 @@ $is_tools_open = in_array($active_menu, $tools_active_arr) ? 'open' : '';
         </ul>
 
         <div style="padding: 15px; text-align: center; font-size: 10px; color: #94a3b8; border-top: 1px solid #e2e8f0;">
-            © 2024 KoiLover
+            © 2024 KoiCareS
         </div>
     </aside>
 

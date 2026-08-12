@@ -48,4 +48,22 @@ while ($row = $rs->fetch_assoc()) {
 
 $product['Media'] = $media;
 
+$variants = [];
+$stmtV = $conn->prepare("
+    SELECT VariantID, SKU, VariantName, AttributesJson, Price, Stock, ImageURL, IsDefault, Status
+    FROM ProductVariant
+    WHERE ProductID = ?
+    ORDER BY IsDefault DESC, VariantID ASC
+");
+$stmtV->bind_param("i", $id);
+$stmtV->execute();
+$rsV = $stmtV->get_result();
+while ($row = $rsV->fetch_assoc()) {
+    $attrs = json_decode((string)($row['AttributesJson'] ?? ''), true);
+    $row['AttributesText'] = is_array($attrs) ? (string)($attrs['note'] ?? '') : '';
+    $variants[] = $row;
+}
+
+$product['Variants'] = $variants;
+
 echo json_encode($product, JSON_UNESCAPED_UNICODE);

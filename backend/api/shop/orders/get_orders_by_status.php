@@ -15,7 +15,7 @@ $shopId = (int)$_SESSION['userid'];
 $status = trim($_GET['tab'] ?? '');
 
 // 2. Danh sách trạng thái hợp lệ
-$validStatuses = ['Pending', 'Processing', 'Shipped', 'Completed', 'Dispute', 'AdminReview', 'Refunded', 'Cancelled'];
+$validStatuses = ['Pending', 'Processing', 'Shipped', 'Delivered', 'Completed', 'Dispute', 'AdminReview', 'Refunded', 'Cancelled'];
 
 if (!in_array($status, $validStatuses)) {
     http_response_code(400);
@@ -29,8 +29,36 @@ try {
         SELECT 
             o.OrderID, o.OrderDate, o.TotalAmount, o.Status, o.PaymentStatus, o.PaymentMethod,
             o.ReceiverName, o.ReceiverPhone, o.ReceiverAddress, o.UserID,
-            o.ShippingCarrier, o.ShippingCode,
+            o.ShippingCarrier, o.ShippingCode, o.EstimatedArrival,
             o.DisputeReason, o.DisputeEvidence,
+            TIMESTAMPDIFF(HOUR, o.OrderDate, NOW()) AS AgeHours,
+            CASE
+                WHEN o.Status = 'Pending' AND o.PaymentStatus IN ('PENDING', 'FAILED') AND o.OrderDate < DATE_SUB(NOW(), INTERVAL 24 HOUR) THEN 1
+                ELSE 0
+            END AS IsPaymentOverdue,
+            CASE
+                WHEN o.Status = 'Pending' AND o.PaymentStatus = 'PAID' AND o.OrderDate < DATE_SUB(NOW(), INTERVAL 12 HOUR) THEN 1
+                WHEN o.Status = 'Processing' AND o.OrderDate < DATE_SUB(NOW(), INTERVAL 48 HOUR) THEN 1
+                WHEN o.Status = 'Shipped' AND o.EstimatedArrival IS NOT NULL AND o.EstimatedArrival < NOW() THEN 1
+                WHEN o.Status = 'Dispute' AND o.OrderDate < DATE_SUB(NOW(), INTERVAL 24 HOUR) THEN 1
+                ELSE 0
+            END AS IsSlaOverdue,
+            (
+                SELECT COUNT(*)
+                FROM OrderDetail od2
+                WHERE od2.OrderID = o.OrderID
+            ) AS ItemLines,
+            (
+                SELECT COALESCE(SUM(od2.Quantity), 0)
+                FROM OrderDetail od2
+                WHERE od2.OrderID = o.OrderID
+            ) AS ItemQty,
+            (
+                SELECT GROUP_CONCAT(CONCAT(p2.Name, ' x', od2.Quantity) ORDER BY od2.OrderDetailID SEPARATOR ', ')
+                FROM OrderDetail od2
+                JOIN Product p2 ON p2.ProductID = od2.ProductID
+                WHERE od2.OrderID = o.OrderID
+            ) AS ItemSummary,
             (
                 SELECT Note 
                 FROM OrderStatusHistory 

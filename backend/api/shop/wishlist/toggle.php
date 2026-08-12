@@ -2,8 +2,10 @@
 // D:\Xampp\htdocs\HeThongChamSocCaKoi\backend\api\shop\wishlist\toggle.php
 require_once '../../../../includes/db.php';
 session_start();
+require_once '../../../../includes/security/csrf.php';
 
 header('Content-Type: application/json; charset=utf-8');
+kcs_csrf_verify_request('commerce');
 
 function fail($msg, $code = 400) {
     http_response_code($code);

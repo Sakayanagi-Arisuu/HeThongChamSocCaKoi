@@ -1,9 +1,14 @@
 <?php
 // frontend/users/public_profile.php
 require_once '../../includes/header.php';
+require_once '../../includes/security/csrf.php';
+require_once '../../includes/community_v2.php';
 
 // Đảm bảo biến $userId được xác định
 $currentUserId = isset($userId) ? intval($userId) : 0;
+$communityCurrentUser = $currentUserId > 0 ? kcs_community_current_user($conn, false) : null;
+$communityCsrf = $communityCurrentUser ? kcs_csrf_token('community') : '';
+$communityAllowedPostTypes = $communityCurrentUser ? kcs_community_allowed_post_types((string)$communityCurrentUser['Role']) : ['discussion', 'question'];
 
 // Xác định UserID cần xem
 $viewUserId = isset($_GET['id']) ? intval($_GET['id']) : ($currentUserId > 0 ? $currentUserId : 0);
@@ -26,8 +31,8 @@ if (!$userProfile) {
 }
 
 // Avatar & Cover
-$avatar = $userProfile['AvatarURL'] ? $userProfile['AvatarURL'] : "https://ui-avatars.com/api/?name=" . urlencode($userProfile['FullName']) . "&background=0ea5e9&color=fff&size=256";
-$coverUrl = $userProfile['CoverURL'];
+$avatar = $userProfile['AvatarURL'] ? kcs_community_asset_url($userProfile['AvatarURL']) : "https://ui-avatars.com/api/?name=" . urlencode($userProfile['FullName']) . "&background=0ea5e9&color=fff&size=256";
+$coverUrl = kcs_community_asset_url($userProfile['CoverURL'] ?? '');
 $hasCover = !empty($coverUrl);
 
 // Stats logic
@@ -79,6 +84,7 @@ $stmt->close();
 ?>
 
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/users/profile.css">
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/community/community-v2.css?v=<?= (int)@filemtime(__DIR__ . '/../../assets/css/community/community-v2.css') ?>">
 
 <!-- VIEW: PUBLIC PROFILE -->
 <div id="view-public">
@@ -189,9 +195,60 @@ $stmt->close();
                 <p>Thành viên này chưa chọn cá nổi bật nào.</p>
             </div>
         <?php endif; ?>
+
+        <section class="about-box public-community-posts" aria-labelledby="public-community-posts-title">
+            <div class="public-community-posts-head">
+                <div>
+                    <h3 id="public-community-posts-title" class="section-title" style="margin-top:0;">Bài viết cộng đồng</h3>
+                    <p>Các bài đăng công khai, câu hỏi và trao đổi gần đây của <?= htmlspecialchars($userProfile['FullName'] ?: $userProfile['Username'], ENT_QUOTES, 'UTF-8') ?>.</p>
+                </div>
+                <a class="kc-btn kc-btn-soft" href="/HeThongChamSocCaKoi/frontend/community/user_posts.php?u=<?= urlencode((string)$userProfile['Username']) ?>">
+                    <i class="fa-solid fa-up-right-from-square"></i> Xem dạng bảng tin
+                </a>
+            </div>
+            <?php if ($communityCurrentUser): ?>
+                <div id="community-feed" class="kc-feed-list" aria-live="polite"></div>
+                <button id="community-load-more" class="kc-btn kc-btn-soft public-community-load-more" type="button" hidden>
+                    <i class="fa-solid fa-arrow-down" aria-hidden="true"></i> Tải thêm bài viết
+                </button>
+            <?php else: ?>
+                <div class="kc-empty">
+                    <strong>Đăng nhập để xem và tương tác với bài viết cộng đồng.</strong>
+                    <p>Trang cá nhân vẫn hiển thị thông tin công khai; phần bình luận/cảm xúc cần tài khoản KoiCareS.</p>
+                    <a class="kc-btn kc-btn-primary" href="/HeThongChamSocCaKoi/frontend/auth/login_normal.php">Đăng nhập</a>
+                </div>
+            <?php endif; ?>
+        </section>
         
     </div>
 </div>
+
+<?php if ($communityCurrentUser): ?>
+    <?php
+    $currentUser = $communityCurrentUser;
+    $allowedPostTypes = $communityAllowedPostTypes;
+    include __DIR__ . '/../community/partials/community_modals.php';
+    ?>
+<?php endif; ?>
+
+<?php if ($communityCurrentUser): ?>
+<script>
+window.KCSCommunity = {
+    mode: 'profile',
+    profileUsername: <?= json_encode((string)$userProfile['Username'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
+    csrf: <?= json_encode($communityCsrf, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
+    allowedPostTypes: <?= json_encode($communityAllowedPostTypes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>,
+    currentUser: <?= json_encode([
+        'id' => (int)$communityCurrentUser['UserID'],
+        'username' => (string)$communityCurrentUser['Username'],
+        'name' => (string)($communityCurrentUser['FullName'] ?: $communityCurrentUser['Username']),
+        'role' => (string)$communityCurrentUser['Role'],
+        'avatar' => (string)$communityCurrentUser['AvatarURL'],
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>
+};
+</script>
+<script src="/HeThongChamSocCaKoi/assets/js/community/community-v2.js?v=<?= (int)@filemtime(__DIR__ . '/../../assets/js/community/community-v2.js') ?>"></script>
+<?php endif; ?>
 
 <script>
 // --- TOAST NOTIFICATION UTILITIES (Moved here for immediate global access) ---
@@ -264,7 +321,7 @@ function showToast(message, type = 'success') {
     }, 5000);
 }
 
-// Cập nhật hàm này để dùng showToast thay vì alert()
+// Sao chép liên kết hồ sơ bằng toast nội bộ.
 function copyProfileLink() {
     const url = window.location.href;
     const message = 'Đã sao chép liên kết trang cá nhân!';

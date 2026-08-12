@@ -3,8 +3,13 @@
 
 require_once '../../../../includes/db.php';
 require_once __DIR__ . '/_calculate_discount.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+require_once '../../../../includes/security/csrf.php';
 
 header('Content-Type: application/json; charset=utf-8');
+kcs_csrf_verify_request('commerce');
 
 $raw  = file_get_contents('php://input');
 $data = json_decode($raw, true);
@@ -45,6 +50,19 @@ if (!$row) {
 
 $subtotal = (float)$row['SubTotal'];
 $userID   = (int)$row['UserID'];
+$sessionUserId = (int)($_SESSION['userid'] ?? 0);
+$sessionRole = (string)($_SESSION['role'] ?? 'Customer');
+
+if ($sessionUserId <= 0) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Vui lòng đăng nhập để áp dụng voucher.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+if ($sessionUserId !== $userID && $sessionRole !== 'Admin') {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Bạn không có quyền áp voucher cho đơn hàng này.'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 $result = calculateVoucher($conn, $code, $subtotal, $orderID, $userID);
 

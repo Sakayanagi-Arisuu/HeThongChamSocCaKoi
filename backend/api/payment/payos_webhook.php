@@ -3,7 +3,7 @@ require_once '../../../includes/db.php';
 require_once __DIR__ . '/config.php';
 
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', '0');
 
 // === Luôn tạo file log ===
 $logFile = __DIR__ . '/payos_webhook_log.txt';
@@ -26,6 +26,12 @@ if (!$payload || !isset($payload['data'])) {
     http_response_code(400);
     file_put_contents($logFile, "❌ ERROR: Invalid or missing payload\n", FILE_APPEND);
     exit("Invalid payload");
+}
+
+if (empty($config['payos']['configured'])) {
+    http_response_code(503);
+    file_put_contents($logFile, "❌ ERROR: PayOS configuration is missing\n", FILE_APPEND);
+    exit("PAYMENT_GATEWAY_NOT_CONFIGURED");
 }
 
 $data      = $payload['data'];
@@ -72,7 +78,7 @@ try {
     $conn->begin_transaction();
 
     // Tìm đơn hàng tương ứng
-    $stmt = $conn->prepare("SELECT OrderID, UserID, TotalAmount FROM Orders WHERE OrderID = ?");
+    $stmt = $conn->prepare("SELECT OrderID, UserID, TotalAmount, Status, PaymentStatus FROM Orders WHERE OrderID = ? FOR UPDATE");
     $stmt->bind_param("i", $orderCode);
     $stmt->execute();
     $order = $stmt->get_result()->fetch_assoc();
@@ -101,6 +107,16 @@ try {
         $txnTimeEsc = $conn->real_escape_string($txnTime);
         $refEsc     = $conn->real_escape_string($reference);
         $userID     = (int)$order['UserID']; // Lấy UserID từ đơn hàng
+        $oldStatus  = (string)($order['Status'] ?? 'Pending');
+        $oldPaymentStatus = strtoupper((string)($order['PaymentStatus'] ?? 'PENDING'));
+
+        if ($oldPaymentStatus === 'PAID') {
+            $conn->commit();
+            file_put_contents($logFile, "Payment already PAID for OrderID={$orderCode}; idempotent OK\n", FILE_APPEND);
+            http_response_code(200);
+            echo "OK";
+            exit;
+        }
 
         // 1. Update bảng Payment
         $conn->query("
@@ -122,26 +138,64 @@ try {
 
         // 3. Trừ tồn kho (Stock)
         $conn->query("
+            UPDATE ProductVariant pv
+            JOIN OrderDetail od ON pv.VariantID = od.VariantID
+            SET pv.Stock = GREATEST(pv.Stock - od.Quantity, 0)
+            WHERE od.OrderID = {$orderCode}
+              AND od.VariantID IS NOT NULL
+        ");
+
+        $conn->query("
             UPDATE Product p 
             JOIN OrderDetail od ON p.ProductID = od.ProductID
             SET p.Stock = GREATEST(p.Stock - od.Quantity, 0)
             WHERE od.OrderID = {$orderCode}
         ");
         
-        // 4. [MỚI] Xóa giỏ hàng của User sau khi thanh toán thành công
+        // 4. Xóa đúng các dòng giỏ thuộc đơn vừa thanh toán, không xóa toàn bộ giỏ.
         if ($userID > 0) {
-            $conn->query("DELETE FROM Cart WHERE UserID = {$userID}");
-            file_put_contents($logFile, "☑ Cart deleted for UserID={$userID}\n", FILE_APPEND);
+            $deleteCart = $conn->prepare("
+                DELETE c
+                FROM Cart c
+                INNER JOIN OrderDetail od
+                    ON od.ProductID = c.ProductID
+                   AND od.VariantID <=> c.VariantID
+                WHERE c.UserID = ? AND od.OrderID = ?
+            ");
+            $deleteCart->bind_param("ii", $userID, $orderCode);
+            $deleteCart->execute();
+            file_put_contents($logFile, "☑ Paid order cart rows deleted for UserID={$userID}, OrderID={$orderCode}, rows={$deleteCart->affected_rows}\n", FILE_APPEND);
+        }
+
+        if ($oldStatus !== 'Processing') {
+            $note = 'Thanh toán PayOS/VietQR thành công';
+            $hist = $conn->prepare("
+                INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID)
+                VALUES (?, ?, 'Processing', ?, ?)
+            ");
+            $hist->bind_param("issi", $orderCode, $oldStatus, $note, $userID);
+            $hist->execute();
         }
 
         $conn->commit();
-        file_put_contents($logFile, "✅ Payment SUCCESS and Cart Deleted for OrderID={$orderCode}\n", FILE_APPEND);
+        file_put_contents($logFile, "✅ Payment SUCCESS for OrderID={$orderCode}\n", FILE_APPEND);
         http_response_code(200);
         echo "OK";
 
     } else {
         // ❌ THANH TOÁN THẤT BẠI / HUỶ
         $refEsc = $conn->real_escape_string($reference);
+        $oldStatus = (string)($order['Status'] ?? 'Pending');
+        $oldPaymentStatus = strtoupper((string)($order['PaymentStatus'] ?? 'PENDING'));
+        $userID = (int)$order['UserID'];
+
+        if ($oldPaymentStatus === 'PAID') {
+            $conn->commit();
+            file_put_contents($logFile, "Ignored failed webhook for already PAID OrderID={$orderCode}\n", FILE_APPEND);
+            http_response_code(200);
+            echo "IGNORED_ALREADY_PAID";
+            exit;
+        }
 
         // 1. Update bảng Payment
         $conn->query("
@@ -160,6 +214,16 @@ try {
             WHERE OrderID = {$orderCode}
         ");
 
+        if ($oldStatus !== 'Cancelled') {
+            $note = 'Thanh toán PayOS/VietQR bị hủy hoặc thất bại';
+            $hist = $conn->prepare("
+                INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID)
+                VALUES (?, ?, 'Cancelled', ?, ?)
+            ");
+            $hist->bind_param("issi", $orderCode, $oldStatus, $note, $userID);
+            $hist->execute();
+        }
+
         $conn->commit();
         file_put_contents($logFile, "❌ Payment CANCELLED for OrderID={$orderCode}\n", FILE_APPEND);
         http_response_code(200);
@@ -170,5 +234,5 @@ try {
     $conn->rollback();
     file_put_contents($logFile, "❌ Exception: " . $e->getMessage() . "\n", FILE_APPEND);
     http_response_code(500);
-    echo "ERROR: " . $e->getMessage();
+    echo "ERROR";
 }

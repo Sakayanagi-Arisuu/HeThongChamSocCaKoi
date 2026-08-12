@@ -58,6 +58,20 @@ CREATE TABLE Users (
     INDEX idx_user_isdeleted (IsDeleted)
 );
 
+CREATE TABLE SystemNotifications (
+    NotiID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    Type ENUM('danger','warning','success','info') DEFAULT 'info',
+    Title VARCHAR(100) NOT NULL,
+    Message TEXT NULL,
+    Link VARCHAR(255) NULL,
+    IsRead TINYINT(1) DEFAULT 0,
+    CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+    ReadAt DATETIME NULL,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    INDEX idx_system_notifications_user_read (UserID, IsRead, CreatedAt)
+);
+
 CREATE TABLE LoginAttempts (
     AttemptID INT AUTO_INCREMENT PRIMARY KEY,
     IPAddress VARCHAR(45) NOT NULL,
@@ -164,6 +178,25 @@ CREATE TABLE Product (
     INDEX (ShopID)
 );
 
+CREATE TABLE ProductVariant (
+    VariantID INT AUTO_INCREMENT PRIMARY KEY,
+    ProductID INT NOT NULL,
+    SKU VARCHAR(100) NULL,
+    VariantName VARCHAR(255) NOT NULL,
+    AttributesJson JSON NULL,
+    Price DECIMAL(15,2) NOT NULL,
+    Stock INT NOT NULL DEFAULT 0,
+    ImageURL VARCHAR(500) NULL,
+    IsDefault TINYINT(1) NOT NULL DEFAULT 0,
+    Status VARCHAR(30) NOT NULL DEFAULT 'active',
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt DATETIME NULL,
+    FOREIGN KEY (ProductID) REFERENCES Product(ProductID) ON DELETE CASCADE,
+    INDEX idx_product_variant_product (ProductID),
+    INDEX idx_product_variant_status (Status),
+    UNIQUE KEY uniq_product_variant_sku (ProductID, SKU)
+);
+
 CREATE TABLE ProductImage (
     ProductImageID INT AUTO_INCREMENT PRIMARY KEY,
     ProductID INT NOT NULL,
@@ -180,8 +213,14 @@ CREATE TABLE ProductReview (
     ReviewID INT AUTO_INCREMENT PRIMARY KEY,
     ProductID INT NOT NULL,
     UserID INT NOT NULL,
+    OrderID INT NULL,
+    OrderDetailID INT NULL,
     Rating TINYINT NOT NULL, -- 1–5
     Comment TEXT NULL,
+    ShopReply TEXT NULL,
+    ShopReplyAt DATETIME NULL,
+    ShopReplyByUserID INT NULL,
+    IsVerifiedPurchase TINYINT(1) NOT NULL DEFAULT 1,
     Status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'approved',
     CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UpdatedAt DATETIME DEFAULT NULL,
@@ -189,7 +228,23 @@ CREATE TABLE ProductReview (
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
     CONSTRAINT uniq_product_user_review UNIQUE (ProductID, UserID),
     INDEX (ProductID),
-    INDEX (Status)
+    INDEX (Status),
+    INDEX (Rating),
+    INDEX idx_product_review_shop_reply_user (ShopReplyByUserID)
+);
+
+CREATE TABLE ProductReviewImage (
+    ReviewImageID INT AUTO_INCREMENT PRIMARY KEY,
+    ReviewID INT NOT NULL,
+    ImageURL VARCHAR(500) NOT NULL,
+    MediaType ENUM('image','video') NOT NULL DEFAULT 'image',
+    OriginalName VARCHAR(255) NULL,
+    FileSize INT NULL,
+    SortOrder INT NOT NULL DEFAULT 0,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (ReviewID) REFERENCES ProductReview(ReviewID) ON DELETE CASCADE,
+    INDEX idx_review_image_review (ReviewID),
+    INDEX idx_review_media_type (MediaType)
 );
 
 CREATE TABLE Wishlist (
@@ -205,11 +260,14 @@ CREATE TABLE Cart (
     CartID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,
     ProductID INT NOT NULL,
+    VariantID INT NULL,
     Quantity INT DEFAULT 1,
     AddedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
     FOREIGN KEY (ProductID) REFERENCES Product(ProductID) ON DELETE CASCADE,
-    INDEX (UserID)
+    FOREIGN KEY (VariantID) REFERENCES ProductVariant(VariantID) ON DELETE SET NULL,
+    INDEX (UserID),
+    INDEX idx_cart_variant (VariantID)
 );
 
 CREATE TABLE Voucher (
@@ -239,6 +297,17 @@ CREATE TABLE Voucher (
     INDEX (StartDate, EndDate)
 );
 
+CREATE TABLE SavedVoucher (
+    SavedVoucherID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    VoucherID INT NOT NULL,
+    SavedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uniq_saved_voucher_user UNIQUE (UserID, VoucherID),
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (VoucherID) REFERENCES Voucher(VoucherID) ON DELETE CASCADE,
+    INDEX idx_saved_voucher_user_date (UserID, SavedAt)
+);
+
 CREATE TABLE Orders (
     OrderID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,
@@ -258,7 +327,7 @@ CREATE TABLE Orders (
     
     -- [Trạng thái]
     Status VARCHAR(50) DEFAULT 'Pending',
-    PaymentMethod ENUM('vnpay','vietqr') NULL,
+    PaymentMethod ENUM('vnpay','vietqr','koipay','free') NULL,
     PaymentStatus ENUM('PENDING','PAID','FAILED','CANCELLED') DEFAULT 'PENDING',
     
     -- [Vận chuyển]
@@ -287,11 +356,58 @@ CREATE TABLE OrderDetail (
     OrderDetailID INT AUTO_INCREMENT PRIMARY KEY,
     OrderID INT NOT NULL,
     ProductID INT NOT NULL,
+    VariantID INT NULL,
     Quantity INT NOT NULL,
     UnitPrice DECIMAL(10,2) NOT NULL,
+    VariantNameSnapshot VARCHAR(255) NULL,
+    VariantAttributesSnapshot TEXT NULL,
+    SkuSnapshot VARCHAR(100) NULL,
     FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE CASCADE,
     FOREIGN KEY (ProductID) REFERENCES Product(ProductID),
-    INDEX (OrderID)
+    FOREIGN KEY (VariantID) REFERENCES ProductVariant(VariantID) ON DELETE SET NULL,
+    INDEX (OrderID),
+    INDEX idx_order_detail_variant (VariantID)
+);
+
+CREATE TABLE ShopReview (
+    ShopReviewID INT AUTO_INCREMENT PRIMARY KEY,
+    ShopID INT NOT NULL,
+    UserID INT NOT NULL,
+    OrderID INT NOT NULL,
+    ServiceRating TINYINT NOT NULL,
+    ShippingRating TINYINT NOT NULL,
+    PackingRating TINYINT NOT NULL,
+    Comment TEXT NULL,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt DATETIME NULL,
+    Status ENUM('approved','hidden') NOT NULL DEFAULT 'approved',
+    FOREIGN KEY (ShopID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE CASCADE,
+    CONSTRAINT uniq_shop_review_order UNIQUE (ShopID, UserID, OrderID),
+    INDEX idx_shop_review_shop (ShopID),
+    INDEX idx_shop_review_status (Status)
+);
+
+CREATE TABLE ReviewReward (
+    RewardID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    OrderID INT NOT NULL,
+    OrderDetailID INT NULL,
+    ProductReviewID INT NULL,
+    ShopReviewID INT NULL,
+    RewardType VARCHAR(40) NOT NULL,
+    RewardKey VARCHAR(120) NOT NULL,
+    Coins INT NOT NULL DEFAULT 0,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_review_reward_user_key (UserID, RewardKey),
+    INDEX idx_review_reward_user_order (UserID, OrderID),
+    INDEX idx_review_reward_type (RewardType),
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE CASCADE,
+    FOREIGN KEY (OrderDetailID) REFERENCES OrderDetail(OrderDetailID) ON DELETE SET NULL,
+    FOREIGN KEY (ProductReviewID) REFERENCES ProductReview(ReviewID) ON DELETE SET NULL,
+    FOREIGN KEY (ShopReviewID) REFERENCES ShopReview(ShopReviewID) ON DELETE SET NULL
 );
 
 CREATE TABLE OrderVoucher (
@@ -319,6 +435,29 @@ CREATE TABLE OrderStatusHistory (
     INDEX (OrderID)
 );
 
+CREATE TABLE OrderTrackingEvent (
+    TrackingEventID INT AUTO_INCREMENT PRIMARY KEY,
+    OrderID INT NOT NULL,
+    EventType VARCHAR(50) NOT NULL DEFAULT 'general',
+    StatusCode VARCHAR(50) NULL,
+    Title VARCHAR(255) NOT NULL,
+    Description TEXT NULL,
+    LocationName VARCHAR(255) NULL,
+    Latitude DECIMAL(10,7) NULL,
+    Longitude DECIMAL(10,7) NULL,
+    EvidenceURL VARCHAR(500) NULL,
+    WaterTempC DECIMAL(5,2) NULL,
+    OxygenNote VARCHAR(255) NULL,
+    HandlerName VARCHAR(255) NULL,
+    EventTime DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CreatedByUserID INT NULL,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (OrderID) REFERENCES Orders(OrderID) ON DELETE CASCADE,
+    FOREIGN KEY (CreatedByUserID) REFERENCES Users(UserID) ON DELETE SET NULL,
+    INDEX idx_tracking_order_time (OrderID, EventTime),
+    INDEX idx_tracking_type (EventType)
+);
+
 CREATE TABLE Payment (
     PaymentID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,
@@ -326,7 +465,7 @@ CREATE TABLE Payment (
     PaymentDate DATETIME DEFAULT CURRENT_TIMESTAMP,
     PaidAt DATETIME NULL,
     PaymentMethod VARCHAR(50) DEFAULT NULL,
-    Provider ENUM('vnpay','vietqr') DEFAULT 'vnpay',
+    Provider ENUM('vnpay','vietqr','koipay','free') DEFAULT 'vnpay',
     PaymentStatus VARCHAR(50) DEFAULT 'Pending',
     Amount DECIMAL(10,2) DEFAULT NULL,
     GatewayTxnId VARCHAR(100) DEFAULT NULL,
@@ -344,7 +483,7 @@ CREATE TABLE ShopTransactions (
     TransactionID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,
     OrderID INT DEFAULT NULL,
-    Type ENUM('income', 'fee', 'withdraw', 'refund') NOT NULL,
+    Type ENUM('income', 'fee', 'withdraw', 'refund', 'reserve') NOT NULL,
     Amount DECIMAL(15,2) NOT NULL,
     Description VARCHAR(255),
     CreatedAt DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -648,8 +787,11 @@ CREATE TABLE FeedingInsight (
 CREATE TABLE CommunityPost (
     PostID INT AUTO_INCREMENT PRIMARY KEY,
     UserID INT NOT NULL,
+    Title VARCHAR(180) NULL,
     Content TEXT NOT NULL,
     Privacy ENUM('public','followers','private') NOT NULL DEFAULT 'public',
+    PostType ENUM('discussion','question','shop_update','announcement') NOT NULL DEFAULT 'discussion',
+    LinkURL VARCHAR(500) NULL,
     Status ENUM('active','hidden','deleted') NOT NULL DEFAULT 'active',
     OriginalPostID INT DEFAULT NULL, 
     CommentCount INT NOT NULL DEFAULT 0,
@@ -999,6 +1141,29 @@ CREATE TABLE Attachments (
     FOREIGN KEY (MessageID) REFERENCES Messages(MessageID) ON DELETE CASCADE
 );
 
+CREATE TABLE ShopChatSettings (
+    ShopID INT NOT NULL PRIMARY KEY,
+    AutoReplyEnabled TINYINT(1) NOT NULL DEFAULT 1,
+    GreetingMessage VARCHAR(500) NULL,
+    QuickRepliesJson LONGTEXT NULL CHECK (QuickRepliesJson IS NULL OR JSON_VALID(QuickRepliesJson)),
+    StockTemplate VARCHAR(500) NULL,
+    ShippingTemplate VARCHAR(500) NULL,
+    PromoTemplate VARCHAR(500) NULL,
+    CreatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (ShopID) REFERENCES Users(UserID) ON DELETE CASCADE
+);
+
+CREATE TABLE ChatTypingStatus (
+    ConversationID INT NOT NULL,
+    UserID INT NOT NULL,
+    UpdatedAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (ConversationID, UserID),
+    FOREIGN KEY (ConversationID) REFERENCES Conversations(ConversationID) ON DELETE CASCADE,
+    FOREIGN KEY (UserID) REFERENCES Users(UserID) ON DELETE CASCADE,
+    INDEX idx_chat_typing_active (ConversationID, UpdatedAt)
+);
+
 -- =======================================================================================
 -- 8. CÁC TÍNH NĂNG KHÁC (TIN TỨC, AI)
 -- =======================================================================================
@@ -1147,7 +1312,7 @@ END$$
 DELIMITER ;
 
 -- 3. TRIGGER: Cập nhật WaterParameter (Salt) sau khi hoàn thành bước SaltDoseStep
-DROP TRIGGER IF EXISTS after_salt_step_update$$
+DROP TRIGGER IF EXISTS after_salt_step_update;
 DELIMITER $$
 CREATE TRIGGER after_salt_step_update
 AFTER UPDATE ON SaltDoseStep

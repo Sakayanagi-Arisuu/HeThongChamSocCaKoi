@@ -1,105 +1,154 @@
 <?php
-/**
- * Script: Tự động hủy đơn hàng trạng thái 'Pending' hoặc 'Processing' quá hạn
- * Chức năng: Hoàn tiền vào ví User (nếu đã thanh toán) + Hủy đơn + Ghi log lịch sử
- * Phạm vi: Toàn bộ hệ thống (tất cả khách hàng)
- */
-
 require_once '../../../includes/db.php';
-header('Content-Type: application/json');
+session_start();
+header('Content-Type: application/json; charset=utf-8');
 
-// --- ĐẢM BẢO ĐỒNG BỘ MÚI GIỜ VỚI DATABASE SCHEMA (+07:00) ---
-$conn->query("SET time_zone = '+07:00'");
+if (empty($_SESSION['userid']) || ($_SESSION['role'] ?? '') !== 'Admin') {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Khong co quyen truy cap.']);
+    exit;
+}
 
-// ID của hệ thống để ghi log (thường là 1 - Admin)
-$systemUserId = 1; 
-$daysThreshold = 3;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'error' => 'Vui long dung thao tac POST de huy don qua han.']);
+    exit;
+}
+
+$adminId = (int)$_SESSION['userid'];
+$hoursThreshold = 24;
+$cutoff = (new DateTimeImmutable("-{$hoursThreshold} hours"))->format('Y-m-d H:i:s');
+$candidateStatuses = ['Pending', 'Paid'];
+$candidatePaymentStatuses = ['PENDING', 'FAILED'];
 
 try {
-    // Lấy thông tin Debug để kiểm tra lệch múi giờ
-    $debugQuery = $conn->query("SELECT NOW() as db_now, DATE_SUB(NOW(), INTERVAL $daysThreshold DAY) as cutoff_date");
-    $debugInfo = $debugQuery->fetch_assoc();
+    $candidateStmt = $conn->prepare("
+        SELECT OrderID
+        FROM Orders
+        WHERE Status IN ('Pending', 'Paid')
+          AND PaymentStatus IN ('PENDING', 'FAILED')
+          AND OrderDate < ?
+        ORDER BY OrderID ASC
+    ");
+    $candidateStmt->bind_param('s', $cutoff);
+    $candidateStmt->execute();
+    $candidateResult = $candidateStmt->get_result();
 
-    // 1. Tìm các đơn hàng thỏa mãn điều kiện TRÊN TOÀN HỆ THỐNG
-    // Lưu ý: Cột OrderDate trong Schema là DATETIME DEFAULT CURRENT_TIMESTAMP
-    $sql = "SELECT OrderID, UserID, TotalAmount, PaymentStatus, Status, ShippingNote 
-            FROM Orders 
-            WHERE Status IN ('Pending', 'Processing') 
-            AND OrderDate < ?"; // Sử dụng tham số ngày để an toàn
-    
-    $stmt = $conn->prepare($sql);
-    $stmt->bind_param("s", $debugInfo['cutoff_date']);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    
-    $processedCount = 0;
-    $details = [];
+    $orderIds = [];
+    while ($row = $candidateResult->fetch_assoc()) {
+        $orderIds[] = (int)$row['OrderID'];
+    }
+    $candidateStmt->close();
+
+    $processed = [];
+    $skipped = [];
     $errors = [];
 
-    while ($order = $result->fetch_assoc()) {
-        $orderId = $order['OrderID'];
-        $userId = $order['UserID'];
-        $amount = $order['TotalAmount'];
-        $oldStatus = $order['Status'];
-
-        // Bắt đầu giao dịch cho từng đơn hàng
+    foreach ($orderIds as $orderId) {
         $conn->begin_transaction();
 
         try {
-            $refunded = false;
-            // A. XỬ LÝ HOÀN TIỀN (Chỉ khi trạng thái thanh toán là PAID)
-            // Lưu ý: Trong ENUM của bạn là 'PAID' (viết hoa)
-            if (strtoupper($order['PaymentStatus']) === 'PAID') {
-                $updateBalance = $conn->prepare("UPDATE Users SET AccountBalance = AccountBalance + ? WHERE UserID = ?");
-                $updateBalance->bind_param("di", $amount, $userId);
-                $updateBalance->execute();
+            $orderStmt = $conn->prepare("
+                SELECT OrderID, UserID, Status, PaymentStatus, ShippingNote
+                FROM Orders
+                WHERE OrderID = ?
+                  AND Status IN ('Pending', 'Paid')
+                  AND PaymentStatus IN ('PENDING', 'FAILED')
+                  AND OrderDate < ?
+                FOR UPDATE
+            ");
+            $orderStmt->bind_param('is', $orderId, $cutoff);
+            $orderStmt->execute();
+            $order = $orderStmt->get_result()->fetch_assoc();
+            $orderStmt->close();
 
-                $desc = "Hoàn tiền tự động cho đơn hàng #$orderId (Quá hạn xử lý - Trạng thái gốc: $oldStatus)";
-                $logTrans = $conn->prepare("INSERT INTO CustomerTransactions (UserID, OrderID, Type, Amount, Description) VALUES (?, ?, 'refund', ?, ?)");
-                $logTrans->bind_param("iids", $userId, $orderId, $amount, $desc);
-                $logTrans->execute();
-                $refunded = true;
+            if (!$order) {
+                $conn->rollback();
+                $skipped[] = "Don #{$orderId}: khong con du dieu kien huy.";
+                continue;
             }
 
-            // B. CẬP NHẬT TRẠNG THÁI ĐƠN HÀNG
-            $newNote = trim(($order['ShippingNote'] ?? "") . " [Hệ thống tự động hủy đơn $oldStatus sau $daysThreshold ngày]");
-            $updateOrder = $conn->prepare("UPDATE Orders SET Status = 'Cancelled', ShippingNote = ? WHERE OrderID = ?");
-            $updateOrder->bind_param("si", $newNote, $orderId);
-            $updateOrder->execute();
+            $oldStatus = $order['Status'];
+            $oldPaymentStatus = $order['PaymentStatus'];
+            $noteSuffix = "[He thong huy don chua thanh toan qua {$hoursThreshold} gio]";
+            $shippingNote = trim((string)($order['ShippingNote'] ?? ''));
+            $shippingNote = trim($shippingNote . ' ' . $noteSuffix);
 
-            // C. GHI LỊCH SỬ TRẠNG THÁI (OrderStatusHistory)
-            $historyNote = "Tự động hủy đơn hàng đang ở trạng thái '$oldStatus' quá $daysThreshold ngày.";
-            $logHistory = $conn->prepare("INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID) VALUES (?, ?, 'Cancelled', ?, ?)");
-            $logHistory->bind_param("issi", $orderId, $oldStatus, $historyNote, $systemUserId);
-            $logHistory->execute();
+            $updateOrder = $conn->prepare("
+                UPDATE Orders
+                SET Status = 'Cancelled',
+                    PaymentStatus = 'CANCELLED',
+                    ShippingNote = ?
+                WHERE OrderID = ?
+            ");
+            $updateOrder->bind_param('si', $shippingNote, $orderId);
+            $updateOrder->execute();
+            $updateOrder->close();
+
+            $updatePayment = $conn->prepare("
+                UPDATE Payment
+                SET PaymentStatus = 'CANCELLED'
+                WHERE OrderID = ?
+                  AND UPPER(PaymentStatus) IN ('PENDING', 'FAILED', 'CANCELLED', 'CANCELED')
+            ");
+            if ($updatePayment) {
+                $updatePayment->bind_param('i', $orderId);
+                $updatePayment->execute();
+                $updatePayment->close();
+            }
+
+            $historyNote = "Tu dong huy don chua thanh toan qua {$hoursThreshold} gio. PaymentStatus cu: {$oldPaymentStatus}.";
+            $historyStmt = $conn->prepare("
+                INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID)
+                VALUES (?, ?, 'Cancelled', ?, ?)
+            ");
+            $historyStmt->bind_param('issi', $orderId, $oldStatus, $historyNote, $adminId);
+            $historyStmt->execute();
+            $historyStmt->close();
+
+            $notiStmt = $conn->prepare("
+                INSERT INTO SystemNotifications (UserID, Type, Title, Message, Link, IsRead, CreatedAt)
+                VALUES (?, 'warning', ?, ?, ?, 0, NOW())
+            ");
+            if ($notiStmt) {
+                $customerId = (int)$order['UserID'];
+                $title = "Don hang #{$orderId} da bi huy";
+                $message = "Don hang #{$orderId} da bi huy vi chua thanh toan trong {$hoursThreshold} gio.";
+                $link = "/HeThongChamSocCaKoi/frontend/customer/shopping/order_detail.php?id={$orderId}";
+                $notiStmt->bind_param('isss', $customerId, $title, $message, $link);
+                $notiStmt->execute();
+                $notiStmt->close();
+            }
 
             $conn->commit();
-            $processedCount++;
-            $details[] = "Đơn #$orderId ($oldStatus) -> Cancelled" . ($refunded ? " (Đã hoàn tiền)" : "");
-        } catch (Exception $e) {
+            $processed[] = [
+                'order_id' => $orderId,
+                'old_status' => $oldStatus,
+                'old_payment_status' => $oldPaymentStatus,
+            ];
+        } catch (Throwable $e) {
             $conn->rollback();
-            $errors[] = "Lỗi đơn #$orderId: " . $e->getMessage();
+            $errors[] = "Don #{$orderId}: " . $e->getMessage();
         }
     }
 
     echo json_encode([
         'success' => true,
-        'message' => "Đã xử lý xong $processedCount đơn hàng.",
-        'debug' => [
-            'current_db_time' => $debugInfo['db_now'],
-            'cutoff_time_used' => $debugInfo['cutoff_date'],
-            'threshold_days' => $daysThreshold
+        'message' => 'Da xu ly ' . count($processed) . ' don chua thanh toan qua han.',
+        'cutoff' => $cutoff,
+        'policy' => [
+            'hours_threshold' => $hoursThreshold,
+            'statuses' => $candidateStatuses,
+            'payment_statuses' => $candidatePaymentStatuses,
+            'note' => 'Khong huy don da thanh toan hoac don dang xu ly hop le.',
         ],
-        'processed_count' => $processedCount,
-        'details' => $details,
-        'errors' => $errors
+        'processed_count' => count($processed),
+        'processed' => $processed,
+        'skipped' => $skipped,
+        'errors' => $errors,
     ]);
-
-} catch (Exception $e) {
+} catch (Throwable $e) {
     http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'error' => $e->getMessage()
-    ]);
+    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
 }
 ?>

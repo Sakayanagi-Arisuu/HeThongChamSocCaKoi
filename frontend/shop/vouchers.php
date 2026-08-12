@@ -20,8 +20,6 @@ $userId = (int)($_SESSION['userid'] ?? $_SESSION['user_id'] ?? 0);
 <link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/vouchers.css">
 <!-- Load Phosphor Icons -->
 <script src="https://unpkg.com/@phosphor-icons/web"></script>
-<!-- Đảm bảo font Inter được load -->
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 
 <div class="page-container">

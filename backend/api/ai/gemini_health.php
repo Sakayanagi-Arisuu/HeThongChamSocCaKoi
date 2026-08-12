@@ -9,6 +9,8 @@ header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 
+require_once __DIR__ . '/../../../includes/gemini_config.php';
+
 // Handle preflight request
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
@@ -29,14 +31,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
  * 👉 ĐÂY LÀ NƠI BRO DÁN API KEY
  * Tuyệt đối không public key — chỉ để local thôi
  */
-$geminiApiKey = "AIzaSyBzId8kJnNWz8B2zIRgJbqjhy5F4aYr-3I";
+$geminiApiKey = kcs_gemini_api_key();
 
 if (empty($geminiApiKey)) {
-    http_response_code(500);
     echo json_encode([
         'success' => false,
-        'error' => 'Gemini API key not configured'
-    ]);
+        'error' => 'Chưa cấu hình GEMINI_API_KEY. Hãy đặt biến môi trường này rồi khởi động lại Apache/XAMPP.'
+    ], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -182,7 +183,7 @@ try {
 /** Call Gemini API */
 function callGeminiAPI($apiKey, $promptText)
 {
-    $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}";
+    $url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' . rawurlencode((string)$apiKey);
 
     $payload = [
         "contents" => [

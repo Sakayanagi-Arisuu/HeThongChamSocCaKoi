@@ -3,6 +3,8 @@
 header('Content-Type: application/json; charset=utf-8');
 session_start();
 require_once '../../../../includes/db.php';
+require_once '../../../../includes/security/csrf.php';
+kcs_csrf_verify_request('commerce');
 
 function json_response($arr, $code = 200) {
     http_response_code($code);

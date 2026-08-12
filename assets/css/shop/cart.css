@@ -1,11 +1,9 @@
 /* D:\Xampp\htdocs\HeThongChamSocCaKoi\assets\css\shop\cart.css */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-
 .cart-page {
 max-width: 1200px;
 margin: 20px auto 40px;
 padding: 0 16px;
-font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+font-family: Outfit, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 .cart-page-inner {
@@ -40,7 +38,7 @@ padding: 16px;
 /* Header row */
 .cart-header-row {
 display: grid;
-grid-template-columns: 2.8fr 1fr 1fr 1fr 0.7fr;
+grid-template-columns: 44px 2.8fr 1fr 1fr 1fr 0.8fr;
 font-size: 13px;
 text-transform: uppercase;
 color: #64748b;
@@ -61,10 +59,31 @@ text-align: left;
 text-align: center;
 }
 
+.cart-header-row .ch-select,
+.ci-select {
+text-align: center;
+display: flex;
+align-items: center;
+justify-content: center;
+}
+
+.cart-select,
+#cart-select-all {
+width: 18px;
+height: 18px;
+accent-color: #0ea5e9;
+cursor: pointer;
+}
+
+.cart-select:disabled {
+cursor: not-allowed;
+opacity: 0.4;
+}
+
 /* Item row */
 .cart-item-row {
 display: grid;
-grid-template-columns: 2.8fr 1fr 1fr 1fr 0.7fr;
+grid-template-columns: 44px 2.8fr 1fr 1fr 1fr 0.8fr;
 align-items: center;
 padding: 12px 8px;
 border-bottom: 1px solid #f1f5f9;
@@ -116,6 +135,13 @@ margin-bottom: 4px;
 
 .ci-name:hover {
 color: #0ea5e9;
+}
+
+.ci-variant {
+margin-top: 3px;
+font-size: 12px;
+color: #475569;
+line-height: 1.4;
 }
 
 .ci-meta {
@@ -306,6 +332,33 @@ transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
 opacity: 0.95;
 transform: translateY(-2px);
 box-shadow: 0 12px 25px rgba(14, 165, 233, 0.5);
+}
+
+.checkout-btn:disabled,
+.bulk-delete-btn:disabled {
+opacity: 0.55;
+cursor: not-allowed;
+transform: none;
+box-shadow: none;
+}
+
+.bulk-delete-btn {
+width: 100%;
+margin-top: 10px;
+border-radius: 12px;
+border: 1px solid #fecaca;
+padding: 10px 14px;
+font-weight: 700;
+font-size: 14px;
+cursor: pointer;
+background: #fff1f2;
+color: #be123c;
+transition: background 0.15s ease, color 0.15s ease;
+}
+
+.bulk-delete-btn:hover:not(:disabled) {
+background: #e11d48;
+color: #fff;
 }
 
 /* Empty cart */
@@ -527,7 +580,7 @@ flex: 1 1 auto;
 @media (max-width: 768px) {
 .cart-item-row,
 .cart-header-row {
-grid-template-columns: 2.5fr 1fr 1fr 0.8fr;
+grid-template-columns: 38px 2.5fr 1fr 1fr 0.8fr;
 }
 .cart-header-row .ch-price,
 .ci-price {
@@ -538,7 +591,7 @@ display: none;
 @media (max-width: 640px) {
 .cart-item-row,
 .cart-header-row {
-grid-template-columns: 3fr 1fr;
+grid-template-columns: 36px 3fr 1fr;
 }
 
 .cart-header-row .ch-subtotal,

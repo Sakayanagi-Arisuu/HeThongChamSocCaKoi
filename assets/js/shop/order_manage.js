@@ -1,71 +1,165 @@
-// D:\Xampp\htdocs\HeThongChamSocCaKoi\assets\js\shop\order_manage.js
-
-/* =========================================
-   CẤU HÌNH & STATE
-   ========================================= */
-
 const TABS = {
-    'Pending': 'Chờ xác nhận',
-    'Processing': 'Chuẩn bị hàng',
-    'Shipped': 'Đang vận chuyển',
-    'Completed': 'Hoàn thành',
-    'Dispute': 'Đang khiếu nại',
-    'AdminReview': 'Chờ Admin xử lý',
-    'Refunded': 'Đã hoàn tiền',
-    'Cancelled': 'Đã hủy'
+    Pending: 'Chờ xác nhận',
+    Processing: 'Chuẩn bị hàng',
+    Shipped: 'Đang vận chuyển',
+    Delivered: 'Đã giao / Chờ khách xác nhận',
+    Completed: 'Hoàn thành',
+    Dispute: 'Đang khiếu nại',
+    AdminReview: 'Chờ Admin xử lý',
+    Refunded: 'Đã hoàn tiền',
+    Cancelled: 'Đã hủy'
 };
 
-let currentTab = 'Pending';
+const STATUS_META = {
+    Pending: ['clock-3', 'blue'],
+    Processing: ['package-search', 'indigo'],
+    Shipped: ['truck', 'cyan'],
+    Delivered: ['package-check', 'emerald'],
+    Completed: ['circle-check', 'emerald'],
+    Dispute: ['badge-alert', 'rose'],
+    AdminReview: ['scale', 'amber'],
+    Refunded: ['wallet-cards', 'slate'],
+    Cancelled: ['circle-x', 'slate']
+};
+
+let currentTab = window.KCS_ORDER_INITIAL_TAB || 'Pending';
 let currentDisputeOrder = null;
 let cancelOrderId = 0;
-let ordersData = []; // Lưu trữ dữ liệu đơn hàng đã tải cho tab hiện tại
-let globalStats = {}; // Lưu trữ các chỉ số tổng quan hệ thống (Pending, Shipped, Revenue)
+let cancelOrderPaid = false;
+let ordersData = [];
+let globalStats = {};
+let selectedOrderIds = new Set();
 
-/* =========================================
-   HELPER FUNCTIONS (TOAST & FORMAT)
-   ========================================= */
+function icon(name, cls = 'w-4 h-4') {
+    return `<i data-lucide="${name}" class="${cls}"></i>`;
+}
 
-function toast(message, type = 'success') {
+function hydrateIcons() {
+    if (window.lucide) window.lucide.createIcons();
+}
+
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    }[char]));
+}
+
+function escapeAttr(value) {
+    return escapeHtml(value).replace(/`/g, '&#096;');
+}
+
+function formatPrice(value) {
+    const amount = Number(value || 0);
+    return new Intl.NumberFormat('vi-VN').format(amount) + ' đ';
+}
+
+function formatDate(value) {
+    if (!value) return '--';
+    const date = new Date(String(value).replace(' ', 'T'));
+    if (Number.isNaN(date.getTime())) return escapeHtml(value);
+    return date.toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+}
+
+function toast(message, type = 'success', detail = '') {
     const container = document.getElementById('toast-container');
-    if (!container) return; // Kiểm tra an toàn
-
-    const colors = {
-        success: 'border-l-4 border-emerald-500 text-emerald-800',
-        error: 'border-l-4 border-rose-500 text-rose-800',
-        info: 'border-l-4 border-sky-500 text-sky-800'
-    };
-    const icons = {
-        success: 'check-circle',
-        error: 'x-circle',
-        info: 'info'
-    };
+    if (!container) return;
 
     const item = document.createElement('div');
-    item.className = `toast-item flex items-center gap-3 ${colors[type]}`;
+    const styles = {
+        success: ['#dcfce7', '#15803d', 'check-circle-2'],
+        error: ['#ffe4e6', '#be123c', 'circle-alert'],
+        info: ['#e0f2fe', '#0369a1', 'info'],
+        warning: ['#ffedd5', '#c2410c', 'triangle-alert']
+    };
+    const [bg, fg, iconName] = styles[type] || styles.info;
+    item.style.cssText = `
+        display:flex; gap:10px; align-items:flex-start; padding:13px 14px;
+        border-radius:14px; border:1px solid rgba(15,23,42,.08);
+        background:${bg}; color:${fg}; box-shadow:0 16px 34px rgba(15,23,42,.14);
+        font-weight:850; line-height:1.35;
+    `;
     item.innerHTML = `
-        <i data-lucide="${icons[type]}" class="w-5 h-5"></i>
-        <span class="text-sm font-semibold">${message}</span>
+        ${icon(iconName, 'w-5 h-5')}
+        <span>
+            <span style="display:block">${escapeHtml(message)}</span>
+            ${detail ? `<small style="display:block;margin-top:3px;font-weight:650;color:rgba(15,23,42,.68)">${escapeHtml(detail)}</small>` : ''}
+        </span>
     `;
     container.appendChild(item);
-    if(window.lucide) window.lucide.createIcons();
+    hydrateIcons();
+    setTimeout(() => item.remove(), 4200);
+}
 
-    setTimeout(() => {
-        item.remove();
-    }, 3000);
+function confirmAction({
+    title = 'Xác nhận thao tác',
+    message = '',
+    detail = '',
+    confirmText = 'Xác nhận',
+    tone = 'safe'
+} = {}) {
+    return new Promise((resolve) => {
+        const oldModal = document.getElementById('orderConfirmModal');
+        if (oldModal) oldModal.remove();
+
+        const modal = document.createElement('section');
+        modal.id = 'orderConfirmModal';
+        modal.className = 'order-modal-overlay';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.style.display = 'flex';
+        modal.innerHTML = `
+            <div class="order-modal-card">
+                <div class="order-modal-head">
+                    <div>
+                        <h2 class="order-modal-title">${escapeHtml(title)}</h2>
+                        <p class="order-modal-subtitle">${escapeHtml(message)}</p>
+                    </div>
+                    <button class="order-modal-close" type="button" data-confirm-cancel aria-label="Đóng">
+                        ${icon('x')}
+                    </button>
+                </div>
+                ${detail ? `
+                    <div class="order-modal-body">
+                        <div class="order-modal-warning ${tone === 'danger' ? 'refund' : 'no-refund'}">
+                            ${icon(tone === 'danger' ? 'triangle-alert' : 'info')}
+                            <span>${escapeHtml(detail)}</span>
+                        </div>
+                    </div>
+                ` : ''}
+                <div class="order-modal-foot">
+                    <button type="button" class="order-modal-primary ${tone === 'danger' ? 'danger' : 'safe'}" data-confirm-ok>
+                        ${icon('check-circle-2')} <span>${escapeHtml(confirmText)}</span>
+                    </button>
+                    <button type="button" class="order-modal-secondary" data-confirm-cancel>Hủy</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        hydrateIcons();
+
+        const done = (value) => {
+            modal.remove();
+            resolve(value);
+        };
+        modal.addEventListener('click', (event) => {
+            if (event.target === modal || event.target.closest('[data-confirm-cancel]')) done(false);
+            if (event.target.closest('[data-confirm-ok]')) done(true);
+        });
+    });
 }
 
 function findOrderById(id) {
-    // Tìm trong dữ liệu đang hiển thị (ordersData)
-    return ordersData.find(o => o.OrderID === id);
-}
-
-function getOrderElement(id) {
-    return document.getElementById(`order-card-${id}`);
-}
-
-function formatPrice(p) {
-    const numP = Number(p);
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(numP).replace('₫', '');
+    return ordersData.find(order => Number(order.OrderID) === Number(id)) || null;
 }
 
 function closeModal(id) {
@@ -74,550 +168,700 @@ function closeModal(id) {
     if (id === 'resolveModal') currentDisputeOrder = null;
 }
 
-
-/* =========================================
-   API INTERACTION (LẤY DỮ LIỆU THỰC TẾ)
-   ========================================= */
+window.closeModal = closeModal;
 
 async function loadOrders(status) {
     currentTab = status;
+    selectedOrderIds.clear();
+
     const listContainer = document.getElementById('order-list');
-    
     if (listContainer) {
         listContainer.innerHTML = `
-            <div class="text-center p-12 text-sky-600 font-semibold text-lg">
-                <i data-lucide="loader-circle" class="w-8 h-8 animate-spin mx-auto mb-3"></i> Đang tải đơn hàng...
+            <div class="order-loading-state">
+                ${icon('loader-circle', 'w-7 h-7 animate-spin')}
+                <strong>Đang tải đơn hàng...</strong>
             </div>
         `;
-        if(window.lucide) window.lucide.createIcons();
+        hydrateIcons();
     }
-    
-    // 1. Tải dữ liệu từ API
+
     try {
         const params = new URLSearchParams({ tab: status });
         const response = await fetch(`/HeThongChamSocCaKoi/backend/api/shop/orders/get_orders_by_status.php?${params.toString()}`);
-        
-        if (!response.ok) {
-             const errorData = await response.json();
-             throw new Error(errorData.error || `Lỗi HTTP: ${response.status} khi tải đơn hàng.`);
-        }
-        
         const data = await response.json();
-        ordersData = data.orders || []; 
-        
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || `HTTP ${response.status}`);
+        }
+        ordersData = data.orders || [];
     } catch (error) {
-        console.error("Lỗi tải đơn hàng thực tế:", error);
-        ordersData = []; 
-        toast(`❌ Lỗi tải dữ liệu: ${error.message}`, 'error');
+        console.error(error);
+        ordersData = [];
+        toast('Không tải được danh sách đơn', 'error', error.message);
     }
-    
-    // 2. Cập nhật UI
-    // Cập nhật Stats ngay sau khi tải order để đảm bảo chỉ số đúng (real-time)
+
     await updateStats();
     renderOrderList(status);
 }
 
-
-/* =========================================
-   UI RENDER FUNCTIONS
-   ========================================= */
-
-// Hàm tải và cập nhật các chỉ số tổng quan
-window.updateStats = async function() {
+window.updateStats = async function updateStats() {
     try {
-        const response = await fetch(`/HeThongChamSocCaKoi/backend/api/shop/orders/get_shop_stats.php`);
-        
-        if (!response.ok) {
-            // Trường hợp lỗi server/JSON không hợp lệ
-            const text = await response.text();
-            throw new Error(`Phản hồi không hợp lệ từ server: ${text.substring(0, 50)}...`);
-        }
-        
+        const response = await fetch('/HeThongChamSocCaKoi/backend/api/shop/orders/get_shop_stats.php');
         const data = await response.json();
-
-        if (!data.success) throw new Error(data.error || 'Lỗi tải stats');
-
-        globalStats = data.stats;
-
-        const pendingEl = document.getElementById('stat-pending');
-        const shippedEl = document.getElementById('stat-shipped');
-        const disputeEl = document.getElementById('stat-dispute');
-        const revenueEl = document.getElementById('stat-monthly-revenue');
-        const growthEl = document.getElementById('stat-monthly-growth');
-        
-        // Cập nhật Chỉ số Đơn hàng
-        if (pendingEl) pendingEl.textContent = globalStats.pending_count;
-        if (shippedEl) shippedEl.textContent = globalStats.shipped_count;
-        if (disputeEl) disputeEl.textContent = globalStats.dispute_count;
-        
-        // Cập nhật Doanh thu
-        const revenueAmount = globalStats.monthly_revenue;
-        const growthRate = globalStats.growth_rate_pct;
-        const revenueDisplay = revenueAmount > 0 ? formatPrice(revenueAmount) + ' đ' : '0 đ';
-
-        if (revenueEl) revenueEl.textContent = revenueDisplay;
-        
-        // Cập nhật Tăng trưởng (%)
-        if (growthEl) {
-            growthEl.textContent = growthRate + ' so với tháng trước';
-            // Cập nhật màu sắc dựa trên tỷ lệ tăng trưởng
-            const rateValue = parseFloat(growthRate.replace('+', '').replace('%', '').replace(',', '.'));
-            growthEl.classList.remove('text-emerald-500', 'text-rose-500', 'text-slate-400');
-
-            if (rateValue > 0) {
-                growthEl.classList.add('text-emerald-500');
-            } else if (rateValue < 0) {
-                growthEl.classList.add('text-rose-500');
-            } else {
-                growthEl.classList.add('text-slate-400');
-            }
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || `HTTP ${response.status}`);
         }
-        
+
+        globalStats = data.stats || {};
+        setText('stat-pending', globalStats.pending_count ?? 0);
+        setText('stat-shipped', globalStats.shipped_count ?? 0);
+        setText('stat-dispute', globalStats.dispute_count ?? 0);
+        setText('stat-paid-overdue', globalStats.paid_pending_overdue_count ?? 0);
+        setText('stat-monthly-revenue', formatPrice(globalStats.monthly_revenue || 0));
+        setText('stat-monthly-growth', `${globalStats.growth_rate_pct || '0%'} so với tháng trước`);
     } catch (error) {
-        console.error("Lỗi cập nhật Stats:", error);
-        toast(`❌ Lỗi Stats: ${error.message}`, 'error');
-        
-        // Đặt lại text nếu lỗi
-        const revenueEl = document.getElementById('stat-monthly-revenue');
-        if (revenueEl) revenueEl.textContent = 'Lỗi tải...';
-        const growthEl = document.getElementById('stat-monthly-growth');
-        if (growthEl) growthEl.textContent = 'Không xác định';
+        console.error(error);
     }
+};
+
+function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
 }
 
-
-// Hàm khởi tạo chính
-window.initApp = function() {
+window.initApp = function initApp() {
     const urlParams = new URLSearchParams(window.location.search);
-    currentTab = urlParams.get('tab') || 'Pending';
-
-    // Khởi tạo stats ngay lập tức
-    updateStats(); 
-
+    currentTab = urlParams.get('tab') || window.KCS_ORDER_INITIAL_TAB || 'Pending';
     renderTabs();
-    loadOrders(currentTab); 
-    if(window.lucide) window.lucide.createIcons(); 
-    
-    // Global listener để đóng modal
-    window.onclick = function(event) {
-        if (event.target.classList.contains('modal-overlay')) {
+    loadOrders(currentTab);
+    hydrateIcons();
+
+    window.addEventListener('click', (event) => {
+        if (event.target.classList.contains('order-modal-overlay')) {
             event.target.style.display = 'none';
         }
-    }
-}
+    });
+};
 
-// Cải tiến: Sử dụng onclick và history.pushState
 function renderTabs() {
     const tabsContainer = document.getElementById('status-tabs');
     if (!tabsContainer) return;
 
-    let html = '';
-    for (const key in TABS) {
+    tabsContainer.innerHTML = Object.entries(TABS).map(([key, label]) => {
         const isActive = key === currentTab;
-        // Sử dụng onclick để gọi handleTabClick
-        html += `
-            <button data-status="${key}"
-               onclick="handleTabClick('${key}')"
-               class="status-tab px-4 py-2.5 rounded-lg text-sm font-semibold transition-all whitespace-nowrap 
-               ${isActive ? 'bg-sky-600 text-white shadow-lg shadow-sky-500/30' : 'text-slate-600 hover:bg-slate-100'}">
-                ${TABS[key]}
+        return `
+            <button type="button"
+                    data-status="${key}"
+                    onclick="handleTabClick('${key}')"
+                    class="seller-tab-btn ${isActive ? 'active' : ''}">
+                ${escapeHtml(label)}
             </button>
         `;
-    }
-    tabsContainer.innerHTML = html;
+    }).join('');
 }
 
-// HÀM MỚI: Xử lý click tab không tải lại trang
-window.handleTabClick = function(newStatus) {
+window.handleTabClick = function handleTabClick(newStatus) {
     if (newStatus === currentTab) return;
-
-    // Cập nhật URL trong thanh địa chỉ mà không tải lại trang
-    const newUrl = window.location.pathname + `?tab=${newStatus}`;
-    history.pushState({ tab: newStatus }, '', newUrl);
-
-    // Cập nhật trạng thái active của tab
     currentTab = newStatus;
-    renderTabs(); // Re-render tabs để cập nhật active class
-
-    // Tải dữ liệu mới
-    loadOrders(newStatus); 
-}
+    history.pushState({ tab: newStatus }, '', `${window.location.pathname}?tab=${encodeURIComponent(newStatus)}`);
+    renderTabs();
+    loadOrders(newStatus);
+};
 
 function renderOrderList(status) {
     const listContainer = document.getElementById('order-list');
     const noOrdersEl = document.getElementById('no-orders');
     const currentTabNameEl = document.getElementById('current-tab-name');
-
     if (!listContainer || !noOrdersEl || !currentTabNameEl) return;
 
-    currentTabNameEl.textContent = TABS[status];
+    currentTabNameEl.textContent = TABS[status] || status;
+    renderBulkActions(status);
 
-    const filteredOrders = ordersData; // ordersData đã được tải sẵn cho tab này
-    
-    if (filteredOrders.length === 0) {
+    if (!ordersData.length) {
         listContainer.innerHTML = '';
-        noOrdersEl.classList.remove('hidden');
+        noOrdersEl.style.display = 'block';
+        renderBulkActions(status, true);
+        hydrateIcons();
         return;
-    } else {
-        noOrdersEl.classList.add('hidden');
     }
 
-    listContainer.innerHTML = filteredOrders.map(order => orderCardHTML(order)).join('');
-    if(window.lucide) window.lucide.createIcons();
+    noOrdersEl.style.display = 'none';
+    listContainer.innerHTML = ordersData.map(orderCardHTML).join('');
+    hydrateIcons();
+    updateBulkActions();
+}
+
+function getSla(order) {
+    const age = Number(order.AgeHours || 0);
+    const paid = order.PaymentStatus === 'PAID';
+
+    if (order.Status === 'Pending' && !paid) {
+        if (Number(order.IsPaymentOverdue) === 1 || age >= 24) {
+            return ['danger', 'Quá 24 giờ chưa thanh toán', 'Có thể hủy như đơn treo, không hoàn tiền.'];
+        }
+        if (age >= 20) {
+            return ['warning', 'Sắp quá hạn thanh toán', `Còn khoảng ${Math.max(0, 24 - age)} giờ trước mốc 24 giờ.`];
+        }
+        return ['neutral', 'Chờ khách thanh toán', 'Chưa chuyển sang chuẩn bị hàng.'];
+    }
+
+    if (order.Status === 'Pending' && paid) {
+        if (Number(order.IsSlaOverdue) === 1 || age >= 12) {
+            return ['danger', 'Đã thanh toán, quá SLA xác nhận', 'Nên xác nhận hoặc liên hệ khách ngay.'];
+        }
+        return ['good', 'Đã thanh toán, chờ xác nhận', 'Có thể chuyển sang chuẩn bị hàng.'];
+    }
+
+    if (order.Status === 'Processing') {
+        if (Number(order.IsSlaOverdue) === 1 || age >= 48) {
+            return ['warning', 'Chuẩn bị hàng quá 48 giờ', 'Cần cập nhật vận chuyển hoặc nhắn khách.'];
+        }
+        return ['neutral', 'Đang chuẩn bị hàng', 'Hoàn tất đóng gói rồi bàn giao vận chuyển.'];
+    }
+
+    if (order.Status === 'Shipped') {
+        if (Number(order.IsSlaOverdue) === 1) {
+            return ['warning', 'Đã quá thời gian dự kiến đến', 'Cần kiểm tra nhà xe/đơn vị vận chuyển.'];
+        }
+        return ['neutral', 'Đang vận chuyển', 'Chờ nhà xe/đơn vị vận chuyển báo đã giao tới khách.'];
+    }
+
+    if (order.Status === 'Dispute') {
+        return [Number(order.IsSlaOverdue) === 1 ? 'danger' : 'warning', 'Đang khiếu nại', 'Ngưng thao tác vận chuyển, tập trung phản hồi và bằng chứng.'];
+    }
+
+    return ['neutral', 'Theo dõi', 'Không cần thao tác gấp ở bước này.'];
 }
 
 function orderCardHTML(order) {
-    const dateStr = new Date(order.OrderDate).toLocaleString('vi-VN', { 
-        day: '2-digit', month: '2-digit', year: 'numeric', 
-        hour: '2-digit', minute: '2-digit' 
-    });
-    const totalAmountStr = new Intl.NumberFormat('vi-VN').format(order.TotalAmount) + ' đ';
-
-    // Helper functions (getStatusBadge, getPaymentBadge) vẫn được giữ nguyên trong JS
+    const paid = order.PaymentStatus === 'PAID';
+    const [slaClass, slaTitle, slaText] = getSla(order);
+    const itemSummary = order.ItemSummary || `${Number(order.ItemQty || 0)} sản phẩm`;
 
     return `
-        <div class="order-card bg-white rounded-xl shadow-md hover:shadow-lg transition-all border border-slate-200 p-5 lg:p-6 grid grid-cols-12 gap-y-4 gap-x-4" id="order-card-${order.OrderID}">
-            
-            <!-- COLUMN 1: Order Info (col-span-12 md:col-span-3) -->
-            <div class="col-span-12 md:col-span-3 lg:col-span-3 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-100 pb-4 md:pb-0 md:pr-4">
-                <div>
-                    <span class="text-sm text-slate-500">Mã đơn:</span>
-                    <span class="text-xl font-extrabold text-slate-900 block mt-0.5">#${order.OrderID}</span>
-                    <span class="text-xs text-slate-400 mt-1">${dateStr}</span>
+        <article class="seller-order-card ${slaClass}" id="order-card-${Number(order.OrderID)}">
+            <div class="seller-order-main">
+                <div class="seller-order-idblock">
+                    ${order.Status === 'Shipped' ? `
+                        <label class="seller-bulk-check" onclick="event.stopPropagation()">
+                            <input type="checkbox" class="bulk-order-check" value="${Number(order.OrderID)}" onchange="toggleBulkOrder(this)">
+                            Chọn
+                        </label>
+                    ` : ''}
+                    <span>Mã đơn</span>
+                    <strong>#${Number(order.OrderID)}</strong>
+                    <small>${formatDate(order.OrderDate)}</small>
+                    ${getStatusBadge(order)}
                 </div>
-                <div class="mt-3">
-                     ${getStatusBadge(order)}
-                </div>
-            </div>
 
-            <!-- COLUMN 2: Customer & Address (col-span-12 md:col-span-4) -->
-            <div class="col-span-12 md:col-span-4 lg:col-span-3 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-100 pb-4 md:pb-0 md:pr-4">
-                <div>
-                    <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Khách hàng</label>
-                    <div class="font-bold text-slate-800 text-lg flex items-center gap-2">
-                        ${order.ReceiverName}
-                        <!-- FIX: Gọi đúng hàm window.openGlobalChatWith -->
-                        <button class="text-xs bg-sky-50 text-sky-600 font-medium px-2.5 py-1 rounded-full hover:bg-sky-100 transition-colors"
-                            onclick="event.stopPropagation(); window.openGlobalChatWith(${order.UserID}, '${order.ReceiverName}')">
-                            <span class="flex items-center gap-1"><i data-lucide="message-square" class="w-3 h-3"></i> Chat</span>
-                        </button>
+                <div class="seller-order-customer">
+                    <span>Khách hàng</span>
+                    <strong>${escapeHtml(order.ReceiverName || 'Khách hàng')}</strong>
+                    <button type="button"
+                            class="seller-order-chat"
+                            data-customer-id="${Number(order.UserID || 0)}"
+                            data-customer-name="${escapeAttr(order.ReceiverName || 'Khách hàng')}"
+                            onclick="chatOrderCustomer(this)">
+                        ${icon('message-square', 'w-3.5 h-3.5')} Chat
+                    </button>
+                    <small>${escapeHtml(order.ReceiverPhone || 'Chưa có SĐT')}</small>
+                    <p>${escapeHtml(order.ReceiverAddress || 'Chưa có địa chỉ')}</p>
+                </div>
+
+                <div class="seller-order-items">
+                    <span>Sản phẩm</span>
+                    <strong>${escapeHtml(itemSummary)}</strong>
+                    <small>${Number(order.ItemLines || 0)} dòng hàng · ${Number(order.ItemQty || 0)} sản phẩm</small>
+                    <div class="seller-order-shipping">
+                        ${order.ShippingCarrier
+                            ? `${icon('truck', 'w-4 h-4')} <span>${escapeHtml(order.ShippingCarrier)} · ${escapeHtml(order.ShippingCode || 'chưa có mã')}</span>`
+                            : `${icon('package', 'w-4 h-4')} <span>Chưa có thông tin vận chuyển</span>`}
                     </div>
-                    <div class="text-sm text-slate-500 mt-1">${order.ReceiverPhone}</div>
                 </div>
-                <div class="mt-3">
-                    <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Địa chỉ</label>
-                    <div class="text-sm text-slate-700 line-clamp-2">${order.ReceiverAddress}</div>
-                </div>
-            </div>
 
-            <!-- COLUMN 3: Financial & Shipping (col-span-12 md:col-span-5 lg:col-span-4) -->
-            <div class="col-span-12 md:col-span-5 lg:col-span-4 flex flex-col justify-between border-b md:border-b-0 lg:border-r border-slate-100 pb-4 md:pb-0 lg:pr-4">
-                <div class="mb-3">
-                    <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Tổng tiền</label>
-                    <div class="text-2xl font-extrabold text-rose-600">${totalAmountStr}</div>
-                    <div class="mt-2 flex items-center gap-2">
+                <div class="seller-order-money">
+                    <span>Tổng tiền</span>
+                    <strong>${formatPrice(order.TotalAmount)}</strong>
+                    <div class="seller-order-badges">
                         ${getPaymentBadge(order)}
-                        <span class="text-xs text-slate-500">| ${order.PaymentMethod}</span>
+                        <em>${escapeHtml(order.PaymentMethod || '--')}</em>
+                    </div>
+                    <div class="seller-sla ${slaClass}">
+                        ${icon(slaClass === 'danger' ? 'circle-alert' : (slaClass === 'warning' ? 'triangle-alert' : 'info'), 'w-4 h-4')}
+                        <span><b>${escapeHtml(slaTitle)}</b>${escapeHtml(slaText)}</span>
                     </div>
                 </div>
-                ${order.ShippingCarrier ? `
-                <div class="mt-auto pt-2 border-t border-slate-100">
-                    <label class="block text-xs font-semibold uppercase text-slate-400 mb-1">Vận chuyển</label>
-                    <div class="text-sm text-slate-700 font-medium">${order.ShippingCarrier}</div>
-                    <div class="text-xs text-slate-500">Mã: ${order.ShippingCode}</div>
-                </div>
-                ` : '<div class="text-sm text-slate-400 mt-auto">Chưa có thông tin vận chuyển.</div>'}
             </div>
-            
-            <!-- COLUMN 4: Actions (col-span-12 lg:col-span-2) -->
-            <div class="col-span-12 lg:col-span-2 flex flex-col justify-center gap-3 pt-4 lg:pt-0">
-                <!-- Admin Verdict -->
-                ${order.AdminVerdict ? `
-                    <div class="p-2 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-800 font-medium">
-                        <i data-lucide="clipboard-check" class="w-3 h-3 inline mr-1"></i> Đã xử lý
-                    </div>
-                ` : ''}
-                
-                <a href="/HeThongChamSocCaKoi/frontend/shop/order_detail.php?id=${order.OrderID}" class="btn-action bg-slate-800 text-white hover:bg-slate-700 w-full" target="_blank">
-                    <i data-lucide="eye" class="w-4 h-4"></i> Chi tiết
+
+            <div class="seller-order-actions">
+                <a class="seller-action-btn dark" href="/HeThongChamSocCaKoi/frontend/shop/order_detail.php?id=${Number(order.OrderID)}">
+                    ${icon('eye')} Chi tiết
                 </a>
-
-                ${order.Status === 'Pending' ? `
-                    <button class="btn-action bg-rose-500 text-white hover:bg-rose-600 w-full" onclick="event.stopPropagation(); confirmCancel(${order.OrderID})">
-                        <i data-lucide="x" class="w-4 h-4"></i> Từ chối (Hoàn tiền)
-                    </button>
-                    <button class="btn-action bg-sky-600 text-white hover:bg-sky-700 w-full" data-order-id="${order.OrderID}" onclick="event.stopPropagation(); changeStatus(this, 'Processing', 'Đã xác nhận đơn hàng')">
-                        <i data-lucide="check" class="w-4 h-4"></i> Xác nhận
-                    </button>
-                ` : ''}
-
-                ${order.Status === 'Processing' ? `
-                    <button class="btn-action bg-slate-500 text-white hover:bg-slate-600 w-full" onclick="event.stopPropagation(); confirmCancel(${order.OrderID})">
-                        <i data-lucide="ban" class="w-4 h-4"></i> Hủy & Hoàn
-                    </button>
-                    <button class="btn-action bg-sky-600 text-white hover:bg-sky-700 w-full" onclick="event.stopPropagation(); openShipModal(${order.OrderID})">
-                        <i data-lucide="send" class="w-4 h-4"></i> Giao hàng
-                    </button>
-                ` : ''}
-                
-                ${order.Status === 'Dispute' ? `
-                    <button class="btn-action bg-red-600 text-white hover:bg-red-700 w-full" onclick="event.stopPropagation(); openResolveModal(findOrderById(${order.OrderID}))">
-                        <i data-lucide="shield-alert" class="w-4 h-4"></i> Xử lý KN
-                    </button>
-                ` : ''}
+                ${orderActionsHTML(order, paid)}
             </div>
-        </div>
+        </article>
     `;
 }
 
-function getStatusBadge(order) {
-    let colorClass, label, icon;
-    let status = order.Status;
+function orderActionsHTML(order, paid) {
+    const id = Number(order.OrderID);
 
-    const baseStyle = "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase ring-1 ring-opacity-50 ";
-
-    if (status === 'Pending') {
-        colorClass = "bg-blue-50 text-blue-700 ring-blue-500";
-        icon = 'clock';
-        label = TABS[status];
-    } else if (status === 'Processing') {
-        colorClass = "bg-indigo-50 text-indigo-700 ring-indigo-500";
-        icon = 'loader';
-        label = TABS[status];
-    } else if (status === 'Shipped') {
-        colorClass = "bg-green-50 text-green-700 ring-green-500";
-        icon = 'package';
-        label = TABS[status];
-    } else if (status === 'Completed') {
-        colorClass = "bg-emerald-50 text-emerald-700 ring-emerald-500";
-        icon = 'check-circle';
-        label = TABS[status];
-    } else if (status === 'Dispute') {
-        colorClass = "bg-red-50 text-red-700 ring-red-500";
-        icon = 'shield-alert';
-        label = TABS[status];
-    } else if (status === 'AdminReview') {
-        colorClass = "bg-orange-50 text-orange-700 ring-orange-500";
-        icon = 'gavel';
-        label = TABS[status];
-    } else if (status === 'Refunded') {
-        colorClass = "bg-slate-200 text-slate-600 ring-slate-400";
-        icon = 'wallet';
-        label = TABS[status];
-    } else if (status === 'Cancelled') {
-         colorClass = "bg-slate-200 text-slate-600 ring-slate-400";
-        icon = 'x-circle';
-        label = TABS[status];
-    } else {
-         colorClass = "bg-slate-100 text-slate-600 ring-slate-300";
-        icon = 'help-circle';
-        label = 'Unknown';
+    if (order.Status === 'Pending') {
+        return `
+            <button class="seller-action-btn danger" type="button" onclick="confirmCancel(${id})">
+                ${icon(paid ? 'refresh-ccw' : 'x-circle')} ${paid ? 'Từ chối & hoàn tiền' : 'Hủy đơn treo'}
+            </button>
+            ${paid ? `
+                <button class="seller-action-btn primary" type="button" data-order-id="${id}" onclick="changeStatus(this, 'Processing', 'Shop xác nhận đơn đã thanh toán và bắt đầu chuẩn bị hàng')">
+                    ${icon('check')} Xác nhận
+                </button>
+            ` : `
+                <button class="seller-action-btn disabled" type="button" disabled>
+                    ${icon('hourglass')} Chờ thanh toán
+                </button>
+            `}
+        `;
     }
 
-    return `<span class="${baseStyle} ${colorClass}">
-                <i data-lucide="${icon}" class="w-3 h-3"></i> ${label}
-            </span>`;
+    if (order.Status === 'Processing') {
+        return `
+            <button class="seller-action-btn danger-soft" type="button" onclick="confirmCancel(${id})">
+                ${icon('ban')} Hủy & hoàn tiền
+            </button>
+            <button class="seller-action-btn primary" type="button" onclick="openShipModal(${id})">
+                ${icon('send')} Bàn giao vận chuyển
+            </button>
+        `;
+    }
+
+    if (order.Status === 'Shipped') {
+        return `
+            <button class="seller-action-btn primary" type="button" data-order-id="${id}" onclick="markDelivered(this)">
+                ${icon('package-check')} Nhà xe báo đã giao
+            </button>
+        `;
+    }
+
+    if (order.Status === 'Dispute') {
+        return `
+            <button class="seller-action-btn danger" type="button" onclick="openResolveModal(findOrderById(${id}))">
+                ${icon('shield-alert')} Xử lý khiếu nại
+            </button>
+        `;
+    }
+
+    return '';
+}
+
+function getStatusBadge(order) {
+    const status = order.Status || 'Pending';
+    const [iconName, color] = STATUS_META[status] || ['help-circle', 'slate'];
+    return `<span class="seller-status-badge ${color}">${icon(iconName, 'w-3.5 h-3.5')} ${escapeHtml(TABS[status] || status)}</span>`;
 }
 
 function getPaymentBadge(order) {
-    let colorClass, label;
-
-    if (order.PaymentStatus === 'PAID') {
-        colorClass = "text-emerald-700 bg-emerald-100";
-        label = 'ĐÃ THANH TOÁN';
-    } else {
-        colorClass = "text-amber-700 bg-amber-100";
-        label = 'CHƯA TT';
-    }
-
-    return `<span class="px-2 py-0.5 rounded text-xs font-semibold ${colorClass}">${label}</span>`;
+    const paid = order.PaymentStatus === 'PAID';
+    return `<span class="seller-payment-badge ${paid ? 'paid' : 'unpaid'}">${paid ? 'Đã thanh toán' : 'Chưa thanh toán'}</span>`;
 }
 
+function renderBulkActions(status, forceHide = false) {
+    const bulkEl = document.getElementById('bulk-actions');
+    if (!bulkEl) return;
 
-// Cải tiến: Chỉ cập nhật UI sau hành động, sau đó load lại danh sách orders cho tab hiện tại
-async function changeStatus(btnEl, newStatus, reason) {
-    const orderId = parseInt(btnEl.dataset.orderId);
-    
+    if (forceHide || status !== 'Shipped') {
+        bulkEl.classList.add('hidden');
+        bulkEl.innerHTML = '';
+        return;
+    }
+
+    bulkEl.classList.remove('hidden');
+    bulkEl.innerHTML = `
+        <div class="seller-bulk-panel">
+            <div>
+                <strong>Cập nhật nhà xe báo giao hàng</strong>
+                <p>Chọn các đơn đã được nhà xe/đơn vị vận chuyển xác nhận đã giao tới khách.</p>
+            </div>
+            <div class="seller-bulk-actions">
+                <label>
+                    <input type="checkbox" id="bulk-select-all" onchange="toggleSelectAllShipped(this)">
+                    Chọn tất cả
+                </label>
+                <span id="bulk-selected-count">Đã chọn 0 đơn</span>
+                <button id="bulk-delivered-btn" class="seller-action-btn primary" type="button" onclick="bulkMarkDelivered()" disabled>
+                    ${icon('package-check')} Nhà xe báo đã giao
+                </button>
+            </div>
+        </div>
+    `;
+    hydrateIcons();
+}
+
+window.toggleBulkOrder = function toggleBulkOrder(checkbox) {
+    const id = parseInt(checkbox.value, 10);
+    if (!id) return;
+    if (checkbox.checked) selectedOrderIds.add(id);
+    else selectedOrderIds.delete(id);
+    updateBulkActions();
+};
+
+window.toggleSelectAllShipped = function toggleSelectAllShipped(checkbox) {
+    document.querySelectorAll('.bulk-order-check').forEach((item) => {
+        item.checked = checkbox.checked;
+        const id = parseInt(item.value, 10);
+        if (!id) return;
+        if (checkbox.checked) selectedOrderIds.add(id);
+        else selectedOrderIds.delete(id);
+    });
+    updateBulkActions();
+};
+
+function updateBulkActions() {
+    const checks = Array.from(document.querySelectorAll('.bulk-order-check'));
+    const selectedVisible = checks.filter(item => selectedOrderIds.has(parseInt(item.value, 10)));
+    setText('bulk-selected-count', `Đã chọn ${selectedVisible.length} đơn`);
+    const actionBtn = document.getElementById('bulk-delivered-btn');
+    if (actionBtn) actionBtn.disabled = selectedVisible.length === 0;
+    const selectAll = document.getElementById('bulk-select-all');
+    if (selectAll) {
+        selectAll.checked = checks.length > 0 && selectedVisible.length === checks.length;
+        selectAll.indeterminate = selectedVisible.length > 0 && selectedVisible.length < checks.length;
+    }
+}
+
+window.chatOrderCustomer = function chatOrderCustomer(btn) {
+    const customerId = Number(btn.dataset.customerId || 0);
+    const name = btn.dataset.customerName || 'Khách hàng';
+    if (customerId && window.openGlobalChatWith) {
+        window.openGlobalChatWith(customerId, name);
+    }
+};
+
+window.changeStatus = async function changeStatus(btnEl, newStatus, reason) {
+    const orderId = parseInt(btnEl.dataset.orderId || '0', 10);
+    if (!orderId) return;
+
+    const original = btnEl.innerHTML;
     btnEl.disabled = true;
-    const originalText = btnEl.innerHTML;
-    btnEl.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i> Đang xử lý...`;
-    if(window.lucide) window.lucide.createIcons();
+    btnEl.innerHTML = `${icon('loader-circle', 'w-4 h-4 animate-spin')} Đang xử lý`;
+    hydrateIcons();
 
     try {
-        // Thay thế mockApiCall bằng fetch API thực tế
         const response = await fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/change_status.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ order_id: orderId, status: newStatus, reason: reason })
+            body: JSON.stringify({ order_id: orderId, status: newStatus, reason })
         });
         const res = await response.json();
-        if (!res.success) throw new Error(res.error || 'Lỗi API');
-        
-
-        // Tải lại dữ liệu cho tab hiện tại
-        await loadOrders(currentTab); 
-
-        // FIX: Cập nhật chỉ số Stats sau khi hành động thành công
-        await updateStats(); 
-
-        toast(`✅ Đã cập nhận trạng thái đơn hàng #${orderId} sang ${TABS[newStatus]}.`, 'success');
-        
-
+        if (!response.ok || !res.success) throw new Error(res.error || `HTTP ${response.status}`);
+        await loadOrders(currentTab);
+        toast(`Đơn #${orderId} đã chuyển sang ${TABS[newStatus] || newStatus}`, 'success');
     } catch (error) {
-        toast(`❌ Lỗi: Không thể cập nhật đơn hàng #${orderId}. ${error.message}`, 'error');
+        toast(`Không thể cập nhật đơn #${orderId}`, 'error', error.message);
     } finally {
         btnEl.disabled = false;
-        btnEl.innerHTML = originalText;
+        btnEl.innerHTML = original;
+        hydrateIcons();
     }
-}
+};
 
+window.confirmCancel = function confirmCancel(id) {
+    const order = findOrderById(id);
+    cancelOrderId = Number(id);
+    cancelOrderPaid = (order && order.PaymentStatus === 'PAID');
 
-// Modal Hủy Đơn
-window.confirmCancel = function(id) {
-    cancelOrderId = id;
-    document.getElementById('cancelModal').style.display = 'flex';
-    if(window.lucide) window.lucide.createIcons();
-}
+    const warning = document.getElementById('cancelWarning');
+    const title = document.getElementById('cancelModalTitle');
+    const subtitle = document.getElementById('cancelModalSubtitle');
+    const submitBtn = document.getElementById('cancelSubmitBtn');
 
-window.submitShopCancel = async function() {
+    if (title) title.textContent = cancelOrderPaid ? 'Hủy đơn đã thanh toán' : 'Hủy đơn chưa thanh toán';
+    if (subtitle) {
+        subtitle.textContent = cancelOrderPaid
+            ? `Đơn #${cancelOrderId} sẽ được hoàn tiền vào ví khách sau khi hủy.`
+            : `Đơn #${cancelOrderId} chưa ghi nhận thanh toán nên chỉ chuyển sang đã hủy.`;
+    }
+    if (warning) {
+        warning.className = `order-modal-warning ${cancelOrderPaid ? 'refund' : 'no-refund'}`;
+        warning.innerHTML = cancelOrderPaid
+            ? `${icon('refresh-ccw')}<span>Đơn này đã thanh toán. Hệ thống sẽ hoàn ${formatPrice(order.TotalAmount)} vào ví KoiPay của khách.</span>`
+            : `${icon('info')}<span>Đơn này chưa thanh toán. Hủy đơn sẽ không hoàn tiền và không ảnh hưởng số dư khách.</span>`;
+    }
+    if (submitBtn) {
+        submitBtn.className = `order-modal-primary ${cancelOrderPaid ? 'danger' : 'safe'}`;
+        submitBtn.innerHTML = cancelOrderPaid
+            ? `${icon('refresh-ccw')}<span>Hủy đơn & hoàn tiền</span>`
+            : `${icon('x-circle')}<span>Hủy đơn chưa thanh toán</span>`;
+    }
+
+    const reason = document.getElementById('cancelReason');
+    if (reason) reason.value = '';
+    const modal = document.getElementById('cancelModal');
+    if (modal) modal.style.display = 'flex';
+    hydrateIcons();
+};
+
+window.submitShopCancel = async function submitShopCancel() {
     const reasonEl = document.getElementById('cancelReason');
     const btnEl = document.getElementById('cancelSubmitBtn');
-    const reason = reasonEl.value.trim();
+    const reason = reasonEl ? reasonEl.value.trim() : '';
 
-    if (!reason) { toast("Vui lòng nhập lý do hủy.", 'error'); return; }
-    
-    btnEl.disabled = true;
-    const originalText = btnEl.innerHTML;
-    btnEl.innerHTML = `<span class="flex items-center justify-center gap-2"><i data-lucide="loader" class="w-5 h-5 animate-spin"></i> Đang hủy & hoàn tiền...</span>`;
-    if(window.lucide) window.lucide.createIcons();
-    closeModal('cancelModal');
+    if (!reason) {
+        toast('Vui lòng nhập lý do hủy đơn', 'warning');
+        if (reasonEl) reasonEl.focus();
+        return;
+    }
+
+    const original = btnEl ? btnEl.innerHTML : '';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = `${icon('loader-circle', 'w-4 h-4 animate-spin')} Đang hủy đơn`;
+        hydrateIcons();
+    }
 
     try {
-        // Thay thế mockApiCall bằng fetch API thực tế
         const response = await fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/shop_cancel.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ order_id: cancelOrderId, reason: reason })
+            body: JSON.stringify({ order_id: cancelOrderId, reason })
         });
         const res = await response.json();
-        if (!res.success) throw new Error(res.error || 'Lỗi API');
+        if (!response.ok || !res.success) throw new Error(res.error || `HTTP ${response.status}`);
 
-        await loadOrders(currentTab); 
-        
-        // FIX: Cập nhật chỉ số Stats sau khi hành động thành công
-        await updateStats(); 
-
-        toast(`✅ Đã hủy đơn hàng #${cancelOrderId} và kích hoạt hoàn tiền tự động.`, 'success');
-        
+        closeModal('cancelModal');
+        await loadOrders(currentTab);
+        if (res.refunded) {
+            toast(`Đã hủy đơn #${cancelOrderId} và hoàn tiền`, 'success', `Số tiền hoàn: ${formatPrice(res.amount || 0)}`);
+        } else {
+            toast(`Đã hủy đơn #${cancelOrderId}`, 'success', 'Đơn chưa thanh toán nên không phát sinh hoàn tiền.');
+        }
     } catch (error) {
-        toast(`❌ Lỗi: Không thể hủy đơn hàng #${cancelOrderId}. ${error.message}`, 'error');
+        toast(`Không thể hủy đơn #${cancelOrderId}`, 'error', error.message);
     } finally {
-        btnEl.disabled = false;
-        btnEl.innerHTML = originalText;
-        reasonEl.value = ''; // Clear reason
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = original;
+        }
+        if (reasonEl) reasonEl.value = '';
+        hydrateIcons();
     }
-}
+};
 
-// Modal Giao Hàng (Ship)
-window.openShipModal = function(orderId) {
-    document.getElementById('shipOrderId').value = orderId;
-    document.getElementById('shipModal').style.display = 'flex';
-    if(window.lucide) window.lucide.createIcons();
-}
+window.openShipModal = function openShipModal(orderId) {
+    const input = document.getElementById('shipOrderId');
+    if (input) input.value = orderId;
+    const modal = document.getElementById('shipModal');
+    if (modal) modal.style.display = 'flex';
+    hydrateIcons();
+};
 
-window.submitShipping = async function(e) {
-    e.preventDefault();
-    const formEl = e.target;
-    const orderId = document.getElementById('shipOrderId').value;
+window.submitShipping = async function submitShipping(event) {
+    event.preventDefault();
+    const formEl = event.target;
+    const orderId = document.getElementById('shipOrderId')?.value || '';
     const btnEl = document.getElementById('shipSubmitBtn');
+    const original = btnEl ? btnEl.innerHTML : '';
 
-    btnEl.disabled = true;
-    const originalText = btnEl.innerHTML;
-    btnEl.innerHTML = `<span class="flex items-center justify-center gap-2"><i data-lucide="loader" class="w-5 h-5 animate-spin"></i> Đang cập nhật...</span>`;
-    if(window.lucide) window.lucide.createIcons();
-    closeModal('shipModal');
-    
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = `${icon('loader-circle', 'w-4 h-4 animate-spin')} Đang cập nhật`;
+        hydrateIcons();
+    }
+
     try {
-        const formData = new FormData(formEl);
-        // Thay thế mockApiCall bằng fetch API thực tế
         const response = await fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/update_shipping.php', {
-            method: 'POST', body: formData
+            method: 'POST',
+            body: new FormData(formEl)
         });
         const res = await response.json();
-        if (!res.success) throw new Error(res.error || 'Lỗi API');
-
-
-        await loadOrders(currentTab); 
-        
-        // FIX: Cập nhật chỉ số Stats sau khi hành động thành công
-        await updateStats(); 
-
-        toast(`✅ Đã cập nhật vận chuyển cho đơn hàng #${orderId}. Chuyển sang trạng thái "Đang vận chuyển".`, 'success');
-        
-    } catch (error) {
-        toast(`❌ Lỗi: Không thể cập nhật vận chuyển đơn hàng #${orderId}. ${error.message}`, 'error');
-    } finally {
-        btnEl.disabled = false;
-        btnEl.innerHTML = originalText;
+        if (!response.ok || !res.success) throw new Error(res.error || `HTTP ${response.status}`);
+        closeModal('shipModal');
         formEl.reset();
+        await loadOrders(currentTab);
+        toast(`Đã cập nhật vận chuyển cho đơn #${orderId}`, 'success');
+    } catch (error) {
+        toast(`Không thể cập nhật vận chuyển đơn #${orderId}`, 'error', error.message);
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = original;
+        }
+        hydrateIcons();
     }
-}
+};
 
+window.bulkMarkDelivered = async function bulkMarkDelivered() {
+    const ids = Array.from(selectedOrderIds);
+    if (!ids.length) return;
+    const accepted = await confirmAction({
+        title: 'Ghi nhận nhà xe báo đã giao?',
+        message: `Bạn đang chuyển ${ids.length} đơn sang trạng thái chờ khách kiểm tra.`,
+        detail: 'Chỉ thực hiện khi nhà xe/đơn vị vận chuyển đã báo giao tới địa chỉ nhận hàng. Sau bước này khách mới có thể xác nhận đã nhận hoặc gửi khiếu nại.',
+        confirmText: 'Ghi nhận đã giao',
+        tone: 'safe'
+    });
+    if (!accepted) return;
 
-// Modal Khiếu Nại (Dispute)
-window.openResolveModal = function(orderData) {
-    currentDisputeOrder = orderData;
-    document.getElementById('resolveModal').style.display = 'flex';
-    
-    const disputeReasonTextEl = document.getElementById('disputeReasonText');
-    if (disputeReasonTextEl) disputeReasonTextEl.innerText = orderData.DisputeReason || 'Không có lý do chi tiết.';
-    
-    const evidenceLink = document.getElementById('disputeEvidenceLink');
-    if (evidenceLink) {
-        evidenceLink.classList.toggle('hidden', !orderData.DisputeEvidence);
-        if(orderData.DisputeEvidence) evidenceLink.href = orderData.DisputeEvidence;
+    const btn = document.getElementById('bulk-delivered-btn');
+    const original = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `${icon('loader-circle', 'w-4 h-4 animate-spin')} Đang cập nhật`;
+        hydrateIcons();
     }
-    if(window.lucide) window.lucide.createIcons();
-}
 
-window.submitResolve = async function(action) {
-    const replyEl = document.getElementById('disputeReply');
-    const reply = replyEl.value.trim();
-    if (!currentDisputeOrder) return;
-    
-    const btnEl = action === 'refund' ? document.getElementById('resolveRefundBtn') : document.getElementById('resolveRejectBtn');
-    
+    let successCount = 0;
+    const failed = [];
+    for (const orderId of ids) {
+        try {
+            const response = await fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/mark_delivered.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ order_id: orderId })
+            });
+            const res = await response.json();
+            if (!response.ok || !res.success) throw new Error(res.error || `HTTP ${response.status}`);
+            successCount++;
+        } catch (error) {
+            failed.push(`#${orderId}: ${error.message}`);
+        }
+    }
+
+    selectedOrderIds.clear();
+    await loadOrders(currentTab);
+
+    if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = original;
+    }
+    if (failed.length) {
+        console.warn('Bulk delivered failed:', failed);
+        toast(`Đã cập nhật ${successCount}/${ids.length} đơn`, 'warning', 'Một số đơn lỗi, xem console để kiểm tra.');
+    } else {
+        toast(`Đã ghi nhận ${successCount} đơn nhà xe báo đã giao`, 'success');
+    }
+};
+
+window.markDelivered = async function markDelivered(btnEl) {
+    const orderId = parseInt(btnEl.dataset.orderId || '0', 10);
+    if (!orderId) return;
+    const accepted = await confirmAction({
+        title: `Ghi nhận nhà xe báo đã giao đơn #${orderId}?`,
+        message: 'Thao tác này chuyển đơn sang bước khách kiểm tra và xác nhận.',
+        detail: 'Không dùng bước này khi shop mới bàn giao cho nhà xe. Chỉ dùng khi nhà xe/shipper báo hàng đã tới địa chỉ nhận.',
+        confirmText: 'Ghi nhận đã giao',
+        tone: 'safe'
+    });
+    if (!accepted) return;
+
+    const original = btnEl.innerHTML;
     btnEl.disabled = true;
-    const originalText = btnEl.innerHTML;
-    btnEl.innerHTML = `<span class="flex items-center justify-center gap-2"><i data-lucide="loader" class="w-5 h-5 animate-spin"></i> Đang gửi...</span>`;
-    if(window.lucide) window.lucide.createIcons();
-    closeModal('resolveModal');
-    
-    const message = action === 'refund' ? 'Chấp nhận hoàn tiền' : 'Từ chối, chuyển Admin';
+    btnEl.innerHTML = `${icon('loader-circle', 'w-4 h-4 animate-spin')} Đang cập nhật`;
+    hydrateIcons();
 
     try {
-        // Thay thế mockApiCall bằng fetch API thực tế
-        const response = await fetch(`/HeThongChamSocCaKoi/backend/api/shop/order_process/resolve_dispute.php`, {
+        const response = await fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/mark_delivered.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ order_id: currentDisputeOrder.OrderID, action: action, reply: reply })
+            body: JSON.stringify({ order_id: orderId })
         });
         const res = await response.json();
-        if (!res.success) throw new Error(res.error || 'Lỗi API');
-
-
-        await loadOrders(currentTab); 
-
-        // FIX: Cập nhật chỉ số Stats sau khi hành động thành công
-        await updateStats(); 
-
-        toast(`✅ Đã xử lý khiếu nại đơn #${currentDisputeOrder.OrderID}: ${message}.`, 'success');
-        
+        if (!response.ok || !res.success) throw new Error(res.error || `HTTP ${response.status}`);
+        await loadOrders(currentTab);
+        toast(`Đơn #${orderId} đã ghi nhận nhà xe báo đã giao`, 'success');
     } catch (error) {
-        toast(`❌ Lỗi: Xử lý khiếu nại thất bại cho đơn #${currentDisputeOrder.OrderID}. ${error.message}`, 'error');
+        toast(`Không thể cập nhật đơn #${orderId}`, 'error', error.message);
     } finally {
         btnEl.disabled = false;
-        btnEl.innerHTML = originalText;
-        replyEl.value = ''; // Clear reply
+        btnEl.innerHTML = original;
+        hydrateIcons();
     }
+};
+
+function parseEvidenceItems(rawEvidence) {
+    if (!rawEvidence) return [];
+    try {
+        const parsed = JSON.parse(rawEvidence);
+        if (Array.isArray(parsed)) {
+            return parsed.map((item) => {
+                if (typeof item === 'string') return { url: item, name: item.split('/').pop() || 'Bằng chứng' };
+                if (item && typeof item === 'object') {
+                    const url = item.url || item.path || '';
+                    return { url, name: item.name || item.original_name || url.split('/').pop() || 'Bằng chứng' };
+                }
+                return null;
+            }).filter(Boolean);
+        }
+    } catch (error) {
+        return [{ url: rawEvidence, name: rawEvidence.split('/').pop() || 'Bằng chứng' }];
+    }
+    return [{ url: rawEvidence, name: rawEvidence.split('/').pop() || 'Bằng chứng' }];
 }
+
+window.openResolveModal = function openResolveModal(orderData) {
+    if (!orderData) {
+        toast('Không đọc được dữ liệu khiếu nại', 'error');
+        return;
+    }
+    currentDisputeOrder = orderData;
+    const reasonEl = document.getElementById('disputeReasonText');
+    if (reasonEl) reasonEl.textContent = orderData.DisputeReason || 'Khách chưa ghi lý do chi tiết.';
+
+    const evidenceItems = parseEvidenceItems(orderData.DisputeEvidence);
+    const evidenceList = document.getElementById('disputeEvidenceList');
+    if (evidenceList) {
+        evidenceList.innerHTML = evidenceItems.length
+            ? evidenceItems.map((item, index) => `
+                <a href="${escapeAttr(item.url)}" target="_blank" style="display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #e7eff3;border-radius:12px;background:#f8fbfc;color:#0d2233;text-decoration:none">
+                    <span>${index + 1}. ${escapeHtml(item.name)}</span>
+                    <b>Mở</b>
+                </a>
+            `).join('')
+            : '<div style="color:#7b8fa1">Chưa có file bằng chứng.</div>';
+    }
+    const modal = document.getElementById('resolveModal');
+    if (modal) modal.style.display = 'flex';
+    hydrateIcons();
+};
+
+window.submitResolve = async function submitResolve(action) {
+    const orderId = Number(currentDisputeOrder?.OrderID || 0);
+    const replyEl = document.getElementById('disputeReply');
+    const reply = replyEl ? replyEl.value.trim() : '';
+    if (!orderId) {
+        toast('Chưa chọn được đơn khiếu nại', 'error');
+        return;
+    }
+
+    const btn = action === 'refund' ? document.getElementById('resolveRefundBtn') : document.getElementById('resolveRejectBtn');
+    const original = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `${icon('loader-circle', 'w-4 h-4 animate-spin')} Đang gửi`;
+        hydrateIcons();
+    }
+
+    try {
+        const response = await fetch('/HeThongChamSocCaKoi/backend/api/shop/order_process/resolve_dispute.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ order_id: orderId, action, reply })
+        });
+        const res = await response.json();
+        if (!response.ok || !res.success) throw new Error(res.error || `HTTP ${response.status}`);
+        closeModal('resolveModal');
+        if (replyEl) replyEl.value = '';
+        await loadOrders(currentTab);
+        toast(action === 'refund' ? `Đã hoàn tiền đơn #${orderId}` : `Đã chuyển đơn #${orderId} cho Admin`, 'success', res.message || '');
+    } catch (error) {
+        toast(`Không thể xử lý khiếu nại đơn #${orderId}`, 'error', error.message);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = original;
+        }
+        hydrateIcons();
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    window.initApp();
+});

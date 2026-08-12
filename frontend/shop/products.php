@@ -2,7 +2,6 @@
 // D:\Xampp\htdocs\HeThongChamSocCaKoi\frontend\shop\products.php
 session_start(); // Đảm bảo session được khởi động trước khi include check_login
 require_once '../../includes/db.php'; // Cần kết nối DB để tính toán thống kê
-require_once '../../includes/check_login.php';
 
 // Kiểm tra quyền
 $role = $_SESSION['role'] ?? 'Customer';
@@ -10,6 +9,8 @@ if (!in_array($role, ['Admin', 'Shop'], true)) {
     header('Location: /HeThongChamSocCaKoi/frontend/customer/shopping/products.php');
     exit;
 }
+
+require_once '../../includes/check_login.php';
 
 $shopId = $_SESSION['userid'];
 
@@ -274,6 +275,7 @@ include "../../includes/header.php";
         <form id="product-form" enctype="multipart/form-data">
             <input type="hidden" name="ProductID">
             <input type="hidden" name="CurrentImageURL">
+            <input type="hidden" name="VariantsJson" id="product-variants-json">
 
             <div class="p-6 grid grid-cols-1 md:grid-cols-12 gap-8">
                 <!-- Left Form -->
@@ -336,6 +338,22 @@ include "../../includes/header.php";
                 </div>
             </div>
 
+            <div class="px-6 pb-6">
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-800">Phân loại sản phẩm</h4>
+                            <p class="text-xs text-slate-500 mt-1">Dùng cho size, khối lượng, màu sắc hoặc gói dịch vụ. Nếu bỏ trống, hệ thống tự dùng giá/kho chính.</p>
+                        </div>
+                        <button type="button" onclick="addVariantRow()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 text-sky-600 text-xs font-bold hover:bg-sky-50 transition-colors">
+                            + Thêm phân loại
+                        </button>
+                    </div>
+
+                    <div id="product-variant-list" class="space-y-2"></div>
+                </div>
+            </div>
+
             <!-- Footer -->
             <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-3">
                 <button type="button" onclick="closeProductForm()" class="px-5 py-2.5 rounded-xl text-slate-600 font-bold hover:bg-white hover:shadow-sm transition-all">Hủy bỏ</button>
@@ -375,6 +393,6 @@ include "../../includes/header.php";
 <script>
     window.role = "<?= $_SESSION['role'] ?? 'Customer' ?>";
 </script>
-<script src="/HeThongChamSocCaKoi/assets/js/shop/products.js"></script>
+<script src="/HeThongChamSocCaKoi/assets/js/shop/products.js?v=<?= filemtime(__DIR__ . '/../../assets/js/shop/products.js') ?>"></script>
 
 <?php include "../../includes/footer.php"; ?>

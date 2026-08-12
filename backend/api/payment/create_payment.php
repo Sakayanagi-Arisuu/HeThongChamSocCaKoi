@@ -49,6 +49,19 @@ $PAYOS_CHECKSUM  = $config['payos']['checksum_key'];
 $returnUrl = $base . "/HeThongChamSocCaKoi/frontend/thanks.php?order={$orderId}";
 $cancelUrl = $base . "/HeThongChamSocCaKoi/frontend/cancel.php?order={$orderId}";
 
+function redirectPaymentConfigError(int $orderId, string $message): void
+{
+    $_SESSION['checkout_payment_error'] = $message;
+    header('Location: /HeThongChamSocCaKoi/frontend/customer/shopping/checkout.php?order=' . $orderId);
+    exit;
+}
+
+$intentTs = (int)($_SESSION['checkout_payment_intent'][$orderId] ?? 0);
+if ($intentTs <= 0 || (time() - $intentTs) > 900) {
+    redirectPaymentConfigError($orderId, 'Phien thanh toan da het han. Vui long xac nhan lai thong tin don hang.');
+}
+unset($_SESSION['checkout_payment_intent'][$orderId]);
+
 // ====================================================
 // 🔎 LẤY THÔNG TIN ĐƠN HÀNG TỪ DB
 // ====================================================
@@ -87,14 +100,83 @@ $amountRaw = (int)round((float)$orderRow['TotalAmount']);
 // 🔥 [MỚI] XỬ LÝ ĐƠN HÀNG 0đ (Do Voucher giảm 100%)
 // ====================================================
 if ($amountRaw <= 0) {
-    // Tự động cập nhật thành công
-    $conn->query("
-        UPDATE Orders 
-        SET PaymentStatus = 'PAID', 
-            Status = 'Processing', 
-            PaymentMethod = 'Free/Voucher' 
-        WHERE OrderID = $orderId
-    ");
+    $conn->begin_transaction();
+
+    try {
+        $oldStatus = (string)($orderRow['Status'] ?? 'Pending');
+        $freeMethod = 'free';
+        $paidStatus = 'PAID';
+        $processingStatus = 'Processing';
+
+        // Tự động cập nhật thành công
+        $stmtFree = $conn->prepare("
+            UPDATE Orders
+            SET PaymentStatus = ?,
+                Status = ?,
+                PaymentMethod = ?
+            WHERE OrderID = ?
+        ");
+        $stmtFree->bind_param("sssi", $paidStatus, $processingStatus, $freeMethod, $orderId);
+        $stmtFree->execute();
+        $stmtFree->close();
+
+        $stmtPayment = $conn->prepare("
+            INSERT INTO Payment (UserID, OrderID, PaymentMethod, Provider, PaymentStatus, Amount)
+            VALUES (?, ?, 'Free/Voucher', 'free', 'PAID', 0)
+        ");
+        $stmtPayment->bind_param("ii", $userID, $orderId);
+        $stmtPayment->execute();
+        $stmtPayment->close();
+
+        $stmtVariantStock = $conn->prepare("
+            UPDATE ProductVariant pv
+            JOIN OrderDetail od ON pv.VariantID = od.VariantID
+            SET pv.Stock = GREATEST(pv.Stock - od.Quantity, 0)
+            WHERE od.OrderID = ? AND od.VariantID IS NOT NULL
+        ");
+        $stmtVariantStock->bind_param("i", $orderId);
+        $stmtVariantStock->execute();
+        $stmtVariantStock->close();
+
+        $stmtStock = $conn->prepare("
+            UPDATE Product p
+            JOIN OrderDetail od ON p.ProductID = od.ProductID
+            SET p.Stock = GREATEST(p.Stock - od.Quantity, 0)
+            WHERE od.OrderID = ?
+        ");
+        $stmtStock->bind_param("i", $orderId);
+        $stmtStock->execute();
+        $stmtStock->close();
+
+        $stmtCart = $conn->prepare("
+            DELETE c
+            FROM Cart c
+            INNER JOIN OrderDetail od
+                ON od.ProductID = c.ProductID
+               AND od.VariantID <=> c.VariantID
+            WHERE c.UserID = ? AND od.OrderID = ?
+        ");
+        $stmtCart->bind_param("ii", $userID, $orderId);
+        $stmtCart->execute();
+        $stmtCart->close();
+
+        if ($oldStatus !== 'Processing') {
+            $note = 'Đơn hàng 0đ do voucher được xác nhận thanh toán';
+            $stmtHist = $conn->prepare("
+                INSERT INTO OrderStatusHistory (OrderID, OldStatus, NewStatus, Note, ChangedByUserID)
+                VALUES (?, ?, 'Processing', ?, ?)
+            ");
+            $stmtHist->bind_param("issi", $orderId, $oldStatus, $note, $userID);
+            $stmtHist->execute();
+            $stmtHist->close();
+        }
+
+        $conn->commit();
+    } catch (Throwable $e) {
+        $conn->rollback();
+        http_response_code(500);
+        die("⚠️ Không thể xác nhận đơn hàng miễn phí. Vui lòng thử lại.");
+    }
     
     // Chuyển hướng đến trang cảm ơn ngay lập tức
     header("Location: " . $returnUrl);
@@ -113,6 +195,10 @@ $updMethod->close();
 // 🟢 XỬ LÝ PAYOS (VIETQR - Code cũ giữ nguyên)
 // ====================================================
 if ($paymentMethod === 'vietqr') {
+    if (empty($config['payos']['configured'])) {
+        redirectPaymentConfigError($orderId, 'Cổng VietQR đang tạm ngưng vì thiếu cấu hình thanh toán. Vui lòng chọn KoiPay hoặc thử lại sau.');
+    }
+
     // Mô tả: KOI + 6 số cuối orderId
     $description = 'KOI' . substr((string)$orderId, -6);
 
@@ -175,6 +261,10 @@ if ($paymentMethod === 'vietqr') {
 // 💳 XỬ LÝ VNPAY (Code cũ + Fix lỗi trùng mã)
 // ====================================================
 if ($paymentMethod === 'vnpay') {
+    if (empty($config['vnpay']['configured'])) {
+        redirectPaymentConfigError($orderId, 'Cổng VNPay đang tạm ngưng vì thiếu cấu hình thanh toán. Vui lòng chọn KoiPay hoặc thử lại sau.');
+    }
+
     // 🔥 [FIX] Thêm time() để tránh lỗi "Order already exists" khi thanh toán lại
     $vnp_TxnRef     = $orderId . "_" . time(); 
     

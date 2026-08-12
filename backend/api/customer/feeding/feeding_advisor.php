@@ -29,6 +29,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 // Kết nối Database
 require_once '../../../../includes/db.php';
+require_once '../../../../includes/gemini_config.php';
 
 // =================================================================================================
 // SECTION 1: HELPER FUNCTIONS (CÁC HÀM HỖ TRỢ)
@@ -374,6 +375,14 @@ $forceRefresh = !empty($input['force_refresh']); // true nếu user bấm “Tí
 
 // [V3.0] Nhận dữ liệu thời tiết từ Frontend
 $weatherData  = $input['weather_forecast'] ?? null;
+$input_fish_count = (isset($input['fish_count']) && $input['fish_count'] !== '' && $input['fish_count'] !== null)
+    ? intval($input['fish_count'])
+    : null;
+$input_avg_weight = (isset($input['avg_weight']) && $input['avg_weight'] !== '' && $input['avg_weight'] !== null)
+    ? floatval($input['avg_weight'])
+    : null;
+$has_form_fish_profile = ($input_fish_count !== null && $input_fish_count > 0)
+    || ($input_avg_weight !== null && $input_avg_weight > 0);
 
 if ($pond_id <= 0) bail("pond_id invalid");
 
@@ -407,9 +416,10 @@ while ($r = $res->fetch_assoc()) {
         "Weight" => floatval($r["Weight"])   // kg
     ];
 }
-if (count($kois) == 0) bail("Hồ không có cá");
+if (count($kois) == 0 && !$has_form_fish_profile) bail("Hồ không có cá");
 
-$fish_count   = count($kois);
+$db_fish_count = count($kois);
+$fish_count   = $db_fish_count;
 $total_weight = 0;
 $total_length = 0;
 
@@ -418,8 +428,19 @@ foreach ($kois as $k) {
     $total_length += $k["Length"];
 }
 
-$avg_weight = $total_weight / $fish_count;
-$avg_length = $total_length / $fish_count;
+$db_total_weight = $total_weight;
+$avg_weight = $fish_count > 0 ? $total_weight / $fish_count : 0;
+$avg_length = $fish_count > 0 ? $total_length / $fish_count : 0;
+
+if ($input_fish_count !== null && $input_fish_count > 0) {
+    $fish_count = $input_fish_count;
+}
+if ($input_avg_weight !== null && $input_avg_weight > 0) {
+    $avg_weight = $input_avg_weight;
+}
+if ($has_form_fish_profile) {
+    $total_weight = $fish_count * $avg_weight;
+}
 
 // 4. Tính toán Thể trạng (BCS - Body Condition Score)
 $groups = ["thin" => 0, "normal" => 0, "fat" => 0];
@@ -432,6 +453,10 @@ foreach ($kois as $k) {
     if ($bcs < 0.012)        $groups["thin"]++;
     elseif ($bcs > 0.018)    $groups["fat"]++;
     else                     $groups["normal"]++;
+}
+
+if ($has_form_fish_profile && $db_total_weight <= 0) {
+    $groups = ["thin" => 0, "normal" => $fish_count, "fat" => 0];
 }
 
 $body_state = "hỗn hợp";
@@ -752,8 +777,19 @@ if (!$forceRefresh && file_exists($cacheFile) && (time() - filemtime($cacheFile)
 }
 
 // 7.1. Gọi Gemini API
-$apiKey = "AIzaSyA3ZyLAlqboXcCGqI7Sliq54VIi2_tqXLA"; 
+$apiKey = kcs_gemini_api_key();
 $model  = "gemini-2.5-flash";
+
+if ($apiKey === '') {
+    $fb = build_fallback_output(
+        $body_state, $water_quality_text, $objective, $fish_count, $avg_weight,
+        $groups, $water_temp, $total_weight, $baseline_rate, $baseline_daily_g, $weatherRisk
+    );
+    $fb["ai_warning"] = "Chưa cấu hình GEMINI_API_KEY, áp dụng quy tắc nội bộ.";
+    file_put_contents($cacheFile, json_encode($fb, JSON_UNESCAPED_UNICODE));
+    echo json_encode($fb, JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 $baseline_rate_rounded  = round($baseline_rate, 2);
 $learning_rate_rounded  = round($learning_rate, 2);
@@ -805,7 +841,7 @@ $payload = [
     ]
 ];
 
-$url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey";
+$url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=" . rawurlencode($apiKey);
 
 $ch = curl_init($url);
 curl_setopt_array($ch, [
@@ -814,8 +850,8 @@ curl_setopt_array($ch, [
     CURLOPT_HTTPHEADER     => ["Content-Type: application/json"],
     CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
     CURLOPT_TIMEOUT        => 30,
-    CURLOPT_SSL_VERIFYPEER => false, 
-    CURLOPT_SSL_VERIFYHOST => 0
+    CURLOPT_SSL_VERIFYPEER => true,
+    CURLOPT_SSL_VERIFYHOST => 2
 ]);
 
 $res  = curl_exec($ch);

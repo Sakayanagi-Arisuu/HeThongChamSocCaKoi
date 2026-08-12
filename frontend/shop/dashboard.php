@@ -1,12 +1,9 @@
 <?php
-// D:\Xampp\htdocs\HeThongChamSocCaKoi\frontend\shop\dashboard.php
 session_start();
 require_once '../../includes/db.php';
 require_once '../../includes/check_login.php';
 
-// Chỉ cho phép Shop truy cập
-if ($_SESSION['role'] !== 'Shop') {
-    // Nếu là request AJAX mà không có quyền -> trả lỗi JSON
+if (($_SESSION['role'] ?? '') !== 'Shop') {
     if (isset($_GET['ajax'])) {
         http_response_code(403);
         echo json_encode(['error' => 'Unauthorized']);
@@ -16,386 +13,976 @@ if ($_SESSION['role'] !== 'Shop') {
     exit;
 }
 
-$shopId = $_SESSION['userid'];
+$shopId = (int)$_SESSION['userid'];
+$shopName = $_SESSION['username'] ?? 'Shop';
 
-// ====================================================
-// 1. XỬ LÝ DỮ LIỆU BIỂU ĐỒ (DÙNG CHUNG CHO CẢ LOAD TRANG VÀ AJAX)
-// ====================================================
-
-// Mặc định: 7 ngày gần nhất
-$default_start = date('Y-m-d', strtotime('-6 days'));
-$default_end = date('Y-m-d');
-
-// Lấy giá trị từ GET request
-// **Đã gõ lại các dòng này để loại bỏ ký tự trắng ẩn**
-$filter_start = isset($_GET['start_date']) && !empty($_GET['start_date']) ? $_GET['start_date'] : $default_start;
-$filter_end = isset($_GET['end_date']) && !empty($_GET['end_date']) ? $_GET['end_date'] : $default_end;
-
-// Đảm bảo ngày kết thúc không nhỏ hơn ngày bắt đầu
-if ($filter_start > $filter_end) {
-    $temp = $filter_start;
-    $filter_start = $filter_end;
-    $filter_end = $temp;
+function shop_money(float $amount): string
+{
+    return number_format($amount, 0, ',', '.') . ' đ';
 }
 
-// Query dữ liệu biểu đồ
-$sqlChart = "
-    SELECT DATE(o.CompletedAt) as report_date, SUM(o.NetEarnings) as revenue
+function shop_date_or_default(?string $value, string $fallback): string
+{
+    if (!$value) return $fallback;
+    $dt = DateTime::createFromFormat('Y-m-d', $value);
+    return $dt ? $dt->format('Y-m-d') : $fallback;
+}
+
+function seller_order_status_label(string $status): string
+{
+    $labels = [
+        'Pending' => 'Chờ xác nhận',
+        'Processing' => 'Chuẩn bị hàng',
+        'Shipped' => 'Đang vận chuyển',
+        'Delivered' => 'Nhà xe báo đã giao',
+        'Completed' => 'Hoàn thành',
+        'Dispute' => 'Đang khiếu nại',
+        'AdminReview' => 'Chờ Admin xử lý',
+        'Refunded' => 'Đã hoàn tiền',
+        'Cancelled' => 'Đã hủy',
+    ];
+    return $labels[$status] ?? $status;
+}
+
+function seller_payment_status_label(string $status): string
+{
+    $labels = [
+        'PAID' => 'Đã thanh toán',
+        'PENDING' => 'Chưa thanh toán',
+        'FAILED' => 'Thanh toán lỗi',
+        'CANCELLED' => 'Đã hủy',
+    ];
+    return $labels[$status] ?? $status;
+}
+
+$defaultStart = date('Y-m-d', strtotime('-13 days'));
+$defaultEnd = date('Y-m-d');
+$filterStart = shop_date_or_default($_GET['start_date'] ?? null, $defaultStart);
+$filterEnd = shop_date_or_default($_GET['end_date'] ?? null, $defaultEnd);
+if ($filterStart > $filterEnd) {
+    [$filterStart, $filterEnd] = [$filterEnd, $filterStart];
+}
+
+$chartSql = "
+    SELECT DATE(o.CompletedAt) AS report_date, COALESCE(SUM(o.NetEarnings), 0) AS revenue
     FROM Orders o
-    JOIN OrderDetail od ON o.OrderID = od.OrderID
-    JOIN Product p ON od.ProductID = p.ProductID
-    WHERE p.ShopID = ? 
-      AND o.Status = 'Completed' 
+    WHERE o.Status = 'Completed'
       AND DATE(o.CompletedAt) BETWEEN ? AND ?
+      AND EXISTS (
+          SELECT 1
+          FROM OrderDetail od
+          JOIN Product p ON p.ProductID = od.ProductID
+          WHERE od.OrderID = o.OrderID
+            AND p.ShopID = ?
+      )
     GROUP BY DATE(o.CompletedAt)
     ORDER BY report_date ASC
 ";
-
-$stmtC = $conn->prepare($sqlChart);
-$stmtC->bind_param("iss", $shopId, $filter_start, $filter_end);
-$stmtC->execute();
-$resultChart = $stmtC->get_result();
-
+$stmtChart = $conn->prepare($chartSql);
+$stmtChart->bind_param('ssi', $filterStart, $filterEnd, $shopId);
+$stmtChart->execute();
+$resultChart = $stmtChart->get_result();
 $dbData = [];
 while ($row = $resultChart->fetch_assoc()) {
     $dbData[$row['report_date']] = (float)$row['revenue'];
 }
-$stmtC->close();
+$stmtChart->close();
 
-// Chuẩn bị dữ liệu đầy đủ cho các ngày (lấp đầy ngày trống bằng 0)
 $chartLabels = [];
 $chartData = [];
-
-$currentDate = new DateTime($filter_start);
-$endDateObj = new DateTime($filter_end);
-$endDateObj->modify('+1 day'); // Để vòng lặp bao gồm cả ngày cuối cùng
-
-$interval = DateInterval::createFromDateString('1 day');
-$period = new DatePeriod($currentDate, $interval, $endDateObj);
-
-// **Đã làm sạch hoàn toàn vòng lặp này để khắc phục lỗi line 77**
+$period = new DatePeriod(
+    new DateTime($filterStart),
+    DateInterval::createFromDateString('1 day'),
+    (new DateTime($filterEnd))->modify('+1 day')
+);
 foreach ($period as $dt) {
-    $dateKey = $dt->format("Y-m-d"); 
-    $displayDate = $dt->format("d/m"); 
-    
-    $chartLabels[] = $displayDate;
-    $chartData[] = isset($dbData[$dateKey]) ? $dbData[$dateKey] : 0;
+    $key = $dt->format('Y-m-d');
+    $chartLabels[] = $dt->format('d/m');
+    $chartData[] = $dbData[$key] ?? 0;
 }
-
 $totalPeriodRevenue = array_sum($chartData);
 
-// ====================================================
-// 2. TRẢ VỀ JSON NẾU LÀ AJAX REQUEST (Không render HTML)
-// ====================================================
-if (isset($_GET['ajax']) && $_GET['ajax'] == 1) {
-    header('Content-Type: application/json');
+if (isset($_GET['ajax']) && (string)$_GET['ajax'] === '1') {
+    header('Content-Type: application/json; charset=utf-8');
     echo json_encode([
         'labels' => $chartLabels,
         'data' => $chartData,
         'totalRevenue' => $totalPeriodRevenue,
-        'formattedTotal' => number_format($totalPeriodRevenue, 0, ',', '.') . ' đ',
-        'startDate' => $filter_start,
-        'endDate' => $filter_end
-    ]);
-    exit; // Dừng thực thi PHP tại đây
+        'formattedTotal' => shop_money((float)$totalPeriodRevenue),
+        'startDate' => $filterStart,
+        'endDate' => $filterEnd,
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
-// ====================================================
-// 3. NẾU KHÔNG PHẢI AJAX => LẤY DỮ LIỆU CARD & RENDER HTML
-// ====================================================
+$walletStmt = $conn->prepare("SELECT FullName, AccountBalance, DepositBalance FROM Users WHERE UserID = ? LIMIT 1");
+$walletStmt->bind_param('i', $shopId);
+$walletStmt->execute();
+$wallet = $walletStmt->get_result()->fetch_assoc() ?: [];
+$walletStmt->close();
+$displayName = $wallet['FullName'] ?: $shopName;
+$availableBalance = (float)($wallet['AccountBalance'] ?? 0);
+$depositBalance = (float)($wallet['DepositBalance'] ?? 0);
+$depositTarget = 2000000.0;
+$depositDeficit = max(0, $depositTarget - $depositBalance);
+$depositPercent = $depositTarget > 0 ? max(0, min(100, ($depositBalance / $depositTarget) * 100)) : 100;
 
-$page_title = "Kênh Người Bán - Dashboard";
-
-// A. Tổng sản phẩm
-$stmtProd = $conn->prepare("SELECT COUNT(*) as total FROM Product WHERE ShopID = ?");
-$stmtProd->bind_param("i", $shopId);
-$stmtProd->execute();
-$prodCount = $stmtProd->get_result()->fetch_assoc()['total'];
-$stmtProd->close();
-
-// B. Đơn cần xử lý (Pending + Processing)
-$stmtOrder = $conn->prepare("
-    SELECT COUNT(DISTINCT o.OrderID) as total
-    FROM Orders o
-    JOIN OrderDetail od ON o.OrderID = od.OrderID
-    JOIN Product p ON od.ProductID = p.ProductID
-    WHERE p.ShopID = ? AND o.Status IN ('Pending', 'Processing')
-");
-$stmtOrder->bind_param("i", $shopId);
-$stmtOrder->execute();
-$orderPendingCount = $stmtOrder->get_result()->fetch_assoc()['total'];
-$stmtOrder->close();
-
-// C. Số dư ví (Giữ lại cho các tính năng khác, không dùng cho card "Doanh thu" nữa)
-$stmtWallet = $conn->prepare("SELECT AccountBalance FROM Users WHERE UserID = ?");
-$stmtWallet->bind_param("i", $shopId);
-$stmtWallet->execute();
-$walletBalance = $stmtWallet->get_result()->fetch_assoc()['AccountBalance'] ?? 0;
-$stmtWallet->close();
-
-// D. Voucher Active
-$stmtVoucher = $conn->prepare("SELECT COUNT(*) as total FROM Voucher WHERE ShopID = ? AND Status = 'active' AND EndDate >= NOW()");
-$stmtVoucher->bind_param("i", $shopId);
-$stmtVoucher->execute();
-$voucherCount = $stmtVoucher->get_result()->fetch_assoc()['total'];
-$stmtVoucher->close();
-
-// E. Tổng doanh thu tích lũy (Tổng doanh thu bán hàng - Gross Sales, không tính phí và ký quỹ)
-// Truy vấn tổng TotalAmount (giá trị đơn hàng) của các đơn hàng đã hoàn thành có sản phẩm của Shop này.
-$sqlCumulativeRevenue = "
-    SELECT COALESCE(SUM(o.TotalAmount), 0) as total_gross_revenue
-    FROM Orders o
-    WHERE o.OrderID IN (
-        SELECT DISTINCT od.OrderID
+$productStmt = $conn->prepare("
+    SELECT
+        COUNT(p.ProductID) AS ProductCount,
+        COALESCE(SUM(s.SoldQty), 0) AS SoldCount,
+        SUM(CASE WHEN Stock <= 5 THEN 1 ELSE 0 END) AS LowStockCount,
+        COALESCE(SUM(r.RatingSum) / NULLIF(SUM(r.RatingCount), 0), 0) AS RatingAverage,
+        COALESCE(SUM(r.RatingCount), 0) AS RatingCount
+    FROM Product p
+    LEFT JOIN (
+        SELECT od.ProductID, SUM(od.Quantity) AS SoldQty
         FROM OrderDetail od
-        JOIN Product p ON od.ProductID = p.ProductID
-        WHERE p.ShopID = ?
+        JOIN Orders o ON o.OrderID = od.OrderID
+        WHERE o.Status IN ('Delivered', 'Completed')
+        GROUP BY od.ProductID
+    ) s ON s.ProductID = p.ProductID
+    LEFT JOIN (
+        SELECT pr.ProductID, COUNT(*) AS RatingCount, SUM(pr.Rating) AS RatingSum
+        FROM ProductReview pr
+        JOIN Orders ro ON ro.OrderID = pr.OrderID
+        JOIN OrderDetail rod ON rod.OrderID = ro.OrderID AND rod.ProductID = pr.ProductID
+        WHERE pr.Status = 'approved'
+          AND pr.IsVerifiedPurchase = 1
+          AND ro.Status IN ('Delivered', 'Completed')
+        GROUP BY pr.ProductID
+    ) r ON r.ProductID = p.ProductID
+    WHERE p.ShopID = ?
+");
+$productStmt->bind_param('i', $shopId);
+$productStmt->execute();
+$productStats = $productStmt->get_result()->fetch_assoc() ?: [];
+$productStmt->close();
+
+$voucherStmt = $conn->prepare("SELECT COUNT(*) AS ActiveVoucher FROM Voucher WHERE ShopID = ? AND Status = 'active' AND EndDate >= NOW()");
+$voucherStmt->bind_param('i', $shopId);
+$voucherStmt->execute();
+$activeVoucher = (int)($voucherStmt->get_result()->fetch_assoc()['ActiveVoucher'] ?? 0);
+$voucherStmt->close();
+
+$orderStatsStmt = $conn->prepare("
+    SELECT
+        COUNT(DISTINCT o.OrderID) AS TotalOrders,
+        COUNT(DISTINCT CASE WHEN o.Status = 'Pending' THEN o.OrderID END) AS PendingOrders,
+        COUNT(DISTINCT CASE WHEN o.Status = 'Pending' AND o.PaymentStatus = 'PAID' THEN o.OrderID END) AS PaidPendingOrders,
+        COUNT(DISTINCT CASE WHEN o.Status = 'Pending' AND o.PaymentStatus IN ('PENDING', 'FAILED') AND o.OrderDate < DATE_SUB(NOW(), INTERVAL 24 HOUR) THEN o.OrderID END) AS UnpaidOverdueOrders,
+        COUNT(DISTINCT CASE WHEN o.Status = 'Pending' AND o.PaymentStatus = 'PAID' AND o.OrderDate < DATE_SUB(NOW(), INTERVAL 12 HOUR) THEN o.OrderID END) AS PaidOverdueOrders,
+        COUNT(DISTINCT CASE WHEN o.Status = 'Processing' THEN o.OrderID END) AS ProcessingOrders,
+        COUNT(DISTINCT CASE WHEN o.Status = 'Shipped' THEN o.OrderID END) AS ShippedOrders,
+        COUNT(DISTINCT CASE WHEN o.Status = 'Delivered' THEN o.OrderID END) AS DeliveredOrders,
+        COUNT(DISTINCT CASE WHEN o.Status = 'Dispute' THEN o.OrderID END) AS DisputeOrders,
+        COUNT(DISTINCT CASE WHEN o.Status = 'Completed' AND DATE_FORMAT(o.CompletedAt, '%Y-%m') = DATE_FORMAT(NOW(), '%Y-%m') THEN o.OrderID END) AS CompletedThisMonth,
+        COALESCE(SUM(CASE WHEN o.Status = 'Completed' THEN o.NetEarnings ELSE 0 END), 0) AS NetRevenueAllTime
+    FROM Orders o
+    WHERE EXISTS (
+        SELECT 1
+        FROM OrderDetail od
+        JOIN Product p ON p.ProductID = od.ProductID
+        WHERE od.OrderID = o.OrderID
+          AND p.ShopID = ?
     )
-    AND o.Status = 'Completed'
-";
-$stmtCumulativeRevenue = $conn->prepare($sqlCumulativeRevenue);
-$stmtCumulativeRevenue->bind_param("i", $shopId);
-$stmtCumulativeRevenue->execute();
-$totalCumulativeRevenue = $stmtCumulativeRevenue->get_result()->fetch_assoc()['total_gross_revenue'] ?? 0;
-$stmtCumulativeRevenue->close();
+");
+$orderStatsStmt->bind_param('i', $shopId);
+$orderStatsStmt->execute();
+$orderStats = $orderStatsStmt->get_result()->fetch_assoc() ?: [];
+$orderStatsStmt->close();
 
+$recentStmt = $conn->prepare("
+    SELECT
+        o.OrderID, o.OrderDate, o.TotalAmount, o.Status, o.PaymentStatus, o.ReceiverName,
+        (
+            SELECT GROUP_CONCAT(CONCAT(p2.Name, ' x', od2.Quantity) ORDER BY od2.OrderDetailID SEPARATOR ', ')
+            FROM OrderDetail od2
+            JOIN Product p2 ON p2.ProductID = od2.ProductID
+            WHERE od2.OrderID = o.OrderID
+        ) AS ItemSummary
+    FROM Orders o
+    WHERE EXISTS (
+        SELECT 1
+        FROM OrderDetail od
+        JOIN Product p ON p.ProductID = od.ProductID
+        WHERE od.OrderID = o.OrderID
+          AND p.ShopID = ?
+    )
+    ORDER BY o.OrderDate DESC
+    LIMIT 6
+");
+$recentStmt->bind_param('i', $shopId);
+$recentStmt->execute();
+$recentOrders = $recentStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$recentStmt->close();
 
+$topStmt = $conn->prepare("
+    SELECT
+        p.ProductID,
+        p.Name,
+        p.Stock,
+        p.ImageURL,
+        COALESCE(s.SoldQty, 0) AS SoldCount,
+        COALESCE(r.RatingAverage, 0) AS RatingAverage,
+        COALESCE(r.RatingCount, 0) AS RatingCount
+    FROM Product p
+    LEFT JOIN (
+        SELECT od.ProductID, SUM(od.Quantity) AS SoldQty
+        FROM OrderDetail od
+        JOIN Orders o ON o.OrderID = od.OrderID
+        WHERE o.Status IN ('Delivered', 'Completed')
+        GROUP BY od.ProductID
+    ) s ON s.ProductID = p.ProductID
+    LEFT JOIN (
+        SELECT pr.ProductID, COUNT(*) AS RatingCount, AVG(pr.Rating) AS RatingAverage
+        FROM ProductReview pr
+        JOIN Orders ro ON ro.OrderID = pr.OrderID
+        JOIN OrderDetail rod ON rod.OrderID = ro.OrderID AND rod.ProductID = pr.ProductID
+        WHERE pr.Status = 'approved'
+          AND pr.IsVerifiedPurchase = 1
+          AND ro.Status IN ('Delivered', 'Completed')
+        GROUP BY pr.ProductID
+    ) r ON r.ProductID = p.ProductID
+    WHERE p.ShopID = ?
+    ORDER BY SoldCount DESC, RatingCount DESC, RatingAverage DESC, p.ProductID DESC
+    LIMIT 5
+");
+$topStmt->bind_param('i', $shopId);
+$topStmt->execute();
+$topProducts = $topStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$topStmt->close();
+
+$page_title = 'KoiCareS Seller Center';
 include '../../includes/header.php';
 ?>
 
-<!-- Thư viện Chart.js -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
-    :root {
-        --primary-blue: #0ea5e9;
-        --secondary-bg: #f1f5f9;
-        --text-dark: #0f172a;
-        --text-gray: #64748b;
+    .seller-dashboard {
+        width: min(100% - 32px, 1440px);
+        margin: 26px auto 58px;
+        color: #102033;
     }
 
-    body { background-color: var(--secondary-bg); font-family: system-ui, -apple-system, sans-serif; }
-
-    .dashboard-container { max-width: 1200px; margin: 30px auto; padding: 0 20px; }
-
-    /* Banner */
-    .welcome-banner {
-        background: white; padding: 25px; border-radius: 12px; margin-bottom: 25px;
-        border-left: 5px solid var(--primary-blue);
-        box-shadow: 0 2px 10px rgba(0,0,0,0.03);
-        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    .seller-hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(320px, .8fr);
+        gap: 18px;
+        margin-bottom: 18px;
     }
-    .welcome-text h1 { margin: 0; font-size: 1.5rem; color: var(--text-dark); }
-    .welcome-text p { margin: 5px 0 0; color: var(--text-gray); }
-    .date-badge { background: #e0f2fe; color: #0284c7; padding: 8px 15px; border-radius: 20px; font-weight: 600; font-size: 0.9rem; }
 
-    /* Cards Grid */
-    .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 30px; }
-    
-    .dash-card {
-        background: white; border-radius: 12px; padding: 20px;
-        border: 1px solid #e2e8f0; text-decoration: none; color: inherit;
-        transition: 0.2s; display: flex; flex-direction: column;
+    .seller-hero-main,
+    .seller-hero-wallet,
+    .seller-panel,
+    .seller-kpi,
+    .seller-action-card {
+        border: 1px solid #d8e6ec;
+        border-radius: 22px;
+        background: #fff;
+        box-shadow: 0 18px 50px rgba(10, 34, 52, .08);
     }
-    .dash-card:hover { transform: translateY(-3px); box-shadow: 0 10px 20px -5px rgba(0,0,0,0.1); border-color: var(--primary-blue); }
-    
-    .card-top { display: flex; justify-content: space-between; align-items: start; margin-bottom: 15px; }
-    .card-icon { width: 45px; height: 45px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; }
-    .card-products .card-icon { background: #e0f2fe; color: #0284c7; }
-    .card-orders .card-icon { background: #ffedd5; color: #ea580c; }
-    .card-wallet .card-icon { background: #dcfce7; color: #16a34a; }
-    .card-vouchers .card-icon { background: #f3e8ff; color: #9333ea; }
-    
-    .card-title { color: var(--text-gray); font-size: 0.9rem; font-weight: 600; }
-    .card-value { font-size: 1.8rem; font-weight: 700; color: var(--text-dark); margin-top: 5px; }
-    .card-link { font-size: 0.85rem; color: var(--primary-blue); font-weight: 600; margin-top: auto; }
 
-    /* Chart Section & Filter */
-    .chart-section {
-        background: white; border-radius: 12px; padding: 25px;
-        border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(0,0,0,0.03);
-        margin-bottom: 30px;
+    .seller-hero-main {
+        min-height: 302px;
+        padding: 30px;
+        overflow: hidden;
+        background:
+            linear-gradient(135deg, rgba(7, 91, 100, .94), rgba(15, 32, 51, .92)),
+            radial-gradient(circle at 80% 10%, rgba(249, 115, 22, .3), transparent 34%),
+            url('/HeThongChamSocCaKoi/assets/images/marketplace/market_hero_bundle_commerce.jpg') center/cover;
+        color: #fff;
     }
-    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 15px; }
-    .chart-info h3 { margin: 0; color: var(--text-dark); font-size: 1.2rem; }
-    .chart-info span { font-size: 0.9rem; color: var(--text-gray); }
 
-    /* Filter Form Styles */
-    .filter-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .filter-group { display: flex; align-items: center; gap: 5px; }
-    .form-control-sm { padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; }
-    .btn-filter { background: var(--primary-blue); color: white; border: none; padding: 6px 15px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: 0.2s; }
-    .btn-filter:hover { background: #0284c7; }
-    .btn-filter:disabled { opacity: 0.7; cursor: not-allowed; }
-    
-    .quick-filters a {
-        padding: 5px 10px; font-size: 0.85rem; background: #f1f5f9; color: var(--text-dark);
-        text-decoration: none; border-radius: 5px; margin-right: 5px; transition: 0.2s; cursor: pointer;
+    .seller-eyebrow {
+        display: inline-flex;
+        min-height: 32px;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, .28);
+        background: rgba(255, 255, 255, .12);
+        color: #fff;
+        font-size: 12px;
+        font-weight: 950;
+        text-transform: uppercase;
     }
-    .quick-filters a:hover, .quick-filters a.active { background: #e0f2fe; color: #0284c7; font-weight: 600; }
 
-    /* Quick Actions */
-    .quick-actions h3 { color: var(--text-dark); font-size: 1.2rem; margin-bottom: 15px; }
-    .action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; }
-    .action-btn {
-        background: white; padding: 15px; border-radius: 10px; border: 1px solid #e2e8f0;
-        text-decoration: none; color: var(--text-dark); font-weight: 600;
-        display: flex; align-items: center; gap: 10px; transition: 0.2s;
+    .seller-hero h1 {
+        max-width: 780px;
+        margin: 18px 0 10px;
+        font-size: clamp(36px, 5vw, 68px);
+        line-height: .94;
+        font-weight: 950;
+        letter-spacing: 0;
     }
-    .action-btn:hover { background: #f8fafc; border-color: var(--primary-blue); }
 
-    @media (max-width: 768px) {
-        .dashboard-grid { grid-template-columns: 1fr; }
-        .chart-header { flex-direction: column; align-items: flex-start; }
-        .filter-form { width: 100%; }
-        .form-control-sm { width: 100%; }
+    .seller-hero p {
+        max-width: 760px;
+        margin: 0;
+        color: rgba(255, 255, 255, .82);
+        font-size: 15px;
+        line-height: 1.65;
+    }
+
+    .seller-hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 24px;
+    }
+
+    .seller-btn {
+        display: inline-flex;
+        min-height: 46px;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        border: 0;
+        border-radius: 999px;
+        padding: 0 17px;
+        font-weight: 950;
+        text-decoration: none;
+        cursor: pointer;
+    }
+
+    .seller-btn.primary {
+        background: #f97316;
+        color: #fff;
+        box-shadow: 0 14px 28px rgba(249, 115, 22, .24);
+    }
+
+    .seller-btn.secondary {
+        border: 1px solid rgba(255, 255, 255, .3);
+        background: rgba(255, 255, 255, .12);
+        color: #fff;
+    }
+
+    .seller-hero-wallet {
+        display: grid;
+        align-content: space-between;
+        gap: 18px;
+        padding: 24px;
+        background:
+            radial-gradient(circle at 100% 0%, rgba(249, 115, 22, .14), transparent 34%),
+            #ffffff;
+    }
+
+    .seller-wallet-label {
+        margin: 0;
+        color: #607487;
+        font-size: 13px;
+        font-weight: 950;
+        text-transform: uppercase;
+    }
+
+    .seller-wallet-value {
+        margin: 8px 0 4px;
+        color: #0d2233;
+        font-size: clamp(32px, 4vw, 50px);
+        font-weight: 950;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .seller-wallet-note {
+        color: #607487;
+        line-height: 1.5;
+    }
+
+    .seller-reserve-meter {
+        display: grid;
+        gap: 10px;
+        padding: 14px;
+        border: 1px solid #e5edf2;
+        border-radius: 16px;
+        background: #f8fbfc;
+    }
+
+    .seller-reserve-bar {
+        height: 11px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #e5edf2;
+    }
+
+    .seller-reserve-bar span {
+        display: block;
+        width: <?= round($depositPercent, 2) ?>%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #087782, #22c55e);
+    }
+
+    .seller-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 18px;
+    }
+
+    .seller-kpi {
+        min-height: 132px;
+        padding: 18px;
+    }
+
+    .seller-kpi span {
+        color: #607487;
+        font-size: 13px;
+        font-weight: 950;
+    }
+
+    .seller-kpi strong {
+        display: block;
+        margin: 8px 0 4px;
+        color: #0d2233;
+        font-size: 34px;
+        font-weight: 950;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .seller-kpi small {
+        color: #607487;
+        font-weight: 750;
+    }
+
+    .seller-kpi.alert {
+        border-color: #fecaca;
+        background: #fff7f7;
+    }
+
+    .seller-kpi.warning {
+        border-color: #fed7aa;
+        background: #fff8f1;
+    }
+
+    .seller-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(340px, .65fr);
+        gap: 18px;
+        align-items: start;
+    }
+
+    .seller-panel {
+        padding: 22px;
+    }
+
+    .seller-panel-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 18px;
+    }
+
+    .seller-panel h2 {
+        margin: 0;
+        color: #0d2233;
+        font-size: 24px;
+        font-weight: 950;
+    }
+
+    .seller-panel p {
+        margin: 4px 0 0;
+        color: #607487;
+        line-height: 1.5;
+    }
+
+    .seller-filter-row,
+    .seller-report-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+    }
+
+    .seller-chip {
+        display: inline-flex;
+        min-height: 36px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #d8e6ec;
+        border-radius: 999px;
+        background: #fff;
+        color: #536b7d;
+        padding: 0 12px;
+        font-size: 13px;
+        font-weight: 900;
+        text-decoration: none;
+        cursor: pointer;
+    }
+
+    .seller-chip.active,
+    .seller-chip:hover {
+        border-color: #087782;
+        background: #ecfbfc;
+        color: #075b64;
+    }
+
+    .seller-date-input {
+        min-height: 40px;
+        border: 1px solid #cbdce4;
+        border-radius: 12px;
+        color: #102033;
+        padding: 0 10px;
+    }
+
+    .seller-chart-wrap {
+        position: relative;
+        width: 100%;
+        height: 330px;
+    }
+
+    .seller-action-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    .seller-action-card {
+        display: flex;
+        gap: 13px;
+        min-height: 118px;
+        padding: 17px;
+        color: inherit;
+        text-decoration: none;
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+
+    .seller-action-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 22px 58px rgba(10, 34, 52, .1);
+    }
+
+    .seller-action-icon {
+        display: inline-flex;
+        width: 48px;
+        height: 48px;
+        flex: 0 0 48px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 16px;
+        background: #ecfbfc;
+        color: #087782;
+        font-size: 18px;
+    }
+
+    .seller-action-card strong {
+        display: block;
+        color: #0d2233;
+        font-size: 16px;
+        font-weight: 950;
+    }
+
+    .seller-action-card span {
+        display: block;
+        margin-top: 4px;
+        color: #607487;
+        font-size: 13px;
+        line-height: 1.45;
+    }
+
+    .seller-list {
+        display: grid;
+        gap: 10px;
+    }
+
+    .seller-list-item {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px;
+        align-items: center;
+        padding: 13px;
+        border: 1px solid #edf3f6;
+        border-radius: 15px;
+        background: #fbfdfe;
+    }
+
+    .seller-list-item.product-row,
+    .seller-list-item.order-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .seller-list-main {
+        min-width: 0;
+    }
+
+    .seller-list-main strong {
+        display: block;
+        overflow-wrap: anywhere;
+        line-height: 1.28;
+    }
+
+    .seller-list-main small {
+        display: block;
+        margin-top: 4px;
+        line-height: 1.35;
+    }
+
+    .seller-order-meta {
+        display: grid;
+        justify-items: end;
+        gap: 7px;
+        min-width: 150px;
+        text-align: right;
+    }
+
+    .seller-status-stack {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+    }
+
+    .seller-list-item strong {
+        color: #0d2233;
+        font-weight: 950;
+    }
+
+    .seller-list-item small,
+    .seller-list-item span {
+        color: #607487;
+        font-weight: 700;
+    }
+
+    .seller-status-pill {
+        display: inline-flex;
+        min-height: 28px;
+        align-items: center;
+        border-radius: 999px;
+        background: #edf3f6;
+        color: #52697a;
+        padding: 0 9px;
+        font-size: 12px;
+        font-weight: 950;
+        white-space: nowrap;
+    }
+
+    .seller-status-pill.paid {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .seller-status-pill.warning {
+        background: #ffedd5;
+        color: #9a3412;
+    }
+
+    .seller-status-pill.muted {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+
+    .seller-empty {
+        padding: 24px;
+        border: 1px dashed #bdd1dc;
+        border-radius: 16px;
+        color: #607487;
+        text-align: center;
+    }
+
+    @media (max-width: 1100px) {
+        .seller-hero,
+        .seller-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .seller-kpi-grid,
+        .seller-action-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 680px) {
+        .seller-dashboard {
+            width: min(100% - 18px, 1440px);
+            margin-top: 14px;
+        }
+
+        .seller-hero-main,
+        .seller-hero-wallet,
+        .seller-panel,
+        .seller-kpi {
+            border-radius: 17px;
+            padding: 18px;
+        }
+
+        .seller-kpi-grid,
+        .seller-action-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .seller-panel-head,
+        .seller-list-item {
+            grid-template-columns: 1fr;
+            display: grid;
+        }
+
+        .seller-list-item.product-row,
+        .seller-list-item.order-row {
+            grid-template-columns: 1fr;
+        }
+
+        .seller-order-meta {
+            justify-items: start;
+            min-width: 0;
+            text-align: left;
+        }
+
+        .seller-status-stack {
+            justify-content: flex-start;
+        }
+
+        .seller-filter-row {
+            width: 100%;
+        }
+
+        .seller-date-input {
+            flex: 1 1 140px;
+            min-width: 0;
+        }
+
+        .seller-chart-wrap {
+            height: 260px;
+        }
     }
 </style>
 
-<div class="dashboard-container">
-    
-    <!-- Banner -->
-    <div class="welcome-banner">
-        <div class="welcome-text">
-            <h1>👋 Xin chào, Shop <?= htmlspecialchars($_SESSION['username']) ?>!</h1>
-            <p>Quản lý hiệu quả, kinh doanh phát đạt.</p>
+<main class="seller-dashboard">
+    <section class="seller-hero" aria-label="Seller Center">
+        <div class="seller-hero-main">
+            <span class="seller-eyebrow"><i class="fas fa-chart-line"></i> KoiCareS Seller Center</span>
+            <h1>Trung tâm vận hành gian hàng</h1>
+            <p>
+                Xin chào <?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?>.
+                Dashboard mới gom đơn cần xử lý, tiền khả dụng, quỹ bảo đảm, tồn kho và tăng trưởng vào một màn hình để shop ra quyết định nhanh hơn.
+            </p>
+            <div class="seller-hero-actions">
+                <a class="seller-btn primary" href="orders_manage.php?tab=Pending"><i class="fas fa-bolt"></i> Xử lý đơn ngay</a>
+                <a class="seller-btn secondary" href="products.php?action=add"><i class="fas fa-plus"></i> Đăng sản phẩm</a>
+                <a class="seller-btn secondary" href="#reports"><i class="fas fa-file-export"></i> Xuất báo cáo</a>
+            </div>
         </div>
-        <div class="date-badge">📅 Hôm nay: <?= date('d/m/Y') ?></div>
-    </div>
 
-    <!-- 4 Cards Thống kê -->
-    <div class="dashboard-grid">
-        <a href="orders_manage.php?tab=Pending" class="dash-card card-orders">
-            <div class="card-top">
-                <div>
-                    <div class="card-title">Đơn chờ xử lý</div>
-                    <div class="card-value"><?= number_format($orderPendingCount) ?></div>
+        <aside class="seller-hero-wallet">
+            <div>
+                <p class="seller-wallet-label">Số dư khả dụng</p>
+                <div class="seller-wallet-value"><?= shop_money($availableBalance) ?></div>
+                <div class="seller-wallet-note">Có thể yêu cầu rút khi đủ điều kiện và không có lệnh rút đang chờ.</div>
+            </div>
+            <div class="seller-reserve-meter">
+                <div style="display:flex;justify-content:space-between;gap:12px">
+                    <strong>Quỹ bảo đảm</strong>
+                    <span><?= shop_money($depositBalance) ?></span>
                 </div>
-                <div class="card-icon">⚡</div>
+                <div class="seller-reserve-bar"><span></span></div>
+                <small>
+                    <?= $depositDeficit > 0
+                        ? 'Thiếu ' . shop_money($depositDeficit) . '. Doanh thu mới sẽ tự bù quỹ trước.'
+                        : 'Quỹ đang đủ mức chuẩn bảo vệ người mua.' ?>
+                </small>
+                <a class="seller-chip" href="wallet.php"><i class="fas fa-wallet"></i>&nbsp; Mở ví KoiPay</a>
             </div>
-            <div class="card-link">Xử lý ngay &rarr;</div>
-        </a>
+        </aside>
+    </section>
 
-        <!-- CARD DOANH THU TÍCH LŨY (Tổng doanh thu bán hàng) -->
-        <a href="wallet.php" class="dash-card card-wallet">
-            <div class="card-top">
+    <section class="seller-kpi-grid" aria-label="Chỉ số trọng yếu">
+        <article class="seller-kpi <?= (int)$orderStats['PaidOverdueOrders'] > 0 ? 'alert' : '' ?>">
+            <span>Đơn đã trả tiền quá SLA</span>
+            <strong><?= number_format((int)$orderStats['PaidOverdueOrders']) ?></strong>
+            <small>Quá 12 giờ chưa xác nhận</small>
+        </article>
+        <article class="seller-kpi warning">
+            <span>Đơn treo chưa thanh toán</span>
+            <strong><?= number_format((int)$orderStats['UnpaidOverdueOrders']) ?></strong>
+            <small>Quá 24 giờ, có thể hủy không hoàn tiền</small>
+        </article>
+        <article class="seller-kpi">
+            <span>Doanh thu thực nhận</span>
+            <strong><?= shop_money((float)$orderStats['NetRevenueAllTime']) ?></strong>
+            <small>Sau phí sàn và bù quỹ nếu có</small>
+        </article>
+        <article class="seller-kpi <?= (int)$productStats['LowStockCount'] > 0 ? 'warning' : '' ?>">
+            <span>Sản phẩm sắp hết</span>
+            <strong><?= number_format((int)$productStats['LowStockCount']) ?></strong>
+            <small>Tồn kho từ 5 trở xuống</small>
+        </article>
+    </section>
+
+    <section class="seller-action-grid" aria-label="Thao tác ưu tiên">
+        <a class="seller-action-card" href="orders_manage.php?tab=Pending">
+            <span class="seller-action-icon"><i class="fas fa-clipboard-check"></i></span>
+            <span><strong><?= number_format((int)$orderStats['PaidPendingOrders']) ?> đơn chờ xác nhận</strong><span>Ưu tiên đơn đã thanh toán trước, tránh để khách phải chờ.</span></span>
+        </a>
+        <a class="seller-action-card" href="orders_manage.php?tab=Shipped">
+            <span class="seller-action-icon"><i class="fas fa-truck-fast"></i></span>
+            <span><strong><?= number_format((int)$orderStats['ShippedOrders']) ?> đơn đang giao</strong><span>Theo dõi nhà xe; chỉ ghi nhận đã giao khi đơn vị vận chuyển báo hàng tới khách.</span></span>
+        </a>
+        <a class="seller-action-card" href="orders_manage.php?tab=Dispute">
+            <span class="seller-action-icon"><i class="fas fa-scale-balanced"></i></span>
+            <span><strong><?= number_format((int)$orderStats['DisputeOrders']) ?> khiếu nại</strong><span>Phản hồi kèm bằng chứng, tránh mất uy tín gian hàng.</span></span>
+        </a>
+    </section>
+
+    <section class="seller-grid">
+        <div class="seller-panel">
+            <div class="seller-panel-head">
                 <div>
-                    <div class="card-title">Doanh thu tích lũy</div>
-                    <div class="card-value"><?= number_format($totalCumulativeRevenue, 0, ',', '.') ?> <span style="font-size:1rem">đ</span></div>
+                    <h2>Doanh thu thực nhận</h2>
+                    <p>Tổng giai đoạn: <strong id="totalRevenueDisplay"><?= shop_money((float)$totalPeriodRevenue) ?></strong></p>
                 </div>
-                <div class="card-icon">💰</div>
-            </div>
-            <div class="card-link">Xem ví & Rút tiền &rarr;</div>
-        </a>
-
-        <a href="products.php" class="dash-card card-products">
-            <div class="card-top">
-                <div>
-                    <div class="card-title">Sản phẩm</div>
-                    <div class="card-value"><?= number_format($prodCount) ?></div>
-                </div>
-                <div class="card-icon">📦</div>
-            </div>
-            <div class="card-link">Quản lý kho &rarr;</div>
-        </a>
-
-        <a href="vouchers.php" class="dash-card card-vouchers">
-            <div class="card-top">
-                <div>
-                    <div class="card-title">Mã giảm giá</div>
-                    <div class="card-value"><?= number_format($voucherCount) ?></div>
-                </div>
-                <div class="card-icon">🎟️</div>
-            </div>
-            <div class="card-link">Tạo khuyến mãi &rarr;</div>
-        </a>
-    </div>
-
-    <!-- BIỂU ĐỒ DOANH THU CÓ BỘ LỌC -->
-    <div class="chart-section">
-        <div class="chart-header">
-            <div class="chart-info">
-                <h3>📈 Biểu đồ doanh thu</h3>
-                <span>Tổng thu giai đoạn: <strong id="totalRevenueDisplay" style="color:var(--primary-blue)"><?= number_format($totalPeriodRevenue, 0, ',', '.') ?> đ</strong></span>
-            </div>
-
-            <!-- Form Lọc AJAX -->
-            <div style="display: flex; flex-direction: column; gap: 5px; align-items: flex-end;">
-                <div class="quick-filters">
-                    <?php 
-                        $today = date('Y-m-d');
-                        $last7 = date('Y-m-d', strtotime('-6 days'));
-                        $last30 = date('Y-m-d', strtotime('-29 days'));
-                        $startMonth = date('Y-m-01');
+                <div class="seller-filter-row">
+                    <?php
+                    $today = date('Y-m-d');
+                    $last7 = date('Y-m-d', strtotime('-6 days'));
+                    $last14 = date('Y-m-d', strtotime('-13 days'));
+                    $last30 = date('Y-m-d', strtotime('-29 days'));
+                    $startMonth = date('Y-m-01');
                     ?>
-                    <!-- Dùng onclick để gọi JS thay vì href -->
-                    <a onclick="loadChartData('<?= $last7 ?>', '<?= $today ?>', this)" class="<?= ($filter_start == $last7) ? 'active' : '' ?>">7 ngày</a>
-                    <a onclick="loadChartData('<?= $last30 ?>', '<?= $today ?>', this)" class="<?= ($filter_start == $last30) ? 'active' : '' ?>">30 ngày</a>
-                    <a onclick="loadChartData('<?= $startMonth ?>', '<?= $today ?>', this)" class="<?= ($filter_start == $startMonth) ? 'active' : '' ?>">Tháng này</a>
+                    <button class="seller-chip <?= $filterStart === $last14 ? 'active' : '' ?>" type="button" onclick="loadChartData('<?= $last14 ?>', '<?= $today ?>', this)">14 ngày</button>
+                    <button class="seller-chip <?= $filterStart === $last30 ? 'active' : '' ?>" type="button" onclick="loadChartData('<?= $last30 ?>', '<?= $today ?>', this)">30 ngày</button>
+                    <button class="seller-chip <?= $filterStart === $startMonth ? 'active' : '' ?>" type="button" onclick="loadChartData('<?= $startMonth ?>', '<?= $today ?>', this)">Tháng này</button>
+                    <input class="seller-date-input" type="date" id="inputStart" value="<?= htmlspecialchars($filterStart, ENT_QUOTES, 'UTF-8') ?>">
+                    <input class="seller-date-input" type="date" id="inputEnd" value="<?= htmlspecialchars($filterEnd, ENT_QUOTES, 'UTF-8') ?>">
+                    <button class="seller-chip" id="btnFilter" type="button" onclick="loadChartData(document.getElementById('inputStart').value, document.getElementById('inputEnd').value)">Lọc</button>
                 </div>
-                
-                <form id="filterForm" class="filter-form">
-                    <div class="filter-group">
-                        <input type="date" id="inputStart" name="start_date" class="form-control-sm" value="<?= $filter_start ?>" required>
-                        <span>-</span>
-                        <input type="date" id="inputEnd" name="end_date" class="form-control-sm" value="<?= $filter_end ?>" required>
-                    </div>
-                    <button type="submit" id="btnFilter" class="btn-filter">Lọc</button>
-                </form>
+            </div>
+            <div class="seller-chart-wrap">
+                <canvas id="revenueChart"></canvas>
             </div>
         </div>
-        
-        <div style="position: relative; height: 350px; width: 100%">
-            <canvas id="revenueChart"></canvas>
+
+        <aside class="seller-panel">
+            <div class="seller-panel-head">
+                <div>
+                    <h2>Tình hình gian hàng</h2>
+                    <p>
+                        <?= number_format((int)$productStats['ProductCount']) ?> sản phẩm ·
+                        <?= number_format((int)$productStats['SoldCount']) ?> lượt bán
+                        <?php if ((int)($productStats['RatingCount'] ?? 0) > 0): ?>
+                            · <?= number_format((float)$productStats['RatingAverage'], 1) ?> sao TB / <?= number_format((int)$productStats['RatingCount']) ?> đánh giá
+                        <?php else: ?>
+                            · Chưa có đánh giá
+                        <?php endif; ?>
+                    </p>
+                </div>
+            </div>
+            <div class="seller-list">
+                <?php foreach ($topProducts as $product): ?>
+                    <a class="seller-list-item product-row" href="products.php?focus=<?= (int)$product['ProductID'] ?>">
+                        <span class="seller-list-main">
+                            <strong><?= htmlspecialchars($product['Name'], ENT_QUOTES, 'UTF-8') ?></strong>
+                            <small>
+                                <?= (int)$product['SoldCount'] > 0 ? number_format((int)$product['SoldCount']) . ' đã bán' : 'Chưa có lượt bán' ?>
+                                · tồn <?= number_format((int)$product['Stock']) ?>
+                            </small>
+                        </span>
+                        <?php if ((int)($product['RatingCount'] ?? 0) > 0): ?>
+                            <span class="seller-status-pill paid"><?= number_format((float)$product['RatingAverage'], 1) ?> sao</span>
+                        <?php else: ?>
+                            <span class="seller-status-pill muted">Chưa đánh giá</span>
+                        <?php endif; ?>
+                    </a>
+                <?php endforeach; ?>
+                <?php if (!$topProducts): ?>
+                    <div class="seller-empty">Chưa có sản phẩm bán chạy. Hãy đăng sản phẩm đầu tiên để bắt đầu.</div>
+                <?php endif; ?>
+            </div>
+        </aside>
+    </section>
+
+    <section class="seller-grid" style="margin-top:18px">
+        <div class="seller-panel">
+            <div class="seller-panel-head">
+                <div>
+                    <h2>Đơn mới nhất</h2>
+                    <p>Kiểm tra nhanh các đơn vừa phát sinh và trạng thái thanh toán.</p>
+                </div>
+                <a class="seller-chip" href="orders_manage.php">Xem tất cả</a>
+            </div>
+            <div class="seller-list">
+                <?php foreach ($recentOrders as $order): ?>
+                    <a class="seller-list-item order-row" href="order_detail.php?id=<?= (int)$order['OrderID'] ?>">
+                        <span class="seller-list-main">
+                            <strong>#<?= (int)$order['OrderID'] ?> · <?= htmlspecialchars($order['ReceiverName'] ?: 'Khách hàng', ENT_QUOTES, 'UTF-8') ?></strong>
+                            <small><?= htmlspecialchars($order['ItemSummary'] ?: 'Sản phẩm trong đơn', ENT_QUOTES, 'UTF-8') ?></small>
+                        </span>
+                        <span class="seller-order-meta">
+                            <strong><?= shop_money((float)$order['TotalAmount']) ?></strong>
+                            <span class="seller-status-stack">
+                                <small class="seller-status-pill <?= $order['PaymentStatus'] === 'PAID' ? 'paid' : 'warning' ?>">
+                                    <?= htmlspecialchars(seller_payment_status_label((string)$order['PaymentStatus']), ENT_QUOTES, 'UTF-8') ?>
+                                </small>
+                                <small class="seller-status-pill">
+                                    <?= htmlspecialchars(seller_order_status_label((string)$order['Status']), ENT_QUOTES, 'UTF-8') ?>
+                                </small>
+                            </span>
+                        </span>
+                    </a>
+                <?php endforeach; ?>
+                <?php if (!$recentOrders): ?>
+                    <div class="seller-empty">Chưa có đơn hàng nào.</div>
+                <?php endif; ?>
+            </div>
         </div>
-    </div>
 
-    <!-- Quick Actions -->
-    <div class="quick-actions">
-        <h3>Thao tác nhanh</h3>
-        <div class="action-grid">
-            <a href="products.php?action=add" class="action-btn">
-                <span style="font-size:1.2rem">➕</span> Đăng bán sản phẩm
-            </a>
-            <a href="orders_manage.php?tab=Processing" class="action-btn">
-                <span style="font-size:1.2rem">🚚</span> Giao hàng loạt
-            </a>
-            <a href="orders_manage.php?tab=Dispute" class="action-btn" style="color:#ef4444; border-color:#fca5a5; background:#fef2f2;">
-                <span style="font-size:1.2rem">⚠️</span> Giải quyết khiếu nại
-            </a>
-            <!-- <a href="../../logout.php" class="action-btn" style="color:#64748b;">
-                <span style="font-size:1.2rem">🚪</span> Đăng xuất
-            </a> -->
-        </div>
-    </div>
+        <aside id="reports" class="seller-panel">
+            <div class="seller-panel-head">
+                <div>
+                    <h2>Báo cáo vận hành</h2>
+                    <p>Tải Excel/CSV theo khoảng ngày đang lọc trên biểu đồ.</p>
+                </div>
+            </div>
+            <div class="seller-list">
+                <?php
+                $reports = [
+                    ['sales', 'Doanh thu theo ngày', 'Net earnings, phí sàn và số đơn hoàn thành.'],
+                    ['orders', 'Danh sách đơn hàng', 'Khách, thanh toán, vận chuyển và sản phẩm.'],
+                    ['inventory', 'Tồn kho sản phẩm', 'SKU, phân loại và số lượng còn lại.'],
+                    ['disputes', 'Khiếu nại / hoàn tiền', 'Lý do, bằng chứng và phán quyết.'],
+                ];
+                foreach ($reports as [$type, $label, $desc]):
+                    $dateQuery = $type === 'inventory' ? '' : '&from=' . urlencode($filterStart) . '&to=' . urlencode($filterEnd);
+                ?>
+                    <div class="seller-list-item">
+                        <span>
+                            <strong><?= htmlspecialchars($label, ENT_QUOTES, 'UTF-8') ?></strong>
+                            <small><?= htmlspecialchars($desc, ENT_QUOTES, 'UTF-8') ?></small>
+                        </span>
+                        <span class="seller-report-actions">
+                            <a class="seller-chip shop-report-link" data-report-type="<?= $type ?>" data-report-format="xlsx" href="/HeThongChamSocCaKoi/backend/api/shop/reports/export.php?type=<?= $type ?>&format=xlsx<?= $dateQuery ?>">Excel</a>
+                            <a class="seller-chip shop-report-link" data-report-type="<?= $type ?>" data-report-format="csv" href="/HeThongChamSocCaKoi/backend/api/shop/reports/export.php?type=<?= $type ?>&format=csv<?= $dateQuery ?>">CSV</a>
+                        </span>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </aside>
+    </section>
+</main>
 
-</div>
-
-<!-- Script vẽ biểu đồ và xử lý AJAX -->
 <script>
-    const ctx = document.getElementById('revenueChart').getContext('2d');
-    
-    // Dữ liệu ban đầu từ PHP
-    let initialLabels = <?= json_encode($chartLabels) ?>;
-    let initialData   = <?= json_encode($chartData) ?>;
+    const revenueCtx = document.getElementById('revenueChart').getContext('2d');
+    const initialLabels = <?= json_encode($chartLabels, JSON_UNESCAPED_UNICODE) ?>;
+    const initialData = <?= json_encode($chartData, JSON_UNESCAPED_UNICODE) ?>;
 
-    // Khởi tạo Chart
-    let revenueChart = new Chart(ctx, {
-        type: 'line', 
+    const revenueChart = new Chart(revenueCtx, {
+        type: 'line',
         data: {
             labels: initialLabels,
             datasets: [{
-                label: 'Doanh thu (VNĐ)',
+                label: 'Doanh thu thực nhận',
                 data: initialData,
-                borderColor: '#0ea5e9',
-                backgroundColor: 'rgba(14, 165, 233, 0.1)',
+                borderColor: '#087782',
+                backgroundColor: 'rgba(8, 119, 130, .12)',
                 borderWidth: 3,
-                pointBackgroundColor: '#fff',
-                pointBorderColor: '#0ea5e9',
-                pointRadius: 4,
+                fill: true,
+                tension: .32,
+                pointRadius: 3,
                 pointHoverRadius: 6,
-                tension: 0.3,
-                fill: true
+                pointBackgroundColor: '#fff',
+                pointBorderColor: '#087782'
             }]
         },
         options: {
@@ -405,13 +992,8 @@ include '../../includes/header.php';
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        label: function(context) {
-                            let label = context.dataset.label || '';
-                            if (label) { label += ': '; }
-                            if (context.parsed.y !== null) {
-                                label += new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(context.parsed.y);
-                            }
-                            return label;
+                        label(context) {
+                            return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(context.parsed.y || 0);
                         }
                     }
                 }
@@ -419,79 +1001,72 @@ include '../../includes/header.php';
             scales: {
                 y: {
                     beginAtZero: true,
-                    grid: { borderDash: [5, 5], color: '#f1f5f9' },
+                    grid: { color: '#edf3f6' },
                     ticks: {
-                        callback: function(value) {
-                            return new Intl.NumberFormat('vi-VN', { notation: "compact" }).format(value) + 'đ'; 
+                        callback(value) {
+                            return new Intl.NumberFormat('vi-VN', { notation: 'compact' }).format(value) + 'đ';
                         }
                     }
                 },
-                x: {
-                    grid: { display: false }
-                }
+                x: { grid: { display: false } }
             }
         }
     });
 
-    // === HÀM GỌI AJAX CẬP NHẬT BIỂU ĐỒ ===
-    function loadChartData(start, end, btnElement = null) {
-        // Hiệu ứng loading nút bấm (nếu có)
-        const btnFilter = document.getElementById('btnFilter');
-        btnFilter.textContent = '...';
-        btnFilter.disabled = true;
+    function updateShopReportLinks(start, end) {
+        document.querySelectorAll('.shop-report-link').forEach(link => {
+            const url = new URL(link.href, window.location.origin);
+            const type = link.dataset.reportType;
+            url.searchParams.set('type', type);
+            url.searchParams.set('format', link.dataset.reportFormat || 'csv');
+            if (type === 'inventory') {
+                url.searchParams.delete('from');
+                url.searchParams.delete('to');
+            } else {
+                url.searchParams.set('from', start);
+                url.searchParams.set('to', end);
+            }
+            link.href = url.pathname + '?' + url.searchParams.toString();
+        });
+    }
 
-        // Cập nhật giá trị vào ô input nếu gọi từ nút quick filter
+    function loadChartData(start, end, activeBtn = null) {
+        const btn = document.getElementById('btnFilter');
+        if (btn) {
+            btn.textContent = 'Đang lọc...';
+            btn.disabled = true;
+        }
         document.getElementById('inputStart').value = start;
         document.getElementById('inputEnd').value = end;
+        updateShopReportLinks(start, end);
 
-        // Gọi AJAX về chính file này với tham số ajax=1
-        fetch(`dashboard.php?ajax=1&start_date=${start}&end_date=${end}`)
-            .then(response => {
-                if (!response.ok) throw new Error('Network response was not ok');
-                return response.json();
-            })
+        fetch(`dashboard.php?ajax=1&start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}`)
+            .then(response => response.json())
             .then(data => {
-                // 1. Cập nhật dữ liệu biểu đồ
-                revenueChart.data.labels = data.labels;
-                revenueChart.data.datasets[0].data = data.data;
+                revenueChart.data.labels = data.labels || [];
+                revenueChart.data.datasets[0].data = data.data || [];
                 revenueChart.update();
-
-                // 2. Cập nhật số tổng tiền
-                document.getElementById('totalRevenueDisplay').innerText = data.formattedTotal;
-
-                // 3. Cập nhật trạng thái Active cho các nút Quick Filter
-                if (btnElement) {
-                    document.querySelectorAll('.quick-filters a').forEach(a => a.classList.remove('active'));
-                    btnElement.classList.add('active');
-                } else {
-                    // Nếu gọi từ form custom, xóa active khỏi các nút quick
-                    document.querySelectorAll('.quick-filters a').forEach(a => a.classList.remove('active'));
-                }
-
-                // 4. Cập nhật URL (Optional - để reload trang vẫn giữ nguyên filter)
-                const url = new URL(window.location);
+                document.getElementById('totalRevenueDisplay').textContent = data.formattedTotal || '0 đ';
+                document.querySelectorAll('.seller-filter-row .seller-chip').forEach(item => item.classList.remove('active'));
+                if (activeBtn) activeBtn.classList.add('active');
+                const url = new URL(window.location.href);
                 url.searchParams.set('start_date', start);
                 url.searchParams.set('end_date', end);
-                window.history.pushState({}, '', url);
+                history.replaceState({}, '', url);
             })
-            .catch(error => {
-                console.error('Lỗi khi tải dữ liệu:', error);
-                // Thay alert() bằng modal custom nếu có, hoặc log lỗi
-                // alert('Có lỗi xảy ra khi tải dữ liệu biểu đồ.'); 
-            })
+            .catch(error => console.error('Dashboard chart error:', error))
             .finally(() => {
-                btnFilter.textContent = 'Lọc';
-                btnFilter.disabled = false;
+                if (btn) {
+                    btn.textContent = 'Lọc';
+                    btn.disabled = false;
+                }
             });
     }
 
-    // Xử lý sự kiện submit form (để không reload trang)
-    document.getElementById('filterForm').addEventListener('submit', function(e) {
-        e.preventDefault(); // Chặn reload
-        const start = document.getElementById('inputStart').value;
-        const end = document.getElementById('inputEnd').value;
-        loadChartData(start, end);
-    });
+    updateShopReportLinks(
+        document.getElementById('inputStart').value,
+        document.getElementById('inputEnd').value
+    );
 </script>
 
 <?php include '../../includes/footer.php'; ?>

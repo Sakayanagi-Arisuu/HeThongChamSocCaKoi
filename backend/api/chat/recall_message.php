@@ -2,12 +2,14 @@
 // Đường dẫn: /HeThongChamSocCaKoi/backend/api/chat/recall_message.php
 require_once '../../../includes/db.php';
 session_start();
+require_once '../../../includes/security/csrf.php';
 header('Content-Type: application/json; charset=utf-8');
 
 if (!isset($_SESSION['userid']) || !isset($_POST['message_id'])) {
     echo json_encode(['success' => false, 'error' => 'Invalid Request']);
     exit;
 }
+kcs_csrf_verify_request('chat');
 
 $userId = $_SESSION['userid'];
 $msgId = (int)$_POST['message_id'];

@@ -6,6 +6,7 @@
 
 require_once '../../../includes/db.php';
 session_start();
+require_once '../../../includes/security/csrf.php';
 header('Content-Type: application/json; charset=utf-8');
 
 // ✅ Kiểm tra đăng nhập
@@ -15,13 +16,23 @@ if (!isset($_SESSION['username'])) {
     exit;
 }
 
+kcs_csrf_verify_request('commerce');
+
 $username = $_SESSION['username'];
 
 // ⚠️ Lấy dữ liệu từ POST JSON Body
-$data = json_decode(file_get_contents('php://input'), true);
-$cartID = isset($data['cart_id']) ? (int)$data['cart_id'] : 0;
+$data = json_decode(file_get_contents('php://input'), true) ?: [];
+$cartIDs = [];
 
-if ($cartID <= 0) {
+if (isset($data['cart_ids']) && is_array($data['cart_ids'])) {
+    $cartIDs = array_map('intval', $data['cart_ids']);
+} elseif (isset($data['cart_id'])) {
+    $cartIDs = [(int)$data['cart_id']];
+}
+
+$cartIDs = array_values(array_unique(array_filter($cartIDs, fn($id) => $id > 0)));
+
+if (empty($cartIDs)) {
     http_response_code(400);
     echo json_encode(['error' => 'Thiếu ID giỏ hàng']);
     exit;
@@ -40,15 +51,19 @@ if (!$user) {
     exit;
 }
 
-$userID = $user['UserID'];
+$userID = (int)$user['UserID'];
 
 // ✅ Xóa sản phẩm thuộc về người dùng
-$del = $conn->prepare("DELETE FROM Cart WHERE CartID = ? AND UserID = ?");
-$del->bind_param("ii", $cartID, $userID);
+$idsSql = implode(',', $cartIDs);
+$del = $conn->prepare("DELETE FROM Cart WHERE UserID = ? AND CartID IN ($idsSql)");
+$del->bind_param("i", $userID);
 
 if ($del->execute() && $del->affected_rows > 0) {
-    // Luôn trả về JSON do luồng JS đã thay đổi
-    echo json_encode(['success' => true, 'message' => 'Đã xóa sản phẩm khỏi giỏ hàng']);
+    echo json_encode([
+        'success' => true,
+        'message' => 'Đã xóa sản phẩm khỏi giỏ hàng',
+        'deleted_count' => $del->affected_rows
+    ]);
 } else {
     http_response_code(400);
     echo json_encode(['error' => 'Không thể xóa sản phẩm (hoặc không thuộc quyền sở hữu của bạn)']);

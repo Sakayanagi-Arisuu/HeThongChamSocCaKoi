@@ -36,6 +36,54 @@ function voucherToast(msg, type = "success") {
     setTimeout(() => item.remove(), 3200);
 }
 
+function voucherConfirm({
+    title = "Xác nhận thao tác",
+    message = "",
+    confirmText = "Xác nhận",
+    danger = false
+} = {}) {
+    return new Promise((resolve) => {
+        const old = document.getElementById("voucher-confirm-modal");
+        if (old) old.remove();
+
+        const modal = document.createElement("div");
+        modal.id = "voucher-confirm-modal";
+        modal.className = "modal-overlay";
+        modal.style.display = "flex";
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width:460px">
+                <div class="flex items-start justify-between gap-4 border-b border-slate-200 p-5">
+                    <div>
+                        <h3 class="m-0 text-xl font-black text-slate-900">${escapeHtml(title)}</h3>
+                        <p class="mt-2 text-sm font-semibold leading-6 text-slate-600">${escapeHtml(message)}</p>
+                    </div>
+                    <button type="button" class="rounded-full border border-slate-200 px-3 py-2 text-slate-500" data-voucher-confirm-cancel>&times;</button>
+                </div>
+                <div class="grid gap-3 p-5 sm:grid-cols-2">
+                    <button type="button"
+                            class="${danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-teal-700 hover:bg-teal-800'} min-h-[44px] rounded-xl px-4 font-black text-white"
+                            data-voucher-confirm-ok>
+                        ${escapeHtml(confirmText)}
+                    </button>
+                    <button type="button" class="min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 font-black text-slate-600" data-voucher-confirm-cancel>
+                        Hủy
+                    </button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        const done = (value) => {
+            modal.remove();
+            resolve(value);
+        };
+        modal.addEventListener("click", (event) => {
+            if (event.target === modal || event.target.closest("[data-voucher-confirm-cancel]")) done(false);
+            if (event.target.closest("[data-voucher-confirm-ok]")) done(true);
+        });
+    });
+}
+
 /* =================== Helpers chung =================== */
 function debounce(fn, wait) {
     let t;
@@ -589,8 +637,12 @@ async function toggleVoucherStatus(id) {
     const newStatus = currentVoucher.Status === 'active' ? 'inactive' : 'active';
     const actionText = newStatus === 'active' ? 'kích hoạt' : 'tạm dừng';
 
-    // Cần phải có xác nhận
-    if (!confirm(`Bạn chắc chắn muốn ${actionText} mã giảm giá ${currentVoucher.Code} này?`)) {
+    const accepted = await voucherConfirm({
+        title: `${actionText.charAt(0).toUpperCase()}${actionText.slice(1)} mã giảm giá?`,
+        message: `Mã ${currentVoucher.Code} sẽ được chuyển sang trạng thái ${newStatus === 'active' ? 'đang hoạt động' : 'tạm dừng'}.`,
+        confirmText: newStatus === 'active' ? 'Kích hoạt' : 'Tạm dừng'
+    });
+    if (!accepted) {
         return;
     }
     
@@ -623,7 +675,13 @@ async function deleteVoucher(id) {
     const currentVoucher = voucherCache[id];
     if (!currentVoucher) return;
 
-    if (!confirm(`Bạn chắc chắn muốn XOÁ mã giảm giá ${currentVoucher.Code} này? Hành động này không thể hoàn tác.`)) return;
+    const accepted = await voucherConfirm({
+        title: 'Xóa mã giảm giá?',
+        message: `Mã ${currentVoucher.Code} sẽ bị xóa và không thể hoàn tác.`,
+        confirmText: 'Xóa mã',
+        danger: true
+    });
+    if (!accepted) return;
 
     try {
         const res = await fetch(`${VOUCHER_API_BASE}/delete.php`, {

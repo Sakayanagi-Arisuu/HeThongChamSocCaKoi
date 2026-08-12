@@ -1,5 +1,8 @@
-<?php
+﻿<?php
 if (session_status() === PHP_SESSION_NONE) session_start();
+require_once __DIR__ . '/site_config.php';
+require_once __DIR__ . '/seo_meta.php';
+require_once __DIR__ . '/security/csrf.php';
 
 // Kiểm tra kết nối DB
 if (!isset($conn)) {
@@ -67,10 +70,15 @@ switch ($role) {
         $dashboard_url = '/HeThongChamSocCaKoi/frontend/customer/ponds.php';
         break;
 }
+$shop_public_url = '/HeThongChamSocCaKoi/frontend/customer/shopping/products.php';
+$kcsHeaderConfig = kcs_site_config();
+$kcsTopSupportHref = $kcsHeaderConfig['support_phone_href'] ?? 'tel:0792299564';
 
 // --- 4. LOGIC TỰ ĐỘNG XÁC ĐỊNH MENU ACTIVE DỰA TRÊN URL HIỆN TẠI ---
 // Lấy đường dẫn hiện tại (loại bỏ query string)
 $current_page_uri = strtok($_SERVER['REQUEST_URI'] ?? '', '?');
+$is_management_area = str_contains($current_page_uri, '/frontend/admin/')
+    || str_contains($current_page_uri, '/frontend/shop/');
 // Khởi tạo $active_menu nếu chưa được set từ bên ngoài
 $active_menu = $active_menu ?? ''; 
 
@@ -90,7 +98,10 @@ if ($active_menu === '') {
     else if (str_contains($current_page_uri, '/frontend/customer/kois.php')) {
         $active_menu = 'kois';
     }
-    else if (str_contains($current_page_uri, '/frontend/shop/products.php')) {
+    else if (
+        str_contains($current_page_uri, '/frontend/shop/products.php') ||
+        str_contains($current_page_uri, '/frontend/customer/shopping/')
+    ) {
         $active_menu = 'products';
     }
     else if (str_contains($current_page_uri, '/frontend/community/index.php')) {
@@ -111,20 +122,124 @@ if ($active_menu === '') {
     }
 }
 
+$kcs_document_title = (string)($seo_meta['title'] ?? $page_title ?? kcs_site_config()['site_name']);
 $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']);
+$kcs_head_meta_already_rendered = !empty($GLOBALS['kcs_header_rendered_seo']);
 ?>
+<?php if (!$kcs_head_meta_already_rendered): ?>
+<title><?= htmlspecialchars($kcs_document_title, ENT_QUOTES, 'UTF-8') ?></title>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<?php endif; ?>
+<?php
+if (!empty($seo_meta) && empty($GLOBALS['kcs_header_rendered_seo'])) {
+    kcs_render_seo_meta(is_array($seo_meta) ? $seo_meta : []);
+}
+?>
+<script>
+document.title = <?= json_encode($kcs_document_title, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+</script>
 <!-- START: CSS & ASSETS -->
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;800;900&display=swap" rel="stylesheet">
 
 <!-- Chatbot CSS -->
-<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/ai/chatbot.css">
+<?php $chatbotCssVersion = @filemtime(__DIR__ . '/../assets/css/ai/chatbot.css') ?: time(); ?>
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/ai/chatbot.css?v=<?= $chatbotCssVersion ?>">
+<style>
+    #chatbot-container {
+        border-color: #f97316 !important;
+    }
+    #chatbot-container .chatbot-header,
+    #chatbot-container .chat-header {
+        background: #f97316 !important;
+        color: #fff !important;
+    }
+    #chatbot-container .chatbot-header button,
+    #chatbot-container .chat-header button {
+        color: #fff !important;
+    }
+    #chatbot-container #chatbot-send {
+        background: #f97316 !important;
+        color: #fff !important;
+    }
+    #chatbot-container #chatbot-messages .msg.user {
+        background-color: #f97316 !important;
+        color: #fff !important;
+    }
+
+    @media (max-width: 380px) {
+        .kc-main-header .container {
+            padding-left: 12px !important;
+            padding-right: 12px !important;
+        }
+
+        .kc-main-header .h-16 {
+            gap: 8px !important;
+        }
+
+        .kc-main-header button[onclick="toggleSidebar()"] {
+            min-width: 36px;
+            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-start;
+            font-size: 20px !important;
+        }
+
+        .kc-main-header a[href="/HeThongChamSocCaKoi/index.php"] {
+            min-width: 0;
+            gap: 6px !important;
+        }
+
+        .kc-main-header a[href="/HeThongChamSocCaKoi/index.php"] .w-10 {
+            width: 36px !important;
+            height: 36px !important;
+            flex: 0 0 36px;
+        }
+
+        .kc-main-header .premium-text-gradient {
+            font-size: 21px !important;
+            line-height: 1 !important;
+        }
+
+        .kc-main-header #noti-btn {
+            display: none !important;
+        }
+
+        .kc-main-header a[href^="tel:"].lg\:hidden,
+        .kc-main-header #cart-btn,
+        .kc-main-header .dropdown-container > button[onclick*="user-dropdown"],
+        .kc-main-header a[href="/HeThongChamSocCaKoi/frontend/auth/login.php"] {
+            width: 44px !important;
+            min-width: 44px !important;
+            height: 44px !important;
+            min-height: 44px !important;
+            padding: 0 !important;
+            justify-content: center !important;
+            border-radius: 999px !important;
+        }
+
+        .kc-main-header a[href="/HeThongChamSocCaKoi/frontend/auth/login.php"] {
+            margin-left: 0 !important;
+        }
+    }
+</style>
+<?php if ($is_management_area && in_array($role, ['Admin', 'Shop'], true)): ?>
+<link rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/management-commerce.css?v=<?= filemtime(__DIR__ . '/../assets/css/shop/management-commerce.css') ?>">
+<link id="kc-management-polish" rel="stylesheet" href="/HeThongChamSocCaKoi/assets/css/shop/management-polish.css?v=<?= filemtime(__DIR__ . '/../assets/css/shop/management-polish.css') ?>">
+<?php endif; ?>
 
 <style>
     body { font-family: 'Outfit', sans-serif; background-color: #f1f5f9; }
-    :root { --header-bg: #0f172a; --koi-accent: #f97316; }
+    :root { --header-bg: #0f172a; --koi-accent: #f97316; --kc-header-offset: 96px; }
+    .kc-main-header {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 1000 !important;
+        width: 100%;
+    }
 
     /* Hiệu ứng chữ Logo Gradient */
     @keyframes textGradientShift {
@@ -170,22 +285,73 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
     @media (min-width: 768px) {
         .force-desktop-flex { display: flex !important; }
     }
+
+    @media (max-width: 767px) {
+        :root { --kc-header-offset: 64px; }
+    }
 </style>
+
+<?php if ($is_management_area && in_array($role, ['Admin', 'Shop'], true)): ?>
+<script>
+    window.addEventListener('DOMContentLoaded', function () {
+        const existingPolish = document.getElementById('kc-management-polish');
+        if (existingPolish) {
+            document.head.appendChild(existingPolish);
+            return;
+        }
+        const polish = document.createElement('link');
+        polish.id = 'kc-management-polish';
+        polish.rel = 'stylesheet';
+        polish.href = '/HeThongChamSocCaKoi/assets/css/shop/management-polish.css?v=<?= filemtime(__DIR__ . '/../assets/css/shop/management-polish.css') ?>';
+        document.head.appendChild(polish);
+    });
+</script>
+<?php endif; ?>
+
+<script>
+    window.role = <?= json_encode($role, JSON_UNESCAPED_UNICODE) ?>;
+    window.KoiCareSCurrentUserId = <?= (int)$userId ?>;
+    window.KoiCareSCommerceCsrf = <?= json_encode(kcs_csrf_token('commerce'), JSON_UNESCAPED_UNICODE) ?>;
+    window.KoiCareSGetCommerceCsrf = function () {
+        const meta = document.querySelector('meta[name="kcs-commerce-csrf"]');
+        return (meta && meta.content) || window.KoiCareSCommerceCsrf || '';
+    };
+    if (!window.KoiCareSFetchCsrfReady && window.fetch) {
+        window.KoiCareSFetchCsrfReady = true;
+        const nativeFetch = window.fetch.bind(window);
+        window.fetch = function (resource, init) {
+            const options = init ? { ...init } : {};
+            const method = String(options.method || 'GET').toUpperCase();
+            if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+                const token = window.KoiCareSGetCommerceCsrf ? window.KoiCareSGetCommerceCsrf() : '';
+                if (token) {
+                    const headers = new Headers(options.headers || {});
+                    if (!headers.has('X-CSRF-Token')) {
+                        headers.set('X-CSRF-Token', token);
+                    }
+                    options.headers = headers;
+                }
+            }
+            return nativeFetch(resource, options);
+        };
+    }
+</script>
+<meta name="kcs-commerce-csrf" content="<?= htmlspecialchars(kcs_csrf_token('commerce'), ENT_QUOTES, 'UTF-8') ?>">
 
 <!-- 🎵 IFRAME NHẠC NỀN -->
 <iframe src="/HeThongChamSocCaKoi/includes/music_player.php" id="music-frame" style="display:none" allow="autoplay"></iframe>
 
 <!-- ================= HEADER CHÍNH (DESKTOP) ================= -->
-<header class="bg-[#0f172a] text-white sticky top-0 z-50 shadow-xl border-b border-slate-700">
+<header class="kc-main-header bg-[#0f172a] text-white sticky top-0 z-50 shadow-xl border-b border-slate-700">
     
     <!-- Top Bar -->
     <div class="hidden md:block bg-[#020617] text-xs text-slate-400 py-1.5 px-4 border-b border-slate-800">
         <div class="container mx-auto flex justify-between">
             <span><i class="fas fa-shield-alt text-orange-500 mr-1"></i> Hệ thống chăm sóc cá Koi chuẩn Quốc tế</span>
             <div class="flex gap-4">
-                <a href="#" class="hover:text-white">Tải App</a>
+                <a href="/HeThongChamSocCaKoi/frontend/about.php#features" class="hover:text-white">Tải App</a>
                 <span class="text-slate-600">|</span>
-                <a href="#" class="hover:text-white">Hỗ trợ</a>
+                <a href="<?= htmlspecialchars($kcsTopSupportHref, ENT_QUOTES, 'UTF-8') ?>" class="hover:text-white">Hỗ trợ</a>
             </div>
         </div>
         
@@ -233,7 +399,7 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
                     </div>
                 </div>
 
-                <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="hover:text-orange-400 transition py-2 <?= $active_menu=='products'?'text-orange-400':'' ?>">Cửa hàng</a>
+                <a href="<?= $shop_public_url ?>" class="hover:text-orange-400 transition py-2 <?= $active_menu=='products'?'text-orange-400':'' ?>">Cửa hàng</a>
                 <a href="/HeThongChamSocCaKoi/frontend/community/index.php" class="hover:text-orange-400 transition py-2 <?= $active_menu=='news'?'text-orange-400':'' ?>">Cộng đồng</a>
             </nav>
 
@@ -319,10 +485,56 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
     </div>
 </header>
 
-<!-- ================= MOBILE SIDEBAR (OFF-CANVAS) ================= -->
-<div id="mobile-sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[999] hidden transition-opacity opacity-0"></div>
+<?php if ($is_management_area && in_array($role, ['Admin', 'Shop'], true)): ?>
+<?php
+$managementLinks = $role === 'Admin'
+    ? [
+        ['Tổng quan', 'fa-chart-line', '/HeThongChamSocCaKoi/frontend/admin/dashboard.php'],
+        ['Người dùng', 'fa-users', '/HeThongChamSocCaKoi/frontend/admin/users_management.php'],
+        ['Nạp tiền', 'fa-wallet', '/HeThongChamSocCaKoi/frontend/admin/deposit_management.php'],
+        ['Rút tiền', 'fa-money-bill-transfer', '/HeThongChamSocCaKoi/frontend/admin/withdrawal_management.php'],
+        ['Tranh chấp', 'fa-scale-balanced', '/HeThongChamSocCaKoi/frontend/admin/disputes.php'],
+        ['Voucher', 'fa-ticket', '/HeThongChamSocCaKoi/frontend/shop/vouchers.php'],
+        ['Cấu hình', 'fa-sliders', '/HeThongChamSocCaKoi/frontend/admin/system_settings.php'],
+    ]
+    : [
+        ['Tổng quan', 'fa-chart-line', '/HeThongChamSocCaKoi/frontend/shop/dashboard.php'],
+        ['Sản phẩm', 'fa-boxes-stacked', '/HeThongChamSocCaKoi/frontend/shop/products.php'],
+        ['Đơn hàng', 'fa-truck-fast', '/HeThongChamSocCaKoi/frontend/shop/orders_manage.php'],
+        ['Tin nhắn', 'fa-comments', '#messages', 'chat'],
+        ['Cài chat', 'fa-robot', '/HeThongChamSocCaKoi/frontend/shop/chat_settings.php'],
+        ['Voucher', 'fa-ticket', '/HeThongChamSocCaKoi/frontend/shop/vouchers.php'],
+        ['KoiPay', 'fa-wallet', '/HeThongChamSocCaKoi/frontend/shop/wallet.php'],
+    ];
+?>
+<nav class="management-nav" aria-label="Điều hướng quản trị">
+    <div class="management-nav-inner">
+        <div class="management-nav-context">
+            <span><?= $role === 'Admin' ? 'KoiCareS Admin' : 'KoiCareS Seller Center' ?></span>
+            <small><?= $role === 'Admin' ? 'Vận hành hệ thống' : 'Quản lý gian hàng' ?></small>
+        </div>
+        <div class="management-nav-links">
+            <?php foreach ($managementLinks as $link): ?>
+                <?php
+                    [$label, $icon, $href] = $link;
+                    $isChatShortcut = ($link[3] ?? '') === 'chat';
+                    $isActiveLink = !$isChatShortcut && str_contains($current_page_uri, basename($href));
+                ?>
+                <a href="<?= $href ?>"
+                   class="<?= $isActiveLink ? 'active' : '' ?>"
+                   <?= $isChatShortcut ? 'data-open-chat-inbox aria-label="Mở hộp thư khách hàng"' : '' ?>>
+                    <i class="fas <?= $icon ?>"></i><span><?= $label ?></span>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</nav>
+<?php endif; ?>
 
-<aside id="mobile-sidebar" class="fixed top-0 left-0 h-full w-[280px] bg-white z-[1000] transform -translate-x-full mobile-sidebar shadow-2xl flex flex-col">
+<!-- ================= MOBILE SIDEBAR (OFF-CANVAS) ================= -->
+<div id="mobile-sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[1100] hidden transition-opacity opacity-0"></div>
+
+<aside id="mobile-sidebar" class="fixed top-0 left-0 h-full w-[280px] bg-white z-[1101] transform -translate-x-full mobile-sidebar shadow-2xl flex flex-col">
     <div class="h-16 flex items-center justify-between px-6 border-b border-slate-100 bg-slate-50">
         <span class="text-lg font-extrabold text-slate-800">MENU</span>
         <button onclick="toggleSidebar()" class="w-8 h-8 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-red-500 flex items-center justify-center shadow-sm">
@@ -366,7 +578,7 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
             </div>
 
             <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-6 px-3">Cửa hàng</div>
-            <a href="/HeThongChamSocCaKoi/frontend/shop/products.php" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='products'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
+            <a href="<?= $shop_public_url ?>" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='products'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
                 <i class="fas fa-store w-5"></i> Cửa hàng
             </a>
             
@@ -376,9 +588,21 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
             
             <?php if (in_array($role, ['Admin', 'Shop'])): ?>
             <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 mt-6 px-3">Quản trị</div>
-            <a href="/HeThongChamSocCaKoi/frontend/admin/dashboard.php" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='admin'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
-                <i class="fas fa-cog w-5"></i> Dashboard Admin
-            </a>
+                <?php if ($role === 'Shop'): ?>
+                <a href="/HeThongChamSocCaKoi/frontend/shop/dashboard.php" class="flex items-center gap-3 px-3 py-3 rounded-lg text-slate-600 hover:bg-slate-50">
+                    <i class="fas fa-store-alt w-5"></i> Seller Center
+                </a>
+                <a href="#messages" data-open-chat-inbox class="flex items-center gap-3 px-3 py-3 rounded-lg text-slate-600 hover:bg-cyan-50 hover:text-cyan-700">
+                    <i class="fas fa-comments w-5"></i> Tin nhắn khách hàng
+                </a>
+                <a href="/HeThongChamSocCaKoi/frontend/shop/chat_settings.php" class="flex items-center gap-3 px-3 py-3 rounded-lg text-slate-600 hover:bg-slate-50">
+                    <i class="fas fa-robot w-5"></i> Cài đặt chat
+                </a>
+                <?php else: ?>
+                <a href="/HeThongChamSocCaKoi/frontend/admin/dashboard.php" class="flex items-center gap-3 px-3 py-3 rounded-lg <?= $active_menu=='admin'?'bg-orange-50 text-orange-600 font-bold':'text-slate-600 hover:bg-slate-50' ?>">
+                    <i class="fas fa-cog w-5"></i> Dashboard Admin
+                </a>
+                <?php endif; ?>
             <?php endif; ?>
         </div>
     </div>
@@ -410,6 +634,10 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
         </div>
     </div>
 </div>
+
+<?php if ($is_management_area && $role === 'Shop'): ?>
+<?php include_once __DIR__ . '/chat_widget_include.php'; ?>
+<?php endif; ?>
 
 <!-- ================= CHATBOT ROBOT ICON (DRAGGABLE) ================= -->
 <div id="ai-robot-launcher" 
@@ -478,20 +706,26 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
 
     const toggle = document.getElementById('music-toggle');
     const iframe = document.getElementById('music-frame');
+    const syncMusicFrame = () => {
+        if (!iframe?.contentWindow) return;
+        const enabled = localStorage.getItem('musicEnabled') === 'true';
+        iframe.contentWindow.postMessage(enabled ? 'playMusic' : 'pauseMusic', '*');
+    };
 
     if (toggle) {
         toggle.addEventListener('change', function() {
             const enabled = this.checked;
             localStorage.setItem('musicEnabled', enabled ? 'true' : 'false');
-            if (enabled) iframe.contentWindow?.postMessage('playMusic', '*');
-            else iframe.contentWindow?.postMessage('pauseMusic', '*');
+            syncMusicFrame();
         });
     }
+
+    iframe?.addEventListener('load', syncMusicFrame);
 
     window.addEventListener('DOMContentLoaded', () => {
         const enabled = localStorage.getItem('musicEnabled') === 'true';
         if (toggle) toggle.checked = enabled;
-        if (enabled) iframe.contentWindow?.postMessage('playMusic', '*');
+        iframe?.contentWindow?.postMessage('syncMusic', '*');
     });
 
     // --- 4. Logic Cập nhật Giỏ hàng theo Hành động (Action-based) ---
@@ -536,6 +770,8 @@ $is_tools_active = in_array($active_menu, ['water', 'salt', 'feeding', 'health']
 </script>
 
 <!-- NHÚNG LOGIC THÔNG BÁO TỪ FILE BÊN NGOÀI -->
-<script src="/HeThongChamSocCaKoi/assets/js/common/notifications.js"></script>
+<?php $notificationsJsVersion = @filemtime(__DIR__ . '/../assets/js/common/notifications.js') ?: time(); ?>
+<script src="/HeThongChamSocCaKoi/assets/js/common/notifications.js?v=<?= $notificationsJsVersion ?>"></script>
 
-<script src="/HeThongChamSocCaKoi/assets/js/ai/chatbot.js"></script>
+<?php $chatbotJsVersion = @filemtime(__DIR__ . '/../assets/js/ai/chatbot.js') ?: time(); ?>
+<script src="/HeThongChamSocCaKoi/assets/js/ai/chatbot.js?v=<?= $chatbotJsVersion ?>"></script>

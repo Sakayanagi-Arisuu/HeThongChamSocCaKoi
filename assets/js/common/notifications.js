@@ -44,8 +44,11 @@
         style.textContent = `
             /* CSS Đã có */
             .fb-noti-dropdown {
-                position: absolute; top: 80px; right: 10px;
-                width: 360px; max-height: 85vh;
+                position: fixed;
+                top: 72px;
+                right: auto;
+                left: auto;
+                width: min(360px, calc(100vw - 24px)); max-height: 85vh;
                 background: #fff; border-radius: 8px;
                 box-shadow: 0 12px 28px 0 rgba(0,0,0,0.2), 0 2px 4px 0 rgba(0,0,0,0.1);
                 display: none; z-index: 9999;
@@ -232,6 +235,24 @@
         return div;
     }
 
+    function positionDropdown() {
+        if (!notiBtn || !notiDropdown || notiDropdown.style.display !== 'flex') return;
+
+        const rect = notiBtn.getBoundingClientRect();
+        const gap = 10;
+        const pagePadding = 12;
+        const width = Math.min(360, window.innerWidth - pagePadding * 2);
+        const top = Math.min(
+            rect.bottom + gap,
+            window.innerHeight - Math.min(notiDropdown.offsetHeight || 520, window.innerHeight - pagePadding) - pagePadding
+        );
+
+        notiDropdown.style.width = `${width}px`;
+        notiDropdown.style.left = 'auto';
+        notiDropdown.style.right = `${pagePadding}px`;
+        notiDropdown.style.top = `${Math.max(pagePadding, top)}px`;
+    }
+
     // 2. Fetch Notifications (Updated Logic: Real-time update & Sound)
     async function fetchNoti() {
         if (isChecking) return;
@@ -291,6 +312,16 @@
         }
     }
 
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (char) => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        }[char]));
+    }
+
     // 4. Render List (FB Style)
     function renderList(items) {
         if (!notiDropdown) return; 
@@ -310,6 +341,10 @@
         list.innerHTML = filteredItems.map(n => {
             const isUnread = n.IsRead == 0;
             const timeAgoStr = timeAgo(n.CreatedAt);
+            const title = escapeHtml(n.Title || 'Hệ thống');
+            const message = escapeHtml(n.Message || '');
+            const link = escapeHtml(n.Link || '');
+            const notiId = Number(n.NotiID) || 0;
             
             // Config Icon & Color based on Type
             let iconClass = 'fas fa-info';
@@ -343,8 +378,8 @@
             
             // Thêm nút 3 chấm vào cuối mỗi item
             return `
-            <div class="fb-noti-item ${isUnread ? 'unread' : 'read'}" data-noti-id="${n.NotiID}">
-                <div onclick="window.openNotiLink('${n.Link}', ${n.NotiID})" style="display:contents;">
+            <div class="fb-noti-item ${isUnread ? 'unread' : 'read'}" data-noti-id="${notiId}">
+                <div class="fb-noti-main" data-link="${link}" data-noti-id="${notiId}" style="display:contents;">
                     <div class="fb-avatar-container">
                         <div class="fb-avatar-circle" style="background: ${iconBg}">
                             <i class="${iconClass}"></i>
@@ -355,24 +390,31 @@
                     </div>
                     <div class="fb-content">
                         <div class="fb-text">
-                            <strong>Hệ thống</strong> ${n.Message}
+                            <strong>${title}</strong> ${message}
                         </div>
                         <div class="fb-time" style="${isUnread ? 'color:#2d88ff; font-weight:600' : ''}">${timeAgoStr}</div>
                     </div>
                     ${isUnread ? '<div class="fb-dot"></div>' : ''}
                 </div>
                 
-                <div class="noti-options-container" onclick="event.stopPropagation(); window.toggleOptionsMenu(event, ${n.NotiID}, ${isUnread ? 1 : 0})">
+                <div class="noti-options-container" onclick="event.stopPropagation(); window.toggleOptionsMenu(event, ${notiId}, ${isUnread ? 1 : 0})">
                     <button class="noti-options-btn" type="button" aria-label="Tùy chọn">
                         <i class="fas fa-ellipsis-h"></i>
                     </button>
-                    <div id="menu-${n.NotiID}" class="noti-options-menu">
+                    <div id="menu-${notiId}" class="noti-options-menu">
                         <!-- Menu items will be injected by window.toggleOptionsMenu -->
                     </div>
                 </div>
             </div>
             `;
         }).join('');
+
+        list.querySelectorAll('.fb-noti-main').forEach((item) => {
+            item.addEventListener('click', () => {
+                window.openNotiLink(item.dataset.link || '', Number(item.dataset.notiId) || 0);
+            });
+        });
+        positionDropdown();
     }
 
     // Helper: Time Ago (Không thay đổi)
@@ -489,6 +531,7 @@
             // Toggle FB Dropdown
             const isShown = notiDropdown.style.display === 'flex';
             notiDropdown.style.display = isShown ? 'none' : 'flex';
+            if (!isShown) positionDropdown();
             
             // Khi mở/đóng dropdown, gọi lại fetchNoti để đảm bảo hiển thị trạng thái mới nhất
             fetchNoti(); 
@@ -507,5 +550,7 @@
         // Polling (vẫn duy trì để cập nhật "realtime" - 30s check 1 lần)
         fetchNoti();
         setInterval(fetchNoti, 30000); // 30s check 1 lần
+        window.addEventListener('resize', positionDropdown);
+        window.addEventListener('scroll', positionDropdown, true);
     }
 })();

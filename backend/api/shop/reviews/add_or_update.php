@@ -1,6 +1,7 @@
 <?php
 require_once '../../../../includes/db.php';
 session_start();
+require_once '../../../../includes/security/csrf.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -16,6 +17,7 @@ if (empty($_SESSION['username'])) {
 }
 
 $username = $_SESSION['username'];
+kcs_csrf_verify_request('commerce');
 
 // ✅ 2. Lấy UserID
 $stmt = $conn->prepare("SELECT UserID, FullName FROM Users WHERE Username = ?");
