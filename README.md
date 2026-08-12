@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/images/logo_koi1.png" width="112" alt="KoiCareS logo">
+  <img src="assets/images/logo_koi.png" width="320" alt="KoiCareS logo">
   <h1>KoiCareS</h1>
   <p><strong>Nền tảng quản lý, chăm sóc và thương mại điện tử dành riêng cho cộng đồng cá Koi.</strong></p>
   <p>
