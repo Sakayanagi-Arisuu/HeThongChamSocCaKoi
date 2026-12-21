@@ -13,8 +13,8 @@
   [![Gemini](https://img.shields.io/badge/Gemini-AI_Assistant-8E75B2?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
   [![Responsive](https://img.shields.io/badge/UI-Responsive-0F766E)](#giao-diện-và-trải-nghiệm)
 
-  [Xem website](https://koicares.xyz/HeThongChamSocCaKoi/) ·
   [Tính năng](#tính-năng-nổi-bật) ·
+  [Kiến trúc](#kiến-trúc-dự-án) ·
   [Cài đặt](#chạy-dự-án-trên-máy-local) ·
   [Bảo mật](#bảo-mật-và-cấu-hình)
 </div>
