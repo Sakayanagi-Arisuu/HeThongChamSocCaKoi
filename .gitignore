@@ -15,6 +15,9 @@ service-account*.json
 .vscode/
 .idea/
 .agents/
+.antigravity/
+AGENTS.md
+ANTIGRAVITY_SETUP.md
 skills-lock.json
 
 # Generated dependencies and runtime data

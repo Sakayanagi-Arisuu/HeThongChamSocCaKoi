@@ -161,7 +161,6 @@ Nếu phát hiện lỗ hổng, vui lòng làm theo [chính sách bảo mật](S
 
 - [Lịch sử phát triển và quyết định nghiệp vụ](docs/PROJECT_HISTORY.md)
 - [Chuẩn review và chat trong module mua sắm](docs/shopping_review_chat_standard.md)
-- [Hướng dẫn môi trường Antigravity](ANTIGRAVITY_SETUP.md)
 
 ## Trạng thái dự án
 
