@@ -19,7 +19,9 @@
   [Bảo mật](#bảo-mật-và-cấu-hình)
 </div>
 
-![KoiCareS marketplace](assets/images/marketplace/market_hero_koi_lotus.jpg)
+<p align="center">
+  <img src="assets/images/marketplace/market_hero_koi_school.jpg" width="680" alt="KoiCareS">
+</p>
 
 ## KoiCareS giải quyết điều gì?
 
@@ -113,7 +115,7 @@ composer install
 Tạo database `koi_care_system`, sau đó import:
 
 ```powershell
-& "D:\Xampp\mysql\bin\mysql.exe" -u root koi_care_system < backend\database\init.sql
+mysql -u root koi_care_system < backend/database/init.sql
 ```
 
 Nếu thông tin kết nối local khác cấu hình XAMPP mặc định, cập nhật `includes/db.php`.
@@ -137,7 +139,7 @@ http://localhost:8080/HeThongChamSocCaKoi/
 ## Bảo mật và cấu hình
 
 - Secret được đọc từ `.env`/biến môi trường; mã nguồn chỉ giữ giá trị công khai hoặc placeholder.
-- `.env`, bản sao môi trường, backup, cache, log, upload runtime và cấu hình IDE đã được loại khỏi Git.
+- `.env`, bản sao môi trường, backup, cache, log và cấu hình IDE/agent cục bộ đã được loại khỏi Git.
 - Firebase, Gemini, OAuth, SMTP, VNPay, PayOS và cron nội bộ có biến cấu hình riêng.
 - Các kết nối API quan trọng xác minh chứng chỉ TLS theo mặc định.
 - API thương mại điện tử sử dụng kiểm tra quyền, CSRF, transaction và guard sở hữu đơn hàng ở các luồng nhạy cảm.
@@ -148,13 +150,13 @@ Nếu phát hiện lỗ hổng, vui lòng làm theo [chính sách bảo mật](S
 
 ```powershell
 # PHP
-& "D:\Xampp\php\php.exe" -l "path\to\file.php"
+php -l "path/to/file.php"
 
 # JavaScript
-& "D:\Downloads\npm\node.exe" --check "assets\js\shop\file.js"
+node --check "assets/js/shop/file.js"
 
 # Database
-& "D:\Xampp\mysql\bin\mysql.exe" -u root koi_care_system -e "SHOW TABLES;"
+mysql -u root koi_care_system -e "SHOW TABLES;"
 ```
 
 ## Tài liệu
